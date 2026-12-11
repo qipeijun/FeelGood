@@ -341,6 +341,8 @@ struct JournalView: View {
         case .week: selection = week.days
         case .month: selection = dates(.month, containing: reportDate)
         }
+        let previousDay = selection.first.flatMap { calendar.date(byAdding: .day, value: -1, to: $0) }
+        let prior = reportPeriod == .month ? previousDay.map { dates(.month, containing: $0) } ?? [] : []
         let relevantDays = Set(prior + selection).sorted()
         let relevant = Set(relevantDays)
         let metrics = relevantDays
