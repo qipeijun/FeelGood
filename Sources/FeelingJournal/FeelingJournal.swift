@@ -1,40 +1,71 @@
 import Foundation
 
 public struct FeelingJournal {
-    private let fileURL: URL
+    private let file: LocalFile<Contents>
 
     public init(fileURL: URL) {
-        self.fileURL = fileURL
+        file = LocalFile(fileURL)
     }
 
-    /// 按发生时间归入所选日历日，并按当日发生顺序回顾。
+    public func allEntries() throws -> [FeelingEntry] {
+        try contents().entries
+    }
+
     public func entries(on day: Date, calendar: Calendar) throws -> [FeelingEntry] {
-        try read()
+        try allEntries()
             .filter { calendar.isDate($0.occurredAt, inSameDayAs: day) }
             .sorted { $0.occurredAt < $1.occurredAt }
     }
 
-    /// 由应用主线程串行调用。读取失败时保留原文件，同一记录重试只保存一次。
+    /// 由应用主线程串行调用。读档失败保留原文件，重复投递和已删除记录均忽略。
     public func save(_ entry: FeelingEntry) throws {
-        var entries = try read()
-        guard !entries.contains(where: { $0.id == entry.id }) else { return }
-        entries.append(entry)
-        let data = try JSONEncoder().encode(entries)
-        var directory = fileURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        // 标记专用目录，使原子替换记录文件时仍可沿用备份设置。
-        var attributes = URLResourceValues()
-        attributes.isExcludedFromBackup = true
-        try directory.setResourceValues(attributes)
-        try data.write(to: fileURL, options: .atomic)
+        let batch = UUID()
+        do {
+            var data = try contents()
+            guard !data.removed.contains(entry.id), !data.entries.contains(where: { $0.id == entry.id }) else {
+                Diagnostics.event("感受导入跳过重复或已删除项", batch: batch, count: 1)
+                return
+            }
+            data.entries.append(entry)
+            try file.save(data)
+            Diagnostics.event("感受已保存", batch: batch, count: 1)
+        } catch {
+            Diagnostics.failure("感受保存失败", batch: batch, error: error)
+            throw error
+        }
     }
 
-    private func read() throws -> [FeelingEntry] {
-        do {
-            let data = try Data(contentsOf: fileURL)
-            return try JSONDecoder().decode([FeelingEntry].self, from: data)
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return []
+    public func correct(_ entry: FeelingEntry) throws {
+        var data = try contents()
+        guard let index = data.entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        data.entries[index] = entry
+        try file.save(data)
+    }
+
+    public func delete(_ id: UUID) throws {
+        var data = try contents()
+        guard data.entries.contains(where: { $0.id == id }) else { return }
+        data.entries.removeAll { $0.id == id }
+        data.removed.insert(id)
+        try file.save(data)
+    }
+
+    private func contents() throws -> Contents { try file.load() ?? Contents() }
+
+    private struct Contents: Codable {
+        var entries: [FeelingEntry] = []
+        var removed: Set<UUID> = []
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            if var legacy = try? decoder.unkeyedContainer() {
+                while !legacy.isAtEnd { entries.append(try legacy.decode(FeelingEntry.self)) }
+                return
+            }
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            entries = try container.decode([FeelingEntry].self, forKey: .entries)
+            removed = try container.decode(Set<UUID>.self, forKey: .removed)
         }
     }
 }

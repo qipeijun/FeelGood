@@ -51,10 +51,12 @@ public enum Feeling: String, CaseIterable, Codable, Identifiable, Sendable {
 }
 
 public enum FeelingSource: String, Codable, Sendable {
+    case watchSelfReport // 本人在 Apple Watch 上主动填写
     case iPhoneSelfReport // 本人在 iPhone 上主动填写
 
     public var title: String {
         switch self {
+        case .watchSelfReport: "本人记录 · Apple Watch"
         case .iPhoneSelfReport: "本人记录 · iPhone"
         }
     }
@@ -68,12 +70,22 @@ public struct FeelingEntry: Codable, Equatable, Identifiable, Sendable {
     public let note: String
     public let source: FeelingSource
 
-    public init(feeling: Feeling, occurredAt: Date, recordedAt: Date, note: String) {
-        id = UUID()
+    /// 旧版本没有全天心情字段，读取时沿用即时感受。
+    public let allDay: Bool?
+    public let timeZoneID: String?
+
+    public init(
+        id: UUID = UUID(), feeling: Feeling, occurredAt: Date, recordedAt: Date,
+        note: String, source: FeelingSource = .iPhoneSelfReport, allDay: Bool = false,
+        timeZoneID: String? = nil
+    ) {
+        self.id = id
         self.feeling = feeling
         self.occurredAt = occurredAt
         self.recordedAt = recordedAt
         self.note = note
-        source = .iPhoneSelfReport
+        self.source = source
+        self.allDay = allDay
+        self.timeZoneID = timeZoneID
     }
 }

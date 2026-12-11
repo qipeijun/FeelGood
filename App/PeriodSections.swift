@@ -1,0 +1,307 @@
+import SwiftUI
+import Charts
+import FeelingJournal
+
+struct PeriodSections: View {
+    let current: PeriodReview
+    let previous: PeriodReview?
+    let select: (Date) -> Void
+
+    var body: some View {
+        Section("有记录的日期") {
+            ForEach(current.days, id: \.self) { day in
+                let instant = current.entries.filter {
+                    current.calendar.isDate($0.occurredAt, inSameDayAs: day) && $0.feeling.descriptor.kind == .mood
+                }
+                Button {
+                    select(day)
+                } label: {
+                    LabeledContent {
+                        if instant.isEmpty {
+                            Text("心情未填")
+                        } else {
+                            Text(instant.map { $0.feeling.descriptor.title }.joined(separator: "、"))
+                        }
+                    } label: {
+                        Text(day, format: .dateTime.month().day().weekday())
+                    }
+                }
+            }
+        }
+        Section("五维记录覆盖") {
+            dateCount("即时心情", current.feedbackDates(.mood), previous?.feedbackDates(.mood))
+            dateCount("全天心情", current.feedbackDates(.mood, allDay: true), previous?.feedbackDates(.mood, allDay: true))
+            dateCount("自觉压力", current.feedbackDates(.pressure), previous?.feedbackDates(.pressure))
+            dateCount("体重", current.readingDates(.weight), previous?.readingDates(.weight))
+            dateCount("体脂率", current.readingDates(.bodyFat), previous?.readingDates(.bodyFat))
+            dateCount("步数", current.readingDates(.steps), previous?.readingDates(.steps))
+            dateCount("训练", current.workoutDates(), previous?.workoutDates())
+            sleepCoverage
+            weightChanges
+            numericCoverage("平均步数", metric: .steps)
+            numericCoverage("平均静息心率", metric: .restingHeartRate)
+            numericCoverage("平均 HRV · SDNN", metric: .hrv)
+            let workoutDates = current.workoutDates()
+            if !workoutDates.isEmpty {
+                let total = current.workoutMinutes()
+                Text("训练共 \(Int(total)) 分钟 · \(workoutDates.count) 天")
+                if let previous, !previous.workoutDates().isEmpty {
+                    Text("上期训练共 \(Int(previous.workoutMinutes())) 分钟")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        Section("本人填写的分布") {
+            ForEach(Feeling.allCases.filter { $0.descriptor.kind != .energy }) { feeling in
+                let label = feeling.descriptor.kind.title + " · " + feeling.descriptor.title
+                let kind = feeling.descriptor.kind
+                dateCount(label, current.reportedDates(feeling), nil, denominator: current.feedbackDates(kind).count)
+                if kind == .mood {
+                    dateCount("全天" + label, current.reportedDates(feeling, allDay: true), nil,
+                              denominator: current.feedbackDates(.mood, allDay: true).count)
+                }
+            }
+        }
+    }
+
+    private func dateCount(_ label: String, _ dates: [Date], _ older: [Date]?, denominator: Int? = nil) -> some View {
+        DisclosureGroup {
+            ForEach(dates, id: \.self) { date in
+                Button { select(date) } label: { Text(date, format: .dateTime.month().day().weekday()) }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label)
+                Text(dates.isEmpty ? "暂无记录" : "\(dates.count)/\(denominator ?? current.days.count) 天")
+                    .font(.caption)
+                if let older, let previous {
+                    Text("上期 \(older.count)/\(previous.days.count) 天")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .disabled(dates.isEmpty)
+    }
+
+    @ViewBuilder private var weightChanges: some View {
+        let metrics = [HealthMetric.weight, .bodyFat]
+        ForEach(metrics) { metric in
+            let grouped = Dictionary(grouping: current.readings(metric), by: \.sourceKey)
+            ForEach(grouped.keys.sorted(), id: \.self) { key in
+                if let source = grouped[key]?.first?.source,
+                   let comparison = current.dailyMean(metric, sourceKey: key) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(metric.title + " · " + source)
+                        Text("\(comparison.mean.formatted(.number.precision(.fractionLength(1)))) \(metric.unit) · \(comparison.count) 天")
+                            .font(.caption)
+                        if let older = previous?.dailyMean(metric, sourceKey: key) {
+                            Text("上期 \(older.mean.formatted(.number.precision(.fractionLength(1)))) \(metric.unit) · \(older.count) 天")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func numericCoverage(_ title: String, metric: HealthMetric) -> some View {
+        if let mean = current.dailyMean(metric) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                Text("\(mean.mean.formatted(.number.precision(.fractionLength(1)))) \(metric.unit) · \(mean.count) 天")
+                    .font(.caption)
+                if let older = previous?.dailyMean(metric) {
+                    Text("上期 \(older.mean.formatted(.number.precision(.fractionLength(1)))) \(metric.unit) · \(older.count) 天")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var sleepCoverage: some View {
+        let total = current.sleepDurations()
+        let earlier = previous?.sleepDurations() ?? []
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("全天睡眠")
+            if total.isEmpty {
+                Text("暂无记录").font(.caption)
+            } else {
+                Text("有记录的 \(total.count) 天平均 \(Int(total.reduce(0, +) / Double(total.count) / 60)) 分钟")
+                    .font(.caption)
+            }
+            if !earlier.isEmpty {
+                Text("上期 \(earlier.count) 天平均 \(Int(earlier.reduce(0, +) / Double(earlier.count) / 60)) 分钟")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct ReportRevisionView: View {
+    let metadata: ReportRevision?
+
+    var body: some View {
+        if let metadata {
+            Section("生成信息") {
+                LabeledContent("规则版本", value: String(metadata.version))
+                LabeledContent("首次生成") {
+                    VStack(alignment: .trailing) {
+                        Text(metadata.firstGeneratedAt, format: .dateTime.month().day().hour().minute())
+                        Text("规则 \(metadata.firstVersion ?? metadata.version)").font(.caption)
+                    }
+                }
+                if metadata.wasRecomputed {
+                    LabeledContent("最近重算") {
+                        Text(metadata.generatedAt, format: .dateTime.month().day().hour().minute())
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct TrendView: View {
+    let date: Date
+    let data: ReviewData
+    let entries: [FeelingEntry]
+    let select: (Date) -> Void
+    @Environment(\.calendar) private var calendar
+    @Environment(\.dismiss) private var dismiss
+    @State private var window = 7
+    @State private var metric: Axis = .sleep
+    @State private var inspected: Date?
+
+    private enum Axis: String, CaseIterable, Identifiable {
+        case sleep = "睡眠"         // 当天已确认睡眠分钟
+        case weight = "体重"        // 按来源呈现的称重原值
+        case bodyFat = "体脂率"     // 体脂率记录
+        case steps = "步数"         // 苹果健康汇总步数
+        case workout = "训练时长"   // 按开始日归档的训练分钟
+        case hrv = "HRV · SDNN"    // 同日 HRV 原始观测
+        case resting = "静息心率"   // 同日静息心率原始观测
+        case mood = "心情"         // 本人填报的心情天数
+        case pressure = "自觉压力"  // 本人填报的自觉压力天数
+        var id: Self { self }
+    }
+
+    private struct Datum: Identifiable {
+        let id: String
+        let day: Date
+        let amount: Double
+        let source: String
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Picker("指标", selection: $metric) {
+                    ForEach(Axis.allCases) { Text($0.rawValue).tag($0) }
+                }
+                Picker("范围", selection: $window) {
+                    ForEach([7, 30, 90, 180, 365], id: \.self) { Text("\($0) 天").tag($0) }
+                }
+            }
+            if metric == .mood || metric == .pressure {
+                PeriodSections(current: PeriodReview(days: days, health: data.allHealth, naps: data.naps,
+                                                      entries: entries, calendar: calendar),
+                               previous: nil, select: goToDay)
+            } else {
+                chartSection
+            }
+        }
+        .navigationTitle("趋势")
+        .onChange(of: metric) { _, _ in inspected = nil }
+        .onChange(of: window) { _, _ in inspected = nil }
+    }
+
+    private var days: [Date] {
+        let endpoint = calendar.startOfDay(for: date)
+        return (0..<window).reversed().compactMap {
+            calendar.date(byAdding: .day, value: -$0, to: endpoint)
+        }
+    }
+
+    private var chartSection: some View {
+        let values = chartValues
+        let included = Set(values.map { calendar.startOfDay(for: $0.day) })
+        return Section(metric.rawValue) {
+            if values.isEmpty {
+                Text("这段时间暂无记录").foregroundStyle(.secondary)
+            } else if let first = days.first,
+                      let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) {
+                Chart(values) { value in
+                    PointMark(x: .value("日期", value.day), y: .value(metric.rawValue, value.amount))
+                        .foregroundStyle(by: .value("来源", value.source))
+                        .accessibilityLabel(Text(value.day, format: .dateTime.month().day()))
+                        .accessibilityValue(Text("\(value.amount.formatted()) \(unit)"))
+                }
+                .chartXScale(domain: first...end)
+                .chartXSelection(value: $inspected)
+                .chartYAxisLabel(unit)
+                .frame(minHeight: 172)
+                Text("有记录 \(included.count)/\(days.count) 天").font(.caption)
+                if let inspected {
+                    let day = calendar.startOfDay(for: inspected)
+                    if included.contains(day) {
+                        Button("查看所选日期的记录") { goToDay(day) }
+                    } else {
+                        Text("所选日期暂无记录").foregroundStyle(.secondary)
+                    }
+                }
+                DisclosureGroup("按日期查看数据") {
+                    ForEach(included.sorted(by: >), id: \.self) { day in
+                        Button {
+                            goToDay(day)
+                        } label: {
+                            Text(day, format: .dateTime.year().month().day())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var unit: String {
+        switch metric {
+        case .sleep, .workout: "分钟"
+        case .weight: HealthMetric.weight.unit
+        case .bodyFat: HealthMetric.bodyFat.unit
+        case .steps: HealthMetric.steps.unit
+        case .hrv: HealthMetric.hrv.unit
+        case .resting: HealthMetric.restingHeartRate.unit
+        case .mood, .pressure: "天"
+        }
+    }
+
+    private var chartValues: [Datum] {
+        switch metric {
+        case .sleep:
+            return days.compactMap { day in
+                data.sleep(on: day, calendar: calendar).totalDuration.map {
+                    Datum(id: day.description, day: day, amount: $0 / 60, source: "全天睡眠")
+                }
+            }
+        case .workout:
+            let valid = Set(days)
+            let workouts = data.health.workouts.filter { valid.contains(calendar.startOfDay(for: $0.start)) }
+            return Dictionary(grouping: workouts, by: { calendar.startOfDay(for: $0.start) }).map { day, samples in
+                Datum(id: day.description, day: day, amount: samples.reduce(0) { $0 + $1.duration } / 60, source: "训练")
+            }
+        case .weight, .bodyFat, .steps, .hrv, .resting:
+            let lookup: [Axis: HealthMetric] = [.weight: .weight, .bodyFat: .bodyFat, .steps: .steps,
+                                               .hrv: .hrv, .resting: .restingHeartRate]
+            guard let selected = lookup[metric] else { return [] }
+            let valid = Set(days)
+            return data.allHealth.readings.filter {
+                $0.metric == selected && valid.contains(calendar.startOfDay(for: $0.date))
+            }.map { Datum(id: $0.id, day: $0.date, amount: $0.value, source: $0.source) }
+        case .mood, .pressure:
+            return []
+        }
+    }
+
+    private func goToDay(_ day: Date) {
+        select(day)
+        dismiss()
+    }
+}

@@ -3,19 +3,26 @@ import OSLog
 import FeelingJournal
 
 struct FeelingEditor: View {
+    let original: FeelingEntry?
     let onSave: (FeelingEntry) throws -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var kind: FeelingKind = .mood
     @State private var feeling: Feeling?
     @State private var note = ""
+    @State private var allDay = false
     @State private var isBackdated: Bool
     @State private var occurrence: Date
     @State private var saveFailed = false
 
-    init(initialDate: Date, isBackdated: Bool, onSave: @escaping (FeelingEntry) throws -> Void) {
-        _occurrence = State(initialValue: initialDate)
-        _isBackdated = State(initialValue: isBackdated)
+    init(initialDate: Date, isBackdated: Bool, original: FeelingEntry? = nil, onSave: @escaping (FeelingEntry) throws -> Void) {
+        _occurrence = State(initialValue: original?.occurredAt ?? initialDate)
+        _isBackdated = State(initialValue: original != nil || isBackdated)
+        _kind = State(initialValue: original?.feeling.descriptor.kind ?? .mood)
+        _feeling = State(initialValue: original?.feeling)
+        _note = State(initialValue: original?.note ?? "")
+        _allDay = State(initialValue: original?.allDay == true)
+        self.original = original
         self.onSave = onSave
     }
 
@@ -29,6 +36,9 @@ struct FeelingEditor: View {
                         }
                     }
                     .onChange(of: kind) { _, _ in feeling = nil }
+                    if kind == .mood {
+                        Toggle("全天心情", isOn: $allDay)
+                    }
 
                     ForEach(Feeling.allCases.filter { $0.descriptor.kind == kind }) { option in
                         Button {
@@ -62,7 +72,7 @@ struct FeelingEditor: View {
                     TextField("当时发生了什么？", text: $note, axis: .vertical)
                 }
             }
-            .navigationTitle("记录感受")
+            .navigationTitle(original == nil ? "记录感受" : "更正记录")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
@@ -84,10 +94,11 @@ struct FeelingEditor: View {
         guard let feeling, feeling.descriptor.kind == kind else { return }
         let now = Date()
         let entry = FeelingEntry(
-            feeling: feeling,
+            id: original?.id ?? UUID(), feeling: feeling,
             occurredAt: isBackdated ? occurrence : now,
-            recordedAt: now,
-            note: note
+            recordedAt: original?.recordedAt ?? now,
+            note: note, source: original?.source ?? .iPhoneSelfReport, allDay: kind == .mood && allDay,
+            timeZoneID: original?.timeZoneID ?? TimeZone.current.identifier
         )
         do {
             try onSave(entry)
