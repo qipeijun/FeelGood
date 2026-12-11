@@ -85,7 +85,7 @@ jobs:
           CHANGES: ${{ inputs.changes }}
         run: |
           tag="v$VERSION-build.$BUILD"
-          title="FeelGood $VERSION（构建 $BUILD）"
+          title="FeelGood ${VERSION}（构建 ${BUILD}）"
           notes="$RUNNER_TEMP/release-notes.md"
           {
             printf '## 本次更新\n\n%s\n\n' "$CHANGES"
