@@ -1,10 +1,10 @@
 # iPhone 测试包
 
-在 [GitHub Actions 手动打包页](https://github.com/qipeijun/FeelGood/actions/workflows/iphone-ipa.yml) 点 **Run workflow**，选择分支并确认。也可以告诉 Codex「给我打一个 main 分支的 iPhone 测试包，版本 0.2.0」。只有手动触发才会编译。
+在 [GitHub Actions 手动打包页](https://github.com/qipeijun/FeelGood/actions/workflows/iphone-ipa.yml) 点 **Run workflow**，选择分支、填写本次更新内容并确认。也可以告诉 Codex「给我打一个 main 分支的 iPhone 测试包，版本 0.2.0，更新说明按实际改动整理」。只有手动触发才会编译。
 
 版本号留空会读取所选分支的工程版本。表单填写的版本号只用于本次运行。每次新发起的运行都会分配递增的构建号，重新运行同一任务沿用原构建号。
 
-成功后，在本次运行的 **Artifacts** 下载并解压，得到 `FeelGood-版本号-构建号-unsigned.ipa`。在 iPhone 上用全能签导入 IPA，以该设备可用的证书和描述文件签名安装。
+发布成功后，在 [Releases](https://github.com/qipeijun/FeelGood/releases) 找到对应的测试版（Pre-release）。标题显示版本号和构建号，正文列出更新内容、对应提交和安装方法。展开 **Assets**，直接下载 `FeelGood-版本号-构建号-unsigned.ipa`，在 iPhone 上用全能签导入并签名安装。Actions 的 **Artifacts** 同时保留一份压缩包。
 
 ## 覆盖升级
 

@@ -7,9 +7,13 @@ on:
         description: 版本号（例如 0.2.0，留空沿用所选分支的工程版本）
         required: false
         type: string
+      changes:
+        description: 本次更新内容（请说明用户可以使用的新功能或已修复的问题）
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   package:
@@ -19,11 +23,18 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: 编译未签名的真机应用
         env:
           VERSION: ${{ inputs.version }}
+          CHANGES: ${{ inputs.changes }}
         run: |
+          if [[ ! "$CHANGES" =~ [^[:space:]] ]]; then
+            echo "::error::请填写本次更新内容"
+            exit 1
+          fi
           settings=(CODE_SIGNING_ALLOWED=NO "CURRENT_PROJECT_VERSION=$((GITHUB_RUN_NUMBER + 1))")
           if [[ -n "$VERSION" ]]; then
             if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
@@ -54,6 +65,8 @@ jobs:
           unzip -tq "$name.ipa"
           unzip -Z1 "$name.ipa" "Payload/FeelGood.app/$executable"
           echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
 
       - name: 上传到本次运行的 Artifacts
         uses: actions/upload-artifact@v4
@@ -62,3 +75,33 @@ jobs:
           path: ${{ runner.temp }}/${{ steps.ipa.outputs.name }}.ipa
           if-no-files-found: error
           compression-level: 0
+
+      - name: 发布 iPhone 测试版到 Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ipa.outputs.version }}
+          BUILD: ${{ steps.ipa.outputs.build }}
+          NAME: ${{ steps.ipa.outputs.name }}
+          CHANGES: ${{ inputs.changes }}
+        run: |
+          tag="v$VERSION-build.$BUILD"
+          title="FeelGood $VERSION（构建 $BUILD）"
+          notes="$RUNNER_TEMP/release-notes.md"
+          {
+            printf '## 本次更新\n\n%s\n\n' "$CHANGES"
+            printf '版本号：%s  ·  构建号：%s  ·  对应提交：%s\n\n' "$VERSION" "$BUILD" "$GITHUB_SHA"
+            printf '从下方 Assets 下载未签名的 iPhone IPA，用全能签签名后安装。\n'
+          } > "$notes"
+
+          # 同一次运行重试时继续完成草稿，保留已经发布的版本。
+          if release=$(gh release view "$tag" --json isDraft,targetCommitish,assets); then
+            jq -e --arg sha "$GITHUB_SHA" '.targetCommitish == $sha' <<< "$release" > /dev/null
+            if jq -e '.isDraft == false' <<< "$release" > /dev/null; then
+              jq -e --arg ipa "$NAME.ipa" 'any(.assets[]; .name == $ipa and .state == "uploaded")' <<< "$release" > /dev/null
+              exit 0
+            fi
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes-file "$notes" --draft --prerelease
+          fi
+          gh release upload "$tag" "$RUNNER_TEMP/$NAME.ipa" --clobber
+          gh release edit "$tag" --draft=false --prerelease --latest=false
