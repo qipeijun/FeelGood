@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import FeelingJournal
 
-/// 启动时检查公开发行记录，在「今天」右上角以紧凑原生图标入口呈现。
+/// 启动时检查公开发行记录，在「今天」左上角以紧凑原生图标入口呈现。
 struct UpdateToolbar: ViewModifier {
     private let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     private let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")
@@ -21,7 +21,7 @@ struct UpdateToolbar: ViewModifier {
 
     func body(content: Content) -> some View {
         content.toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarLeading) {
                 Button {
                     copied = false
                     presented = true

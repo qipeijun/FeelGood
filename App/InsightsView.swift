@@ -27,6 +27,7 @@ struct InsightsView: View {
     let deleteNap: (Nap) -> Void
     let addMeasurement: (Date) -> Void
     let deleteMeasurement: (HealthReading) -> Void
+    let openQuickLog: () -> Void
 
     @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -36,6 +37,16 @@ struct InsightsView: View {
         WeeklyPressureReview(containing: reportDate, calendar: calendar, entries: entries) {
             data.sleep(on: $0, calendar: calendar).mainDuration
         }
+    }
+
+    private var weeklyRhythm: [WeeklyRhythmDay] {
+        WeeklyRhythmDay.buildWeek(
+            days: weekReview.days,
+            sleepOn: { data.sleep(on: $0, calendar: calendar) },
+            dayIndex: data.dayIndex,
+            entries: entries,
+            calendar: calendar
+        )
     }
 
     private var currentMonthDays: [Date] {
@@ -92,9 +103,21 @@ struct InsightsView: View {
                     )
 
                 case .week:
-                    PressureWeekSection(review: weekReview, revision: revision, select: openDay)
+                    PressureWeekSection(
+                        review: weekReview,
+                        rhythmDays: weeklyRhythm,
+                        revision: revision,
+                        select: openDay
+                    )
                     PeriodOverviewGrid(
-                        current: PeriodReview(days: weekReview.days, health: data.allHealth, naps: data.naps, entries: entries, calendar: calendar),
+                        current: PeriodReview(
+                            days: weekReview.days,
+                            health: data.allHealth,
+                            naps: data.naps,
+                            entries: entries,
+                            calendar: calendar,
+                            sleepIndex: data.sleepIndex
+                        ),
                         previous: nil,
                         select: openDay
                     )
@@ -102,8 +125,22 @@ struct InsightsView: View {
                 case .month:
                     monthHeroCard
                     PeriodOverviewGrid(
-                        current: PeriodReview(days: currentMonthDays, health: data.allHealth, naps: data.naps, entries: entries, calendar: calendar),
-                        previous: previousMonthDays.isEmpty ? nil : PeriodReview(days: previousMonthDays, health: data.allHealth, naps: data.naps, entries: entries, calendar: calendar),
+                        current: PeriodReview(
+                            days: currentMonthDays,
+                            health: data.allHealth,
+                            naps: data.naps,
+                            entries: entries,
+                            calendar: calendar,
+                            sleepIndex: data.sleepIndex
+                        ),
+                        previous: previousMonthDays.isEmpty ? nil : PeriodReview(
+                            days: previousMonthDays,
+                            health: data.allHealth,
+                            naps: data.naps,
+                            entries: entries,
+                            calendar: calendar,
+                            sleepIndex: data.sleepIndex
+                        ),
                         select: openDay
                     )
                 }
@@ -112,11 +149,20 @@ struct InsightsView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, 114)
+            .padding(.bottom, 32)
         }
         .background(FGTheme.canvas.ignoresSafeArea())
         .navigationTitle("洞察")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: openQuickLog) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 17, weight: .semibold))
+                }
+                .accessibilityLabel("记录此刻感受")
+            }
+        }
         .sensoryFeedback(.selection, trigger: navTick)
         .onChange(of: period) { _, _ in navTick += 1 }
         .refreshable { await reloadHealth() }

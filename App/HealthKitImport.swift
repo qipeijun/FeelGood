@@ -3,11 +3,12 @@ import Foundation
 import HealthKit
 import FeelingJournal
 
-@MainActor
-final class HealthKitImport {
+/// 低能耗后台 HealthKit 读取器：脱离主线程并发拉取，步数与心率均采用系统级按日聚合查询。
+final class HealthKitImport: @unchecked Sendable {
     private let store = HKHealthStore()
     private let sleepType = HKCategoryType(.sleepAnalysis)
     private let workoutType = HKObjectType.workoutType()
+    private let lock = NSLock()
     private var observers: [HKObserverQuery] = []
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -20,43 +21,53 @@ final class HealthKitImport {
         try await store.requestAuthorization(toShare: [], read: Set(types.map { $0 as HKObjectType }))
     }
 
-    func observeChanges(_ invalidate: @escaping @MainActor @Sendable () -> Void) {
-        guard observers.isEmpty else { return }
-        observers = types.map { type in
+    func observeChanges(_ invalidate: @escaping @Sendable () -> Void) {
+        lock.lock()
+        guard observers.isEmpty else {
+            lock.unlock()
+            return
+        }
+        let created = types.map { type in
             let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
                 defer { completion() }
                 if let error {
                     Diagnostics.failure("健康数据监听失败", batch: UUID(), error: error)
                     return
                 }
-                Task { @MainActor in invalidate() }
+                invalidate()
             }
             store.execute(query)
             return query
         }
+        observers = created
+        lock.unlock()
     }
 
-    /// 每次刷新按 HealthKit 当前可读结果替换窗口，增补和删除均可反映在回顾中。
+    /// 并发在后台加载窗口内健康记录：心率与步数使用系统级按日统计，避免拉取数十万条裸心率样本阻塞主线程与耗电。
     func load(from start: Date, to end: Date, calendar: Calendar) async throws -> HealthReview {
         let batch = UUID()
         Diagnostics.event("健康数据读取开始", batch: batch)
-        let predicate = HKQuery.predicateForSamples(withStart: calendar.date(
-            byAdding: .day, value: -1, to: start
-        ) ?? start, end: end, options: [])
+        let sampleStart = calendar.date(byAdding: .day, value: -1, to: start) ?? start
+
         do {
-            let sleep = try await samples(sleepType, predicate: predicate) { samples in
-                samples.compactMap { ($0 as? HKCategorySample)?.sleepReading }
-            }
-            let workouts = try await samples(workoutType, predicate: predicate) { samples in
-                samples.compactMap { ($0 as? HKWorkout)?.workoutReading }
-            }
-            var readings = try await daySteps(start: start, end: end, calendar: calendar)
-            for metric in HealthMetric.allCases where metric != .steps {
-                let type = HKQuantityType(metric.identifier)
-                readings += try await samples(type, predicate: predicate) { samples in
-                    samples.compactMap { ($0 as? HKQuantitySample)?.reading(metric) }
-                }
-            }
+            async let sleepTask = sleepSamples(start: sampleStart, end: end)
+            async let workoutsTask = workoutSamples(start: sampleStart, end: end)
+            async let stepsTask = daySteps(start: start, end: end, calendar: calendar)
+            async let heartRateTask = dayHeartRate(start: start, end: end, calendar: calendar)
+            async let weightTask = quantitySamples(.weight, start: sampleStart, end: end)
+            async let bodyFatTask = quantitySamples(.bodyFat, start: sampleStart, end: end)
+            async let restingHRTask = quantitySamples(.restingHeartRate, start: sampleStart, end: end)
+            async let hrvTask = quantitySamples(.hrv, start: sampleStart, end: end)
+
+            let sleep = try await sleepTask
+            let workouts = try await workoutsTask
+            let readings = try await stepsTask
+                + heartRateTask
+                + weightTask
+                + bodyFatTask
+                + restingHRTask
+                + hrvTask
+
             let review = HealthReview(sleep: sleep, readings: readings, workouts: workouts)
             Diagnostics.event("健康数据读取完成", batch: batch, count: review.sleep.count + review.readings.count + review.workouts.count)
             Diagnostics.event("健康数据排除无效或重复项", batch: batch, count: readings.count + workouts.count - review.readings.count - review.workouts.count)
@@ -67,10 +78,30 @@ final class HealthKitImport {
         }
     }
 
+    private func sleepSamples(start: Date, end: Date) async throws -> [SleepSample] {
+        try await samples(HKCategoryType(.sleepAnalysis), start: start, end: end) { samples in
+            samples.compactMap { ($0 as? HKCategorySample)?.sleepReading }
+        }
+    }
+
+    private func workoutSamples(start: Date, end: Date) async throws -> [WorkoutReading] {
+        try await samples(HKObjectType.workoutType(), start: start, end: end) { samples in
+            samples.compactMap { ($0 as? HKWorkout)?.workoutReading }
+        }
+    }
+
+    private func quantitySamples(_ metric: HealthMetric, start: Date, end: Date) async throws -> [HealthReading] {
+        let type = HKQuantityType(metric.identifier)
+        return try await samples(type, start: start, end: end) { samples in
+            samples.compactMap { ($0 as? HKQuantitySample)?.reading(metric) }
+        }
+    }
+
     private func samples<T: Sendable>(
-        _ type: HKSampleType, predicate: NSPredicate, map: @escaping @Sendable ([HKSample]) -> T
+        _ type: HKSampleType, start: Date, end: Date, map: @escaping @Sendable ([HKSample]) -> T
     ) async throws -> T {
-        try await withCheckedThrowingContinuation { continuation in
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
+        return try await withCheckedThrowingContinuation { continuation in
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) {
                 _, samples, error in
                 if let error {
@@ -88,7 +119,8 @@ final class HealthKitImport {
             let query = HKStatisticsCollectionQuery(
                 quantityType: HKQuantityType(.stepCount),
                 quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end, options: []),
-                options: .cumulativeSum, anchorDate: calendar.startOfDay(for: start),
+                options: .cumulativeSum,
+                anchorDate: calendar.startOfDay(for: start),
                 intervalComponents: DateComponents(calendar: calendar, day: 1)
             )
             query.initialResultsHandler = { _, collection, error in
@@ -101,8 +133,50 @@ final class HealthKitImport {
                     guard let count = statistics.sumQuantity() else { return }
                     readings.append(HealthReading(
                         id: "steps-\(statistics.startDate.timeIntervalSinceReferenceDate)",
-                        metric: .steps, date: statistics.startDate, value: count.doubleValue(for: .count()),
+                        metric: .steps,
+                        date: statistics.startDate,
+                        value: count.doubleValue(for: .count()),
                         source: "苹果健康 · 合并来源"
+                    ))
+                }
+                continuation.resume(returning: readings)
+            }
+            store.execute(query)
+        }
+    }
+
+    /// 系统级按日心率聚合（均值 + 最低 + 最高），保留单日心率摘要功能同时避免读取几十万条裸心率。
+    private func dayHeartRate(start: Date, end: Date, calendar: Calendar) async throws -> [HealthReading] {
+        try await withCheckedThrowingContinuation { continuation in
+            let bpmUnit = HKUnit.count().unitDivided(by: .minute())
+            let query = HKStatisticsCollectionQuery(
+                quantityType: HKQuantityType(.heartRate),
+                quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end, options: []),
+                options: [.discreteAverage, .discreteMin, .discreteMax],
+                anchorDate: calendar.startOfDay(for: start),
+                intervalComponents: DateComponents(calendar: calendar, day: 1)
+            )
+            query.initialResultsHandler = { _, collection, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                var readings: [HealthReading] = []
+                collection?.enumerateStatistics(from: start, to: end) { statistics, _ in
+                    guard let avg = statistics.averageQuantity()?.doubleValue(for: bpmUnit) else { return }
+                    let minV = statistics.minimumQuantity()?.doubleValue(for: bpmUnit)
+                    let maxV = statistics.maximumQuantity()?.doubleValue(for: bpmUnit)
+                    let anchorTime = calendar.date(byAdding: .hour, value: 12, to: statistics.startDate) ?? statistics.startDate
+                    readings.append(HealthReading(
+                        id: "hr-day-\(statistics.startDate.timeIntervalSinceReferenceDate)",
+                        metric: .heartRate,
+                        date: anchorTime,
+                        value: avg,
+                        source: "苹果健康 · 日心率汇总",
+                        sourceKey: "apple-health-hr-daily",
+                        isManual: false,
+                        minValue: minV,
+                        maxValue: maxV
                     ))
                 }
                 continuation.resume(returning: readings)

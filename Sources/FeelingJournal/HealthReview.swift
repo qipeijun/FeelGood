@@ -39,10 +39,15 @@ public struct HealthReading: Identifiable, Codable, Equatable, Sendable {
     public let source: String
     public let sourceKey: String
     public let isManual: Bool
+    /// 日聚合统计时的最低值与最高值（可选，向后兼容旧版 JSON）。
+    public let minValue: Double?
+    public let maxValue: Double?
+    public let sampleCount: Int?
 
     public init(
         id: String, metric: HealthMetric, date: Date, value: Double,
-        source: String, sourceKey: String? = nil, isManual: Bool = false
+        source: String, sourceKey: String? = nil, isManual: Bool = false,
+        minValue: Double? = nil, maxValue: Double? = nil, sampleCount: Int? = nil
     ) {
         self.id = id
         self.metric = metric
@@ -51,6 +56,9 @@ public struct HealthReading: Identifiable, Codable, Equatable, Sendable {
         self.source = source
         self.sourceKey = sourceKey ?? source
         self.isManual = isManual
+        self.minValue = minValue
+        self.maxValue = maxValue
+        self.sampleCount = sampleCount
     }
 
     public var isValid: Bool {
@@ -130,15 +138,32 @@ public struct HealthReview: Sendable {
         return (values.reduce(0, +) / Double(values.count), values.count)
     }
 
-    /// 每个日期、每个来源各自计算七日均值，没有有效称量的窗口留空。
+    /// 每个日期、每个来源各自计算七日均值，没有有效称量的窗口留空（单次 O(N + D) 滑窗）。
     public func weightAverages(on days: [Date], calendar: Calendar) -> [WeightAveragePoint] {
         let bySource = Dictionary(grouping: readings.filter { $0.metric == .weight }, by: \.sourceKey)
         return bySource.keys.sorted().flatMap { key -> [WeightAveragePoint] in
             guard let samples = bySource[key], let source = samples.first?.source else { return [] }
+            // 按日提取同来源首次有效称量，避免每个日期重复全量过滤。
+            var firstPerDay: [Date: HealthReading] = [:]
+            for item in samples.sorted(by: { $0.date == $1.date ? $0.id < $1.id : $0.date < $1.date }) {
+                let d = calendar.startOfDay(for: item.date)
+                if firstPerDay[d] == nil {
+                    firstPerDay[d] = item
+                }
+            }
             return days.compactMap { day in
-                guard let result = Self.weightAverage(endingOn: day, samples: samples, calendar: calendar) else { return nil }
+                let endDay = calendar.startOfDay(for: day)
+                var sum = 0.0
+                var count = 0
+                for offset in 0..<7 {
+                    guard let cursor = calendar.date(byAdding: .day, value: -offset, to: endDay),
+                          let match = firstPerDay[cursor] else { continue }
+                    sum += match.value
+                    count += 1
+                }
+                guard count > 0 else { return nil }
                 return WeightAveragePoint(day: day, source: source, sourceKey: key,
-                                          average: result.average, count: result.count)
+                                          average: sum / Double(count), count: count)
             }
         }
     }
@@ -169,5 +194,61 @@ public struct HealthReview: Sendable {
         let start: Date
         let end: Date
         let title: String
+    }
+}
+
+/// 预构建的按日 O(1) 哈希索引，消除视图切换时的主线程全量线性扫描。
+public struct HealthDayIndex: Sendable {
+    private let readingsByDay: [Date: [HealthReading]]
+    private let readingsByMetric: [HealthMetric: [HealthReading]]
+    private let stepsByDay: [Date: Double]
+    private let workoutsByDay: [Date: [WorkoutReading]]
+
+    public init(health: HealthReview, calendar: Calendar) {
+        var byDay: [Date: [HealthReading]] = [:]
+        var byMetric: [HealthMetric: [HealthReading]] = [:]
+        var steps: [Date: Double] = [:]
+
+        for reading in health.readings {
+            let day = calendar.startOfDay(for: reading.date)
+            byDay[day, default: []].append(reading)
+            byMetric[reading.metric, default: []].append(reading)
+            if reading.metric == .steps {
+                steps[day, default: 0] += reading.value
+            }
+        }
+        for key in byMetric.keys {
+            byMetric[key]?.sort { $0.date < $1.date }
+        }
+
+        var wByDay: [Date: [WorkoutReading]] = [:]
+        for workout in health.workouts {
+            let day = calendar.startOfDay(for: workout.start)
+            wByDay[day, default: []].append(workout)
+        }
+        for key in wByDay.keys {
+            wByDay[key]?.sort { $0.start < $1.start }
+        }
+
+        readingsByDay = byDay
+        readingsByMetric = byMetric
+        stepsByDay = steps
+        workoutsByDay = wByDay
+    }
+
+    public func readings(on day: Date, calendar: Calendar) -> [HealthReading] {
+        readingsByDay[calendar.startOfDay(for: day)] ?? []
+    }
+
+    public func readings(for metric: HealthMetric) -> [HealthReading] {
+        readingsByMetric[metric] ?? []
+    }
+
+    public func steps(on day: Date, calendar: Calendar) -> Double? {
+        stepsByDay[calendar.startOfDay(for: day)]
+    }
+
+    public func workouts(on day: Date, calendar: Calendar) -> [WorkoutReading] {
+        workoutsByDay[calendar.startOfDay(for: day)] ?? []
     }
 }

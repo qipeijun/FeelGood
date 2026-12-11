@@ -130,8 +130,8 @@ struct FGCard<Content: View>: View {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(FGTheme.surface)
                     .shadow(
-                        color: colorScheme == .dark ? .clear : Color.black.opacity(0.045),
-                        radius: 14, x: 0, y: 5
+                        color: colorScheme == .dark ? .clear : Color.black.opacity(0.035),
+                        radius: 8, x: 0, y: 3
                     )
             )
             .overlay(
@@ -280,25 +280,41 @@ extension View {
     }
 }
 
-/// 全应用悬浮 `+` 快捷记录玻璃球（置于右下角，随时一键记录）。
-struct QuickLogFloatingButton: View {
-    let action: () -> Void
-    @State private var tapCount = 0
+/// 28 天个人参考区间水平指示条：直观呈现当前读数落在个人参考带的相对位置。
+struct BaselineGaugeBar: View {
+    let gauge: BaselineGauge
+    var tint: Color = FGTheme.cardiacRose
 
     var body: some View {
-        Button {
-            tapCount += 1
-            action()
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 56, height: 56)
-                .fgLiquidGlass(in: Circle(), tint: FGTheme.brand)
+        GeometryReader { proxy in
+            let width = max(1, proxy.size.width)
+            let bandX = width * gauge.bandStart
+            let bandW = max(8, width * (gauge.bandEnd - gauge.bandStart))
+            let dotX = min(max(4, width * gauge.normalizedPosition), width - 4)
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(FGTheme.cardStroke)
+                    .frame(height: 5)
+
+                Capsule()
+                    .fill(tint.opacity(0.24))
+                    .frame(width: bandW, height: 5)
+                    .offset(x: bandX)
+
+                Circle()
+                    .fill(gauge.status == .within ? tint : FGTheme.feelingAmber)
+                    .frame(width: 9, height: 9)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(FGTheme.surface, lineWidth: 1.5)
+                    )
+                    .offset(x: dotX - 4.5)
+            }
+            .frame(maxHeight: .infinity)
         }
-        .buttonStyle(FGPressButtonStyle())
-        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
-        .accessibilityLabel("记录此刻感受")
+        .frame(height: 10)
+        .accessibilityLabel("\(gauge.status.rawValue)，参考区间 \(Int(gauge.band.lower.rounded())) 至 \(Int(gauge.band.upper.rounded()))")
     }
 }
 

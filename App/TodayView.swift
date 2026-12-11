@@ -29,15 +29,17 @@ struct TodayView: View {
             sleep: data.sleep(on: today, calendar: calendar),
             health: data.allHealth,
             entries: entries,
-            calendar: calendar
+            calendar: calendar,
+            dayIndex: data.dayIndex,
+            sleepIndex: data.sleepIndex
         )
     }
 
     private var recentWeights: [HealthReading] {
         let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: today)) ?? today
         guard let start = calendar.date(byAdding: .day, value: -14, to: end) else { return [] }
-        return data.allHealth.readings
-            .filter { $0.metric == .weight && $0.date >= start && $0.date < end }
+        return data.dayIndex.readings(for: .weight)
+            .filter { $0.date >= start && $0.date < end }
             .sorted { $0.date < $1.date }
     }
 
@@ -45,11 +47,7 @@ struct TodayView: View {
         let dayStart = calendar.startOfDay(for: today)
         return (0..<7).reversed().compactMap { offset -> (Date, Double?)? in
             guard let day = calendar.date(byAdding: .day, value: -offset, to: dayStart) else { return nil }
-            let dayReadings = data.allHealth.readings.filter {
-                $0.metric == .steps && calendar.isDate($0.date, inSameDayAs: day)
-            }
-            let total: Double? = dayReadings.isEmpty ? nil : dayReadings.reduce(0) { $0 + $1.value }
-            return (day, total)
+            return (day, data.dayIndex.steps(on: day, calendar: calendar))
         }
     }
 
@@ -68,6 +66,7 @@ struct TodayView: View {
 
                 statusAlerts
                 heroObservationCard(current.observation)
+                quickCheckInStrip
 
                 if data.canReadHealth && !hasAnyHealthSample && !data.loading {
                     healthConnectBanner
@@ -84,11 +83,22 @@ struct TodayView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, 114)
+            .padding(.bottom, 32)
         }
         .background(FGTheme.canvas.ignoresSafeArea())
         .navigationTitle("今天")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    openQuickLog(.pressure)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 17, weight: .semibold))
+                }
+                .accessibilityLabel("记录此刻感受")
+            }
+        }
         .modifier(UpdateToolbar())
         .sensoryFeedback(.success, trigger: napConfirmTick)
         .refreshable { await reloadHealth() }
@@ -218,6 +228,47 @@ struct TodayView: View {
         .buttonStyle(FGPressButtonStyle())
     }
 
+    private var quickCheckInStrip: some View {
+        HStack(spacing: 8) {
+            Text("此刻状态")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 4)
+            quickCheckInPill(title: "心情", icon: "face.smiling", tint: FGTheme.feelingGreen, kind: .mood)
+            quickCheckInPill(title: "压力", icon: "waveform.path.ecg", tint: FGTheme.feelingCoral, kind: .pressure)
+            quickCheckInPill(title: "精力", icon: "bolt.fill", tint: FGTheme.brand, kind: .energy)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(FGTheme.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(FGTheme.cardStroke, lineWidth: 0.5)
+        )
+    }
+
+    private func quickCheckInPill(title: String, icon: String, tint: Color, kind: FeelingKind) -> some View {
+        Button {
+            openQuickLog(kind)
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(tint.opacity(0.11)))
+        }
+        .buttonStyle(FGPressButtonStyle())
+    }
+
     private var healthConnectBanner: some View {
         FGCard(padding: 14, cornerRadius: 20) {
             HStack(spacing: 12) {
@@ -305,8 +356,16 @@ struct TodayView: View {
                         }
                     }
 
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         durationHeroText(current.sleep.totalDuration)
+                        if let delta = current.sleepDeltaFromSevenDayMean {
+                            let isPositive = delta >= 0
+                            SemanticBadge(
+                                text: "较7日 \(DurationFormat.signedMinutesDelta(delta))",
+                                tint: isPositive ? FGTheme.feelingGreen : FGTheme.feelingAmber,
+                                isEmphasized: true
+                            )
+                        }
                         Spacer()
                         if let nap = current.sleep.observedNapDuration {
                             Text("含午睡 \(DurationFormat.text(nap))")
@@ -320,7 +379,7 @@ struct TodayView: View {
                     }
 
                     if let summary = current.sleepSummary {
-                        SleepStageStripBar(summary: summary, hasNap: current.sleep.observedNapDuration != nil)
+                        SleepStageStripBar(summary: summary)
                     } else {
                         Text("暂无今日睡眠记录，连接苹果健康后自动展示夜间分期与午睡。")
                             .font(.caption)
@@ -355,6 +414,15 @@ struct TodayView: View {
                                 Text("kg")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(.secondary)
+                                Spacer(minLength: 2)
+                                if let delta = current.weightDeltaFromAverage {
+                                    let sign = delta > 0.05 ? "+" : (delta < -0.05 ? "-" : "")
+                                    let label = abs(delta) < 0.05 ? "持平" : "\(sign)\(abs(delta).formatted(.number.precision(.fractionLength(1))))"
+                                    Text(label)
+                                        .font(.caption2.weight(.semibold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(abs(delta) < 0.05 ? Color.secondary : FGTheme.brand)
+                                }
                             }
                             if let avg = current.latestWeightAverage {
                                 Text("\(reading.source) · 7日均 \(avg.formatted(.number.precision(.fractionLength(1))))")
@@ -437,10 +505,23 @@ struct TodayView: View {
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(.secondary)
                             }
-                            Text(current.todayWorkoutMinutes > 0 ? "训练 \(current.todayWorkoutMinutes) 分钟" : "今日累计步数")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                            if current.todayWorkoutMinutes > 0 {
+                                Text("训练 \(current.todayWorkoutMinutes) 分钟")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            } else if let avgSteps = current.sevenDayStepAverage {
+                                Text("7日均 \(Int(avgSteps.rounded()).formatted()) 步")
+                                    .font(.caption2)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            } else {
+                                Text("今日累计步数")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                         } else {
                             Text("暂无")
                                 .font(.headline)
@@ -515,27 +596,32 @@ struct TodayView: View {
                             Text("未记录")
                                 .font(.headline)
                                 .foregroundStyle(.tertiary)
-                            Text("点 + 几秒记下")
+                            Text("轻点记录压力")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
 
                         Spacer(minLength: 4)
 
-                        HStack {
-                            Text("HRV")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            if let hrv = current.latestHRV {
-                                Text("\(Int(hrv.value.rounded())) ms")
-                                    .font(.caption.weight(.bold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(FGTheme.cardiacRose)
-                            } else {
-                                Text("—")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("HRV")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                if let hrv = current.latestHRV {
+                                    Text("\(Int(hrv.value.rounded())) ms")
+                                        .font(.caption.weight(.bold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(FGTheme.cardiacRose)
+                                } else {
+                                    Text("—")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
+                            if let gauge = current.hrvBaselineGauge {
+                                BaselineGaugeBar(gauge: gauge, tint: FGTheme.cardiacRose)
                             }
                         }
                         .padding(.horizontal, 9)
@@ -582,7 +668,7 @@ struct TodayView: View {
                             Text("未记录")
                                 .font(.headline)
                                 .foregroundStyle(.tertiary)
-                            Text("点 + 记下心情")
+                            Text("轻点记录心情")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -621,7 +707,12 @@ struct TodayView: View {
     @ViewBuilder
     private func todayTimelinePreview(_ current: TodaySnapshot) -> some View {
         let events = TimelineEvent.buildDay(
-            today, sleep: current.sleep, health: data.allHealth, entries: entries, calendar: calendar
+            today,
+            sleep: current.sleep,
+            health: data.allHealth,
+            entries: entries,
+            calendar: calendar,
+            dayIndex: data.dayIndex
         )
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -642,7 +733,7 @@ struct TodayView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("今天还没有记录")
                                 .font(.subheadline.weight(.semibold))
-                            Text("点右下角 + 写下此刻心情、压力或精力。")
+                            Text("点上方快捷状态或右上角 + 记下此刻感受。")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -720,26 +811,36 @@ struct TodayView: View {
 
     private func accentColor(for event: TimelineEvent) -> Color {
         switch event.payload {
-        case .sleepSummary, .nap: FGTheme.sleepCore
-        case .feeling: FGTheme.feelingCoral
+        case .sleepSummary, .nap:
+            return FGTheme.sleepCore
+        case .feeling:
+            return FGTheme.feelingCoral
         case .reading(let reading):
-            (reading.metric == .hrv || reading.metric == .restingHeartRate || reading.metric == .heartRate)
+            return (reading.metric == .hrv || reading.metric == .restingHeartRate || reading.metric == .heartRate)
                 ? FGTheme.cardiacRose : FGTheme.brand
-        case .workout: FGTheme.feelingGreen
+        case .cardiacSummary:
+            return FGTheme.cardiacRose
+        case .workout:
+            return FGTheme.feelingGreen
         }
     }
 
     private func previewTitle(for event: TimelineEvent) -> String {
         switch event.payload {
-        case .sleepSummary(let duration, _): "昨夜睡眠 · \(DurationFormat.text(duration))"
+        case .sleepSummary(let duration, _):
+            return "昨夜睡眠 · \(DurationFormat.text(duration))"
         case .nap(let nap):
-            "\(nap.status == .pending ? "疑似午睡" : "午睡") · \(DurationFormat.text(nap.end.timeIntervalSince(nap.start)))"
+            return "\(nap.status == .pending ? "疑似午睡" : "午睡") · \(DurationFormat.text(nap.end.timeIntervalSince(nap.start)))"
         case .feeling(let entry):
-            "\(entry.allDay == true ? "全天心情" : entry.feeling.descriptor.kind.title) · \(entry.feeling.descriptor.title)"
+            return "\(entry.allDay == true ? "全天心情" : entry.feeling.descriptor.kind.title) · \(entry.feeling.descriptor.title)"
         case .reading(let reading):
-            "\(reading.metric.title) · \(reading.value.formatted(.number.precision(.fractionLength(0...2)))) \(reading.metric.unit)"
+            return "\(reading.metric.title) · \(reading.value.formatted(.number.precision(.fractionLength(0...2)))) \(reading.metric.unit)"
+        case .cardiacSummary(let summary):
+            let minText = Int(summary.minValue.rounded())
+            let maxText = Int(summary.maxValue.rounded())
+            return "\(summary.metric.title) · \(minText)–\(maxText) \(summary.metric.unit)"
         case .workout(let workout):
-            "\(workout.title) · \(DurationFormat.text(workout.duration))"
+            return "\(workout.title) · \(DurationFormat.text(workout.duration))"
         }
     }
 
@@ -754,6 +855,8 @@ struct TodayView: View {
             return note.isEmpty ? entry.source.title : "\(entry.source.title) · \(note)"
         case .reading(let reading):
             return reading.source
+        case .cardiacSummary(let summary):
+            return "均值 \(Int(summary.average.rounded())) \(summary.metric.unit) · \(summary.source)"
         case .workout(let workout):
             return workout.source
         }
@@ -763,7 +866,6 @@ struct TodayView: View {
 /// 首页睡眠卡片内的紧凑水平分期色带。
 private struct SleepStageStripBar: View {
     let summary: SleepStageSummary
-    let hasNap: Bool
 
     var body: some View {
         let total = max(1, summary.end.timeIntervalSince(summary.start))
@@ -787,12 +889,7 @@ private struct SleepStageStripBar: View {
             HStack {
                 Text(summary.start, format: .dateTime.hour().minute())
                 Spacer()
-                if hasNap {
-                    Text("含已确认午睡")
-                        .foregroundStyle(FGTheme.brand)
-                } else {
-                    Text(summary.sourceLabel)
-                }
+                Text(summary.sourceLabel)
                 Spacer()
                 Text(summary.end, format: .dateTime.hour().minute())
             }

@@ -8,13 +8,20 @@ public struct PeriodReview {
     public let calendar: Calendar
     private let sleepIndex: SleepReview
 
-    public init(days: [Date], health: HealthReview, naps: [Nap], entries: [FeelingEntry], calendar: Calendar) {
+    public init(
+        days: [Date],
+        health: HealthReview,
+        naps: [Nap],
+        entries: [FeelingEntry],
+        calendar: Calendar,
+        sleepIndex: SleepReview? = nil
+    ) {
         self.days = days
         self.health = health
         self.naps = naps
         self.entries = entries
         self.calendar = calendar
-        sleepIndex = SleepReview(samples: health.sleep, naps: naps)
+        self.sleepIndex = sleepIndex ?? SleepReview(samples: health.sleep, naps: naps)
     }
 
     public func reportedDates(_ feeling: Feeling, allDay: Bool = false) -> [Date] {

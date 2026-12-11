@@ -20,6 +20,18 @@ public enum DurationFormat {
         let totalMinutes = Int((duration / 60).rounded())
         return (totalMinutes / 60, totalMinutes % 60)
     }
+
+    /// 格式化正负差值（如「较近 7 日 +24 分」）。
+    public static func signedMinutesDelta(_ deltaSeconds: TimeInterval) -> String {
+        let mins = Int((deltaSeconds / 60).rounded())
+        if mins == 0 { return "持平" }
+        let sign = mins > 0 ? "+" : "-"
+        let absMin = abs(mins)
+        if absMin >= 60 {
+            return "\(sign)\(absMin / 60)小时\(absMin % 60)分"
+        }
+        return "\(sign)\(absMin)分"
+    }
 }
 
 /// 双轨时间刻度轴的节点归属：严格区分客观测量与主观感受。
@@ -87,13 +99,25 @@ public struct SleepStageSummary: Equatable, Sendable {
     }
 }
 
-/// 单日时间线统一事件模型：将多段原始睡眠分期折叠为 1 条昨夜睡眠摘要节点。
+/// 单日高频生理指标摘要（避免心率/多条 HRV 刷爆时间线）。
+public struct DailyCardiacSummary: Equatable, Sendable {
+    public let metric: HealthMetric
+    public let average: Double
+    public let minValue: Double
+    public let maxValue: Double
+    public let sampleCount: Int
+    public let source: String
+    public let samples: [HealthReading]
+}
+
+/// 单日时间线统一事件模型：睡眠、高频心率与多条 HRV 自动折叠为清晰摘要节点。
 public struct TimelineEvent: Identifiable, Equatable, Sendable {
     public enum Payload: Equatable, Sendable {
         case sleepSummary(duration: TimeInterval, summary: SleepStageSummary)
         case nap(Nap)
         case feeling(FeelingEntry)
         case reading(HealthReading)
+        case cardiacSummary(DailyCardiacSummary)
         case workout(WorkoutReading)
     }
 
@@ -107,13 +131,15 @@ public struct TimelineEvent: Identifiable, Equatable, Sendable {
         sleep: SleepDay,
         health: HealthReview,
         entries: [FeelingEntry],
-        calendar: Calendar
+        calendar: Calendar,
+        dayIndex: HealthDayIndex? = nil
     ) -> [TimelineEvent] {
         var result: [TimelineEvent] = []
+        let dayStart = calendar.startOfDay(for: day)
 
         if let mainDuration = sleep.mainDuration, let summary = SleepStageSummary.build(from: sleep) {
             result.append(TimelineEvent(
-                id: "sleep-summary-\(calendar.startOfDay(for: day).timeIntervalSinceReferenceDate)",
+                id: "sleep-summary-\(dayStart.timeIntervalSinceReferenceDate)",
                 occurredAt: summary.end,
                 track: .measurement,
                 payload: .sleepSummary(duration: mainDuration, summary: summary)
@@ -138,16 +164,87 @@ public struct TimelineEvent: Identifiable, Equatable, Sendable {
             ))
         }
 
-        for reading in health.readings where reading.metric != .steps && calendar.isDate(reading.date, inSameDayAs: day) {
+        let dayReadings = dayIndex?.readings(on: day, calendar: calendar)
+            ?? health.readings.filter { calendar.isDate($0.date, inSameDayAs: day) }
+
+        var heartRates: [HealthReading] = []
+        var hrvReadings: [HealthReading] = []
+
+        for reading in dayReadings where reading.metric != .steps {
+            switch reading.metric {
+            case .heartRate:
+                heartRates.append(reading)
+            case .hrv:
+                hrvReadings.append(reading)
+            default:
+                result.append(TimelineEvent(
+                    id: "reading-\(reading.id)",
+                    occurredAt: reading.date,
+                    track: .measurement,
+                    payload: .reading(reading)
+                ))
+            }
+        }
+
+        // 将当日多条心率（或系统日聚合记录）收敛为 1 条心率范围摘要节点。
+        if !heartRates.isEmpty {
+            let sorted = heartRates.sorted { $0.date < $1.date }
+            let avg = sorted.reduce(0) { $0 + $1.value } / Double(sorted.count)
+            let minV = sorted.compactMap { $0.minValue ?? $0.value }.min() ?? avg
+            let maxV = sorted.compactMap { $0.maxValue ?? $0.value }.max() ?? avg
+            let totalSamples = sorted.reduce(0) { $0 + ($1.sampleCount ?? 1) }
+            let sources = Array(Set(sorted.map(\.source))).sorted().joined(separator: " / ")
+            let summary = DailyCardiacSummary(
+                metric: .heartRate,
+                average: avg,
+                minValue: minV,
+                maxValue: maxV,
+                sampleCount: totalSamples,
+                source: sources,
+                samples: sorted
+            )
             result.append(TimelineEvent(
-                id: "reading-\(reading.id)",
-                occurredAt: reading.date,
+                id: "cardiac-hr-\(dayStart.timeIntervalSinceReferenceDate)",
+                occurredAt: sorted.last?.date ?? dayStart,
                 track: .measurement,
-                payload: .reading(reading)
+                payload: .cardiacSummary(summary)
             ))
         }
 
-        for workout in health.workouts where calendar.isDate(workout.start, inSameDayAs: day) {
+        // 当日有多条 HRV 时折叠为 1 条可展开摘要节点；单条直接展示原记录。
+        if hrvReadings.count == 1, let single = hrvReadings.first {
+            result.append(TimelineEvent(
+                id: "reading-\(single.id)",
+                occurredAt: single.date,
+                track: .measurement,
+                payload: .reading(single)
+            ))
+        } else if hrvReadings.count > 1 {
+            let sorted = hrvReadings.sorted { $0.date < $1.date }
+            let avg = sorted.reduce(0) { $0 + $1.value } / Double(sorted.count)
+            let minV = sorted.map(\.value).min() ?? avg
+            let maxV = sorted.map(\.value).max() ?? avg
+            let sources = Array(Set(sorted.map(\.source))).sorted().joined(separator: " / ")
+            let summary = DailyCardiacSummary(
+                metric: .hrv,
+                average: avg,
+                minValue: minV,
+                maxValue: maxV,
+                sampleCount: sorted.count,
+                source: sources,
+                samples: sorted
+            )
+            result.append(TimelineEvent(
+                id: "cardiac-hrv-\(dayStart.timeIntervalSinceReferenceDate)",
+                occurredAt: sorted.last?.date ?? dayStart,
+                track: .measurement,
+                payload: .cardiacSummary(summary)
+            ))
+        }
+
+        let dayWorkouts = dayIndex?.workouts(on: day, calendar: calendar)
+            ?? health.workouts.filter { calendar.isDate($0.start, inSameDayAs: day) }
+        for workout in dayWorkouts {
             result.append(TimelineEvent(
                 id: "workout-\(workout.id.uuidString)",
                 occurredAt: workout.start,
@@ -183,13 +280,17 @@ public struct TodaySnapshot: Equatable, Sendable {
     public let observation: TodayObservation
     public let sleep: SleepDay
     public let sleepSummary: SleepStageSummary?
+    public let sleepDeltaFromSevenDayMean: TimeInterval?
     public let pendingNap: Nap?
     public let latestWeight: HealthReading?
     public let latestWeightAverage: Double?
+    public let weightDeltaFromAverage: Double?
     public let todaySteps: Double?
+    public let sevenDayStepAverage: Double?
     public let todayWorkoutMinutes: Int
     public let latestPressure: FeelingEntry?
     public let latestHRV: HealthReading?
+    public let hrvBaselineGauge: BaselineGauge?
     public let latestMood: FeelingEntry?
     public let recentMoodStrip: [Feeling?] // 近 6 天主心情，nil 表示当天未填
 
@@ -198,7 +299,9 @@ public struct TodaySnapshot: Equatable, Sendable {
         sleep: SleepDay,
         health: HealthReview,
         entries: [FeelingEntry],
-        calendar: Calendar
+        calendar: Calendar,
+        dayIndex: HealthDayIndex? = nil,
+        sleepIndex: SleepReview? = nil
     ) -> TodaySnapshot {
         let dayStart = calendar.startOfDay(for: today)
         let todayEntries = entries
@@ -209,27 +312,57 @@ public struct TodaySnapshot: Equatable, Sendable {
         let latestMood = todayEntries.last { $0.feeling.descriptor.kind == .mood }
         let latestFeeling = todayEntries.last
 
-        let latestWeight = health.readings
-            .filter { $0.metric == .weight && $0.date <= today }
-            .max { $0.date < $1.date }
+        let weightPool = dayIndex?.readings(for: .weight) ?? health.readings.filter { $0.metric == .weight }
+        let latestWeight = weightPool.filter { $0.date <= today }.max { $0.date < $1.date }
         let latestWeightAverage = latestWeight.flatMap {
             health.weightAverage(endingOn: today, sourceKey: $0.sourceKey, calendar: calendar)?.average
         }
+        let weightDelta = (latestWeight != nil && latestWeightAverage != nil)
+            ? (latestWeight!.value - latestWeightAverage!) : nil
 
-        let todayStepReadings = health.readings.filter {
-            $0.metric == .steps && calendar.isDate($0.date, inSameDayAs: dayStart)
+        let todaySteps: Double?
+        if let dayIndex {
+            todaySteps = dayIndex.steps(on: dayStart, calendar: calendar)
+        } else {
+            let stepReadings = health.readings.filter {
+                $0.metric == .steps && calendar.isDate($0.date, inSameDayAs: dayStart)
+            }
+            todaySteps = stepReadings.isEmpty ? nil : stepReadings.reduce(0) { $0 + $1.value }
         }
-        let todaySteps = todayStepReadings.isEmpty ? nil : todayStepReadings.reduce(0) { $0 + $1.value }
 
-        let todayWorkoutMinutes = Int(
-            health.workouts
-                .filter { calendar.isDate($0.start, inSameDayAs: dayStart) }
-                .reduce(0) { $0 + $1.duration } / 60
-        )
+        // 近 7 日（不含今日）步数与睡眠均值，用于首页卡片直观对比。
+        var pastSteps: [Double] = []
+        var pastSleeps: [TimeInterval] = []
+        for offset in 1...7 {
+            guard let pastDay = calendar.date(byAdding: .day, value: -offset, to: dayStart) else { continue }
+            if let s = dayIndex?.steps(on: pastDay, calendar: calendar) {
+                pastSteps.append(s)
+            }
+            if let sleepIndex, let dur = sleepIndex.day(pastDay, calendar: calendar).totalDuration {
+                pastSleeps.append(dur)
+            }
+        }
+        let sevenDayStepAverage = pastSteps.isEmpty ? nil : pastSteps.reduce(0, +) / Double(pastSteps.count)
+        let sleepDelta: TimeInterval? = {
+            guard let currentTotal = sleep.totalDuration, !pastSleeps.isEmpty else { return nil }
+            let mean = pastSleeps.reduce(0, +) / Double(pastSleeps.count)
+            return currentTotal - mean
+        }()
 
-        let latestHRV = health.readings
-            .filter { $0.metric == .hrv && calendar.isDate($0.date, inSameDayAs: dayStart) }
+        let todayWorkouts = dayIndex?.workouts(on: dayStart, calendar: calendar)
+            ?? health.workouts.filter { calendar.isDate($0.start, inSameDayAs: dayStart) }
+        let todayWorkoutMinutes = Int(todayWorkouts.reduce(0) { $0 + $1.duration } / 60)
+
+        let hrvPool = dayIndex?.readings(for: .hrv) ?? health.readings.filter { $0.metric == .hrv }
+        let latestHRV = hrvPool
+            .filter { calendar.isDate($0.date, inSameDayAs: dayStart) }
             .max { $0.date < $1.date }
+        let hrvGauge: BaselineGauge? = latestHRV.flatMap { reading in
+            guard let band = CardiacRangeBand.build(metric: .hrv, endingOn: today, readings: hrvPool, calendar: calendar) else {
+                return nil
+            }
+            return BaselineGauge.build(value: reading.value, band: band)
+        }
 
         let recentMoodStrip: [Feeling?] = (0..<6).reversed().compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: -offset, to: dayStart) else { return nil }
@@ -251,13 +384,17 @@ public struct TodaySnapshot: Equatable, Sendable {
             observation: observation,
             sleep: sleep,
             sleepSummary: sleepSummary,
+            sleepDeltaFromSevenDayMean: sleepDelta,
             pendingNap: pendingNap,
             latestWeight: latestWeight,
             latestWeightAverage: latestWeightAverage,
+            weightDeltaFromAverage: weightDelta,
             todaySteps: todaySteps,
+            sevenDayStepAverage: sevenDayStepAverage,
             todayWorkoutMinutes: todayWorkoutMinutes,
             latestPressure: latestPressure,
             latestHRV: latestHRV,
+            hrvBaselineGauge: hrvGauge,
             latestMood: latestMood,
             recentMoodStrip: recentMoodStrip
         )
@@ -297,7 +434,7 @@ public struct TodaySnapshot: Equatable, Sendable {
         if let main = sleep.mainDuration {
             return TodayObservation(
                 headline: "昨夜主睡眠 \(DurationFormat.text(main))",
-                subtitle: "今天还没有填写感受，点右下角 + 用 3 秒留下一条此刻状态。",
+                subtitle: "可在下方随时留下一句此刻感受，与身体记录放在同一天回看。",
                 footer: footer,
                 tone: .calm
             )
@@ -305,7 +442,7 @@ public struct TodaySnapshot: Equatable, Sendable {
 
         return TodayObservation(
             headline: "今天还没有记录",
-            subtitle: "点右下角 + 记录此刻的心情、自觉压力或精力，随时回看时间线。",
+            subtitle: "点下方快记条或右上角 +，用 3 秒记下此刻的心情、压力或精力。",
             footer: footer,
             tone: .empty
         )

@@ -5,6 +5,7 @@ import FeelingJournal
 /// 编辑式周报：先给核心观察与双对照数据盒，再以零基比例尺睡眠横条给出可溯源配对日期。
 struct PressureWeekSection: View {
     let review: WeeklyPressureReview
+    let rhythmDays: [WeeklyRhythmDay]
     let revision: ReportRevision?
     let select: (Date) -> Void
 
@@ -116,34 +117,54 @@ struct PressureWeekSection: View {
                 }
             }
 
-            // 3. 当周完整 7 天快速入口（含未成对日期）
-            VStack(alignment: .leading, spacing: 8) {
-                Text("本周全部日期")
+            // 3. 本周 7 天四维节律矩阵（睡眠 / 压力 / 心情 / 活动，点按任意列看当日时间线）
+            weeklyRhythmMatrixSection
+        }
+    }
+
+    private var weeklyRhythmMatrixSection: some View {
+        let maxSteps = max(4000, rhythmDays.compactMap(\.steps).max() ?? 8000)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("本周四维节律")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
+                Spacer()
+                Text("点按日期看单日")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 4)
 
-                FGCard(padding: 10, cornerRadius: 18) {
+            FGCard(padding: 12, cornerRadius: 20) {
+                VStack(spacing: 10) {
+                    // 表头：周一至周日 + 配对指示点
                     HStack(spacing: 4) {
-                        ForEach(review.days, id: \.self) { day in
-                            let paired = review.pairs.contains { $0.day == day }
-                            let isFuture = calendar.startOfDay(for: day) > calendar.startOfDay(for: Date())
-                            Button { select(day) } label: {
-                                VStack(spacing: 4) {
-                                    Text(day, format: .dateTime.weekday(.abbreviated))
+                        Text("维度")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .frame(width: 34, alignment: .leading)
+
+                        ForEach(rhythmDays) { item in
+                            let paired = review.pairs.contains { calendar.isDate($0.day, inSameDayAs: item.day) }
+                            let isFuture = calendar.startOfDay(for: item.day) > calendar.startOfDay(for: Date())
+                            Button { select(item.day) } label: {
+                                VStack(spacing: 3) {
+                                    Text(item.day, format: .dateTime.weekday(.abbreviated))
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
-                                    Text("\(calendar.component(.day, from: day))")
-                                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                                        .foregroundStyle(isFuture ? .tertiary : .primary)
+                                    Text("\(calendar.component(.day, from: item.day))")
+                                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(isFuture ? Color.secondary.opacity(0.4) : Color.primary)
                                     Circle()
                                         .fill(paired ? FGTheme.brand : Color.clear)
-                                        .frame(width: 5, height: 5)
+                                        .frame(width: 4, height: 4)
                                 }
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
+                                .padding(.vertical, 4)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
                                         .fill(paired ? FGTheme.brandSoft : Color.clear)
                                 )
                             }
@@ -151,9 +172,110 @@ struct PressureWeekSection: View {
                             .buttonStyle(FGPressButtonStyle())
                         }
                     }
+
+                    Divider().opacity(0.5)
+
+                    // 行 1：睡眠
+                    matrixRow(label: "睡眠", tint: FGTheme.sleepCore) { item in
+                        if let duration = item.sleepDuration {
+                            let hours = duration / 3600
+                            let ratio = min(1.0, max(0.2, hours / 9.5))
+                            VStack(spacing: 2) {
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(FGTheme.sleepCore.opacity(0.85))
+                                    .frame(width: 14, height: max(6, 22 * ratio))
+                                Text("\(hours.formatted(.number.precision(.fractionLength(1))))")
+                                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(height: 34, alignment: .bottom)
+                        } else {
+                            emptyMatrixDot
+                                .frame(height: 34)
+                        }
+                    }
+
+                    // 行 2：自觉压力
+                    matrixRow(label: "压力", tint: FGTheme.feelingCoral) { item in
+                        if let feeling = item.pressure {
+                            Circle()
+                                .fill(FGTheme.color(for: feeling))
+                                .frame(width: 11, height: 11)
+                        } else {
+                            emptyMatrixDot
+                        }
+                    }
+
+                    // 行 3：心情
+                    matrixRow(label: "心情", tint: FGTheme.feelingGreen) { item in
+                        if let feeling = item.mood {
+                            Circle()
+                                .fill(FGTheme.color(for: feeling))
+                                .frame(width: 11, height: 11)
+                        } else {
+                            emptyMatrixDot
+                        }
+                    }
+
+                    // 行 4：活动（步数比例 + 训练标识）
+                    matrixRow(label: "活动", tint: FGTheme.feelingGreen) { item in
+                        if let steps = item.steps {
+                            let ratio = min(1.0, max(0.22, steps / maxSteps))
+                            ZStack(alignment: .topTrailing) {
+                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                    .fill(FGTheme.feelingGreen.opacity(0.82))
+                                    .frame(width: 14, height: max(5, 18 * ratio))
+                                if item.hasWorkout {
+                                    Circle()
+                                        .fill(FGTheme.brand)
+                                        .frame(width: 5, height: 5)
+                                        .offset(x: 3, y: -2)
+                                }
+                            }
+                            .frame(height: 20, alignment: .bottom)
+                        } else if item.hasWorkout {
+                            Circle()
+                                .fill(FGTheme.brand)
+                                .frame(width: 8, height: 8)
+                                .frame(height: 20)
+                        } else {
+                            emptyMatrixDot
+                                .frame(height: 20)
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private func matrixRow<Cell: View>(
+        label: String,
+        tint: Color,
+        @ViewBuilder cell: @escaping (WeeklyRhythmDay) -> Cell
+    ) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 34, alignment: .leading)
+
+            ForEach(rhythmDays) { item in
+                let isFuture = calendar.startOfDay(for: item.day) > calendar.startOfDay(for: Date())
+                Button { select(item.day) } label: {
+                    cell(item)
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(isFuture)
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var emptyMatrixDot: some View {
+        Circle()
+            .strokeBorder(Color.secondary.opacity(0.32), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            .frame(width: 9, height: 9)
     }
 
     private func compareStatBox(title: String, value: String, tint: Color) -> some View {

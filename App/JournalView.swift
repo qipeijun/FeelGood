@@ -2,7 +2,7 @@
 import SwiftUI
 import FeelingJournal
 
-/// iPhone 应用根壳：三标签原生导航、跨页统一单日时间线推入、全局悬浮快记与数据同步编排。
+/// iPhone 应用根壳：三标签原生导航、跨页统一单日时间线推入、原生顶栏快记与按需数据同步编排。
 struct JournalView: View {
     let journal: FeelingJournal
     let data: ReviewData
@@ -75,86 +75,76 @@ struct JournalView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            TabView(selection: $tab) {
-                NavigationStack(path: $todayPath) {
-                    TodayView(
-                        data: data,
-                        entries: entries,
-                        journalFailed: journalFailed,
-                        reloadJournal: reloadJournal,
-                        reloadHealth: reloadHealth,
-                        authorizeHealth: { await data.authorize(calendar: calendar); publishSleep() },
-                        confirmNap: confirmNap,
-                        openDay: { pushDay($0, on: .today) },
-                        openTrend: { axis in
-                            trendAxis = axis
-                            tab = .trends
-                        },
-                        openQuickLog: { kind in sheet = .feeling(Date(), kind, nil) }
-                    )
-                    .navigationDestination(for: Date.self) { target in
-                        dayTimelineDestination(initial: target)
-                    }
+        TabView(selection: $tab) {
+            NavigationStack(path: $todayPath) {
+                TodayView(
+                    data: data,
+                    entries: entries,
+                    journalFailed: journalFailed,
+                    reloadJournal: reloadJournal,
+                    reloadHealth: { await reloadHealth(force: true) },
+                    authorizeHealth: { await data.authorize(calendar: calendar); publishSleep() },
+                    confirmNap: confirmNap,
+                    openDay: { pushDay($0, on: .today) },
+                    openTrend: { axis in
+                        trendAxis = axis
+                        tab = .trends
+                    },
+                    openQuickLog: { kind in sheet = .feeling(Date(), kind, nil) }
+                )
+                .navigationDestination(for: Date.self) { target in
+                    dayTimelineDestination(initial: target)
                 }
-                .tabItem { Label("今天", systemImage: "sun.max") }
-                .tag(Tab.today)
-
-                NavigationStack(path: $trendsPath) {
-                    TrendsView(
-                        axis: $trendAxis,
-                        window: $trendWindow,
-                        anchorDate: $trendAnchorDate,
-                        data: data,
-                        entries: entries,
-                        reloadHealth: reloadHealth,
-                        openDay: { pushDay($0, on: .trends) },
-                        addMeasurement: { sheet = .measurement($0) }
-                    )
-                    .navigationDestination(for: Date.self) { target in
-                        dayTimelineDestination(initial: target)
-                    }
-                }
-                .tabItem { Label("趋势", systemImage: "chart.xyaxis.line") }
-                .tag(Tab.trends)
-
-                NavigationStack(path: $insightsPath) {
-                    InsightsView(
-                        period: $reportPeriod,
-                        reportDate: $reportDate,
-                        data: data,
-                        entries: entries,
-                        revision: reportRevision,
-                        reloadHealth: reloadHealth,
-                        openDay: { pushDay($0, on: .insights) },
-                        confirmNap: confirmNap,
-                        addFeeling: { sheet = .feeling($0, .pressure, nil) },
-                        editFeeling: { sheet = .feeling($0.occurredAt, $0.feeling.descriptor.kind, $0) },
-                        deleteFeeling: { deletion = .feeling($0) },
-                        addNap: { sheet = .nap($0) },
-                        deleteNap: { deletion = .nap($0) },
-                        addMeasurement: { sheet = .measurement($0) },
-                        deleteMeasurement: { deletion = .measurement($0) }
-                    )
-                    .navigationDestination(for: Date.self) { target in
-                        dayTimelineDestination(initial: target)
-                    }
-                }
-                .tabItem { Label("洞察", systemImage: "lightbulb") }
-                .tag(Tab.insights)
             }
-            .fgAdaptiveTabBarMinimize()
+            .tabItem { Label("今天", systemImage: "sun.max") }
+            .tag(Tab.today)
 
-            if isOnRootTab {
-                QuickLogFloatingButton {
-                    sheet = .feeling(Date(), .pressure, nil)
+            NavigationStack(path: $trendsPath) {
+                TrendsView(
+                    axis: $trendAxis,
+                    window: $trendWindow,
+                    anchorDate: $trendAnchorDate,
+                    data: data,
+                    entries: entries,
+                    reloadHealth: { await reloadHealth(force: true) },
+                    openDay: { pushDay($0, on: .trends) },
+                    addMeasurement: { sheet = .measurement($0) },
+                    openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
+                )
+                .navigationDestination(for: Date.self) { target in
+                    dayTimelineDestination(initial: target)
                 }
-                .padding(.trailing, 18)
-                .padding(.bottom, 68)
-                .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
             }
+            .tabItem { Label("趋势", systemImage: "chart.xyaxis.line") }
+            .tag(Tab.trends)
+
+            NavigationStack(path: $insightsPath) {
+                InsightsView(
+                    period: $reportPeriod,
+                    reportDate: $reportDate,
+                    data: data,
+                    entries: entries,
+                    revision: reportRevision,
+                    reloadHealth: { await reloadHealth(force: true) },
+                    openDay: { pushDay($0, on: .insights) },
+                    confirmNap: confirmNap,
+                    addFeeling: { sheet = .feeling($0, .pressure, nil) },
+                    editFeeling: { sheet = .feeling($0.occurredAt, $0.feeling.descriptor.kind, $0) },
+                    deleteFeeling: { deletion = .feeling($0) },
+                    addNap: { sheet = .nap($0) },
+                    deleteNap: { deletion = .nap($0) },
+                    addMeasurement: { sheet = .measurement($0) },
+                    deleteMeasurement: { deletion = .measurement($0) },
+                    openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
+                )
+                .navigationDestination(for: Date.self) { target in
+                    dayTimelineDestination(initial: target)
+                }
+            }
+            .tabItem { Label("洞察", systemImage: "lightbulb") }
+            .tag(Tab.insights)
         }
-        .animation(reduceMotion ? nil : FGMotion.snappy, value: isOnRootTab)
+        .fgAdaptiveTabBarMinimize()
         .overlay(alignment: .top) {
             if let toast {
                 FGToastBanner(message: toast.message, icon: toast.icon)
@@ -189,11 +179,11 @@ struct JournalView: View {
             reloadJournal()
             watch.activate()
             data.observe(calendar: calendar)
-            await reloadHealth()
+            await reloadHealth(force: false)
         }
-        .task(id: trendAnchorDate) { await data.refresh(around: trendAnchorDate, calendar: calendar) }
-        .task(id: reportDate) { await data.refresh(around: reportDate, calendar: calendar) }
-        .task(id: activeDayDate) { await data.refresh(around: activeDayDate, calendar: calendar) }
+        .task(id: trendAnchorDate) { await data.refresh(around: trendAnchorDate, calendar: calendar, force: false) }
+        .task(id: reportDate) { await data.refresh(around: reportDate, calendar: calendar, force: false) }
+        .task(id: activeDayDate) { await data.refresh(around: activeDayDate, calendar: calendar, force: false) }
         .task(id: tab == .insights ? generation : nil) {
             guard tab == .insights, !data.loading, !data.healthFailed, !journalFailed else { return }
             updateRevision()
@@ -203,16 +193,8 @@ struct JournalView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 reloadJournal()
-                Task { await reloadHealth() }
+                Task { await reloadHealth(force: false) }
             }
-        }
-    }
-
-    private var isOnRootTab: Bool {
-        switch tab {
-        case .today: todayPath.isEmpty
-        case .trends: trendsPath.isEmpty
-        case .insights: insightsPath.isEmpty
         }
     }
 
@@ -303,9 +285,9 @@ struct JournalView: View {
         }
     }
 
-    private func reloadHealth() async {
+    private func reloadHealth(force: Bool = false) async {
         let earliest = min(trendAnchorDate, min(reportDate, activeDayDate))
-        await data.refresh(around: earliest, calendar: calendar)
+        await data.refresh(around: earliest, calendar: calendar, force: force)
         publishSleep()
     }
 
@@ -359,16 +341,20 @@ struct JournalView: View {
         case .week: selection = week.days
         case .month: selection = dates(.month, containing: reportDate)
         }
-        let allHealth = data.allHealth
-        let previousDay = selection.first.flatMap { calendar.date(byAdding: .day, value: -1, to: $0) }
-        let prior = reportPeriod == .month ? previousDay.map { dates(.month, containing: $0) } ?? [] : []
-        let relevant = Set(prior + selection)
+        let relevantDays = Set(prior + selection).sorted()
+        let relevant = Set(relevantDays)
+        let metrics = relevantDays
+            .flatMap { data.dayIndex.readings(on: $0, calendar: calendar) }
+            .sorted { $0.id < $1.id }
+        let workouts = relevantDays
+            .flatMap { data.dayIndex.workouts(on: $0, calendar: calendar) }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
         return Generation(
             key: "\(reportPeriod.rawValue)-\(selection.first?.timeIntervalSinceReferenceDate ?? 0)",
             entries: entries.filter { relevant.contains(calendar.startOfDay(for: $0.occurredAt)) }.sorted { $0.id.uuidString < $1.id.uuidString },
-            sleep: relevant.sorted().map { data.sleep(on: $0, calendar: calendar) },
-            metrics: allHealth.readings.filter { relevant.contains(calendar.startOfDay(for: $0.date)) }.sorted { $0.id < $1.id },
-            workouts: allHealth.workouts.filter { relevant.contains(calendar.startOfDay(for: $0.start)) }.sorted { $0.id.uuidString < $1.id.uuidString },
+            sleep: relevantDays.map { data.sleep(on: $0, calendar: calendar) },
+            metrics: metrics,
+            workouts: workouts,
             readingInProgress: data.loading
         )
     }

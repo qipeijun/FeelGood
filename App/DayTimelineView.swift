@@ -21,6 +21,7 @@ struct DayTimelineView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sleepExpanded = false
+    @State private var expandedCardiacIDs: Set<String> = []
     @State private var showDatePicker = false
     @State private var selectionTick = 0
 
@@ -39,7 +40,8 @@ struct DayTimelineView: View {
             sleep: sleepDay,
             health: data.allHealth,
             entries: entries,
-            calendar: calendar
+            calendar: calendar,
+            dayIndex: data.dayIndex
         )
     }
 
@@ -52,10 +54,7 @@ struct DayTimelineView: View {
     }
 
     private var todayStepsSummary: Double? {
-        let readings = data.allHealth.readings.filter {
-            $0.metric == .steps && calendar.isDate($0.date, inSameDayAs: selectedDate)
-        }
-        return readings.isEmpty ? nil : readings.reduce(0) { $0 + $1.value }
+        data.dayIndex.steps(on: selectedDate, calendar: calendar)
     }
 
     var body: some View {
@@ -66,7 +65,7 @@ struct DayTimelineView: View {
                 timelineBody
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
-                    .padding(.bottom, 114)
+                    .padding(.bottom, 32)
             }
             .background(FGTheme.canvas.ignoresSafeArea())
             .navigationTitle(selectedDate.formatted(.dateTime.month().day().weekday()))
@@ -94,6 +93,7 @@ struct DayTimelineView: View {
             }
             .onChange(of: selectedDate) { _, _ in
                 sleepExpanded = false
+                expandedCardiacIDs.removeAll()
             }
         }
     }
@@ -473,6 +473,88 @@ struct DayTimelineView: View {
                 }
             }
 
+        case .cardiacSummary(let summary):
+            let isExpanded = expandedCardiacIDs.contains(event.id)
+            let canExpand = summary.metric == .hrv && summary.samples.count > 1
+            let minText = Int(summary.minValue.rounded())
+            let maxText = Int(summary.maxValue.rounded())
+            let avgText = Int(summary.average.rounded())
+            FGCard(padding: 14, cornerRadius: 18) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(summary.metric.title) · \(minText)–\(maxText) \(summary.metric.unit)")
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                        Spacer()
+                        if canExpand {
+                            Button {
+                                selectionTick += 1
+                                withAnimation(reduceMotion ? nil : FGMotion.standard) {
+                                    if isExpanded {
+                                        expandedCardiacIDs.remove(event.id)
+                                    } else {
+                                        expandedCardiacIDs.insert(event.id)
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(isExpanded ? "收起" : "展开 \(summary.samples.count) 次")
+                                    Image(systemName: "chevron.down")
+                                        .font(.caption2.weight(.bold))
+                                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(FGTheme.cardiacRose)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(FGTheme.cardiacRose.opacity(0.12)))
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 6) {
+                        SemanticBadge(
+                            text: "均值 \(avgText) \(summary.metric.unit)",
+                            tint: FGTheme.cardiacRose,
+                            isEmphasized: true
+                        )
+                        if summary.sampleCount > 1 && !canExpand {
+                            SemanticBadge(text: "\(summary.sampleCount) 次采样")
+                        }
+                        SemanticBadge(text: summary.source)
+                    }
+
+                    if canExpand && isExpanded {
+                        Divider().padding(.vertical, 2)
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(summary.samples) { sample in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack {
+                                        Text(sample.date, format: .dateTime.hour().minute())
+                                            .font(.caption.weight(.semibold))
+                                            .monospacedDigit()
+                                            .foregroundStyle(.secondary)
+                                        Text("\(sample.value.formatted(.number.precision(.fractionLength(0...1)))) \(sample.metric.unit)")
+                                            .font(.caption.weight(.bold))
+                                            .monospacedDigit()
+                                        Spacer()
+                                        Text(sample.source)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    if let ref = data.allHealth.cardiacReference(for: sample, calendar: calendar) {
+                                        Text("近 28 天相近时段中位数 \(ref.median.formatted(.number.precision(.fractionLength(0...1)))) \(sample.metric.unit)（\(ref.count) 天）")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+            }
+
         case .workout(let workout):
             FGCard(padding: 14, cornerRadius: 18) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -525,12 +607,17 @@ struct DayTimelineView: View {
 
     private func accentColor(for event: TimelineEvent) -> Color {
         switch event.payload {
-        case .sleepSummary, .nap: FGTheme.sleepCore
-        case .feeling: FGTheme.feelingCoral
+        case .sleepSummary, .nap:
+            return FGTheme.sleepCore
+        case .feeling:
+            return FGTheme.feelingCoral
         case .reading(let reading):
-            (reading.metric == .hrv || reading.metric == .restingHeartRate || reading.metric == .heartRate)
+            return (reading.metric == .hrv || reading.metric == .restingHeartRate || reading.metric == .heartRate)
                 ? FGTheme.cardiacRose : FGTheme.brand
-        case .workout: FGTheme.feelingGreen
+        case .cardiacSummary:
+            return FGTheme.cardiacRose
+        case .workout:
+            return FGTheme.feelingGreen
         }
     }
 }

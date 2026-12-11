@@ -12,6 +12,8 @@ final class WatchLink: NSObject, WCSessionDelegate {
     private let journal: FeelingJournal
     private var outbox = WatchOutbox()
     private var desiredSleep: WatchSleepSummary?
+    private var lastPublishedDay: Date?
+    private var lastPublishedTotal: TimeInterval?
     private(set) var summary: WatchSleepSummary?
     private(set) var pendingCount = 0
     private(set) var lastError = false
@@ -70,6 +72,8 @@ final class WatchLink: NSObject, WCSessionDelegate {
             }
             if let desiredSleep {
                 try session.updateApplicationContext(["sleep": JSONEncoder().encode(desiredSleep)])
+                lastPublishedDay = desiredSleep.day
+                lastPublishedTotal = desiredSleep.total
                 self.desiredSleep = nil
             }
             Diagnostics.event("互联投递", batch: batch, count: count)
@@ -79,6 +83,10 @@ final class WatchLink: NSObject, WCSessionDelegate {
     }
 
     func publishSleep(_ snapshot: WatchSleepSummary) {
+        // 内容与上次已投递一致时跳过蓝牙传输，避免频繁唤醒 WatchConnectivity 耗电。
+        if lastPublishedDay == snapshot.day && lastPublishedTotal == snapshot.total && desiredSleep == nil {
+            return
+        }
         desiredSleep = snapshot
         retry()
     }
