@@ -25,6 +25,13 @@ public struct PeriodReview {
         return days.filter { dates.contains($0) }
     }
 
+    public func feedback(on day: Date, kind: FeelingKind, allDay: Bool) -> [FeelingEntry] {
+        entries.filter {
+            $0.feeling.descriptor.kind == kind && ($0.allDay == true) == allDay &&
+                calendar.isDate($0.occurredAt, inSameDayAs: day)
+        }.sorted { $0.occurredAt < $1.occurredAt }
+    }
+
     public func feedbackDates(_ kind: FeelingKind, allDay: Bool = false) -> [Date] {
         let matches = entries.filter {
             $0.feeling.descriptor.kind == kind && (($0.allDay == true) == allDay)

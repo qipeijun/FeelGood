@@ -381,8 +381,7 @@ struct JournalView: View {
         return Generation(
             key: "\(reportPeriod.rawValue)-\(selection.first?.timeIntervalSinceReferenceDate ?? 0)",
             entries: entries.filter { relevant.contains(calendar.startOfDay(for: $0.occurredAt)) }.sorted { $0.id.uuidString < $1.id.uuidString },
-            sleep: allHealth.sleep.filter { relevant.contains(calendar.startOfDay(for: $0.end)) }.sorted { $0.id.uuidString < $1.id.uuidString },
-            naps: data.naps.filter { relevant.contains(calendar.startOfDay(for: $0.end)) }.sorted { $0.id.uuidString < $1.id.uuidString },
+            sleep: relevant.sorted().map { data.sleep(on: $0, calendar: calendar) },
             metrics: allHealth.readings.filter { relevant.contains(calendar.startOfDay(for: $0.date)) }.sorted { $0.id < $1.id },
             workouts: allHealth.workouts.filter { relevant.contains(calendar.startOfDay(for: $0.start)) }.sorted { $0.id.uuidString < $1.id.uuidString },
             readingInProgress: data.loading
@@ -403,13 +402,15 @@ struct JournalView: View {
     private struct Generation: Equatable, Encodable {
         let key: String
         let entries: [FeelingEntry]
-        let sleep: [SleepSample]
-        let naps: [Nap]
+        let sleep: [SleepDay]
         let metrics: [HealthReading]
         let workouts: [WorkoutReading]
         let readingInProgress: Bool
 
-        var count: Int { entries.count + sleep.count + naps.count + metrics.count + workouts.count }
+        var count: Int {
+            let sleepRecords = sleep.reduce(0) { $0 + $1.samples.count + $1.naps.count }
+            return entries.count + sleepRecords + metrics.count + workouts.count
+        }
     }
 }
 

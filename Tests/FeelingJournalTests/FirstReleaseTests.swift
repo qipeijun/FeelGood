@@ -35,6 +35,52 @@ struct FirstReleaseTests {
         #expect(SleepReview.day(end, samples: [main, overlap], naps: [nap], calendar: calendar).totalDuration == Double(475 * 60))
     }
 
+    @Test func overnightSampleAppearsOnlyOnWakeDateAndUpdatesReportAfterDeletion() throws {
+        let beforeMidnight = SleepSample(id: UUID(), start: try date(8, 23), end: try date(8, 23, 45),
+                                        phase: .core, source: "表")
+        let afterMidnight = SleepSample(id: UUID(), start: try date(9), end: try date(9, 7),
+                                       phase: .core, source: "表")
+        let previousDay = try date(8)
+        let wakeDay = try date(9)
+        let review = SleepReview(samples: [beforeMidnight, afterMidnight], naps: [])
+        #expect(review.day(previousDay, calendar: calendar).samples.isEmpty)
+        let original = review.day(wakeDay, calendar: calendar)
+        #expect(original.samples == [beforeMidnight, afterMidnight])
+        #expect(original.mainDuration == Double(465 * 60))
+
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            .appending(path: "reports.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let history = ReportHistory(fileURL: file)
+        let first = try history.reconcile(key: "day", version: 1, count: original.samples.count, input: [original])
+        let edited = SleepReview.day(wakeDay, samples: [afterMidnight], naps: [], calendar: calendar)
+        #expect(edited.mainDuration == Double(420 * 60))
+        let revision = try history.reconcile(key: "day", version: 1, count: edited.samples.count,
+                                             input: [edited], now: first.generatedAt.addingTimeInterval(60))
+        #expect(revision.wasRecomputed)
+    }
+
+    @Test func confirmedNapCountsOnlyTimeOutsideMainSleep() throws {
+        let day = try date(9)
+        let sleep = SleepSample(id: UUID(), start: try date(8, 23), end: try date(9, 7),
+                                phase: .asleep, source: "表")
+        let covered = Nap(start: try date(9, 6, 30), end: try date(9, 7), source: "本人", status: .confirmed)
+        let partial = Nap(start: try date(9, 6, 30), end: try date(9, 7, 20), source: "本人", status: .confirmed)
+        let entireOverlap = SleepReview.day(day, samples: [sleep], naps: [covered], calendar: calendar)
+        #expect(entireOverlap.totalDuration == Double(480 * 60))
+        #expect(entireOverlap.observedNapDuration == nil)
+        #expect(entireOverlap.naps == [covered])
+        let partialOverlap = SleepReview.day(day, samples: [sleep], naps: [partial], calendar: calendar)
+        #expect(partialOverlap.mainDuration == Double(480 * 60))
+        #expect(partialOverlap.observedNapDuration == Double(20 * 60))
+        #expect(partialOverlap.totalDuration == Double(500 * 60))
+        let previousNight = Nap(start: try date(8, 22, 50), end: try date(8, 23, 30),
+                                source: "本人", status: .confirmed)
+        let previousDay = SleepReview.day(try date(8), samples: [sleep], naps: [previousNight], calendar: calendar)
+        #expect(previousDay.observedNapDuration == Double(10 * 60))
+        #expect(previousDay.totalDuration == Double(10 * 60))
+    }
+
     @Test func reportUsesFourPairsAndRetainsTheLatestAfternoonEntry() throws {
         let sample: [(Int, Int)] = [(7, 370), (8, 425), (9, 380), (11, 450), (13, 435)]
         let durations = try Dictionary(uniqueKeysWithValues: sample.map { (try date($0.0), Double($0.1 * 60)) })
@@ -71,6 +117,10 @@ struct FirstReleaseTests {
         #expect(result.average == 71)
         #expect(result.count == 2)
         #expect(review.readings.count == 4)
+        let chart = try review.weightAverages(on: [date(13), date(16)], calendar: calendar)
+        #expect(chart.map(\.sourceKey) == ["Keep", "手工"])
+        #expect(chart.map(\.average) == [71, 100])
+        #expect(chart.map(\.count) == [2, 1])
     }
 
     @Test func watchOutboxPersistsUntilAcknowledgedAndDeletionSurvivesReplay() throws {
@@ -126,6 +176,9 @@ struct FirstReleaseTests {
                                    naps: [], entries: [moment, second, allDay], calendar: calendar)
         #expect(current.reportedDates(.calm) == [day])
         #expect(current.feedbackDates(.mood, allDay: true) == [day])
+        #expect(current.feedback(on: day, kind: .mood, allDay: false) == [moment, second])
+        #expect(current.feedback(on: day, kind: .mood, allDay: true) == [allDay])
+        #expect(current.feedback(on: day, kind: .pressure, allDay: false).isEmpty)
         #expect(current.readingDates(.steps) == [day])
         #expect(current.dailyMean(.steps)?.mean == 0.0)
         #expect(current.workoutMinutes() == 22)

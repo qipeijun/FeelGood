@@ -81,6 +81,14 @@ public struct WorkoutReading: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+public struct WeightAveragePoint: Equatable, Sendable {
+    public let day: Date
+    public let source: String
+    public let sourceKey: String
+    public let average: Double
+    public let count: Int
+}
+
 public struct HealthReview: Sendable {
     public let sleep: [SleepSample]
     public let readings: [HealthReading]
@@ -101,11 +109,18 @@ public struct HealthReview: Sendable {
     public func weightAverage(
         endingOn day: Date, sourceKey: String, calendar: Calendar
     ) -> (average: Double, count: Int)? {
+        let samples = readings.filter { $0.metric == .weight && $0.sourceKey == sourceKey }
+        return Self.weightAverage(endingOn: day, samples: samples, calendar: calendar)
+    }
+
+    private static func weightAverage(
+        endingOn day: Date, samples: [HealthReading], calendar: Calendar
+    ) -> (average: Double, count: Int)? {
         guard let start = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: day)),
               let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) else { return nil }
         var days = Set<Date>()
-        let values = readings.filter {
-            $0.metric == .weight && $0.sourceKey == sourceKey && $0.date >= start && $0.date < end
+        let values = samples.filter {
+            $0.date >= start && $0.date < end
         }.sorted { lhs, rhs in
             lhs.date == rhs.date ? lhs.id < rhs.id : lhs.date < rhs.date
         }.compactMap { reading in
@@ -113,6 +128,19 @@ public struct HealthReview: Sendable {
         }
         guard !values.isEmpty else { return nil }
         return (values.reduce(0, +) / Double(values.count), values.count)
+    }
+
+    /// 每个日期、每个来源各自计算七日均值，没有有效称量的窗口留空。
+    public func weightAverages(on days: [Date], calendar: Calendar) -> [WeightAveragePoint] {
+        let bySource = Dictionary(grouping: readings.filter { $0.metric == .weight }, by: \.sourceKey)
+        return bySource.keys.sorted().flatMap { key -> [WeightAveragePoint] in
+            guard let samples = bySource[key], let source = samples.first?.source else { return [] }
+            return days.compactMap { day in
+                guard let result = Self.weightAverage(endingOn: day, samples: samples, calendar: calendar) else { return nil }
+                return WeightAveragePoint(day: day, source: source, sourceKey: key,
+                                          average: result.average, count: result.count)
+            }
+        }
     }
 
     /// 给心脏指标提供同来源、相近时段的历史描述，原始记录始终可独立回看。

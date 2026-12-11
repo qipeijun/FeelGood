@@ -59,7 +59,7 @@ public struct Nap: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
-public struct SleepDay: Equatable, Sendable {
+public struct SleepDay: Codable, Equatable, Sendable {
     public let mainDuration: TimeInterval?
     public let observedNapDuration: TimeInterval?
     public let totalDuration: TimeInterval?
@@ -68,18 +68,21 @@ public struct SleepDay: Equatable, Sendable {
 }
 
 public struct SleepReview: Sendable {
-    private let samples: [SleepSample]
+    private let samples: [AttributedSample]
     private let sessions: [[DateInterval]]
+    private let sleepingIntervals: [DateInterval]
     private let naps: [Nap]
 
     public init(samples: [SleepSample], naps: [Nap]) {
         var seen = Set<UUID>()
-        self.samples = samples.filter { $0.start < $0.end && seen.insert($0.id).inserted }
-        let intervals = Self.union(self.samples.filter { $0.phase.countsAsSleep }
+        let valid = samples.filter { $0.start < $0.end && seen.insert($0.id).inserted }
+        let intervals = Self.union(valid.filter { $0.phase.countsAsSleep }
             .map { DateInterval(start: $0.start, end: $0.end) })
+        sleepingIntervals = intervals
         sessions = Self.episodes(intervals)
+        self.samples = Self.attribute(valid, to: sessions)
         let loggedIDs = Set(naps.map(\.id))
-        let candidates = self.samples.filter { sample in
+        let candidates = valid.filter { sample in
             sample.phase == .inBed && !loggedIDs.contains(sample.id) &&
                 !intervals.contains { $0.start < sample.end && sample.start < $0.end }
         }.map {
@@ -107,23 +110,72 @@ public struct SleepReview: Sendable {
             guard nap.start < nap.end && calendar.isDate(nap.end, inSameDayAs: date) else { return false }
             return nap.status == .confirmed || (calendar.isDate(nap.start, inSameDayAs: nap.end) &&
                 (12..<19).contains(calendar.component(.hour, from: nap.start)))
-        }.sorted { $0.start < $1.start }
+        }.sorted {
+            $0.start == $1.start ? $0.id.uuidString < $1.id.uuidString : $0.start < $1.start
+        }
         let confirmed = localNaps.filter { $0.status == .confirmed }
-            .map { DateInterval(start: $0.start, end: $0.end) }
+            .flatMap { uncoveredNap(start: $0.start, end: $0.end) }
         let total = Self.union(sessions.flatMap { $0 } + confirmed)
-        let nonMain = sessions.filter { $0 != main }.flatMap { $0 }
-        let napDuration = Self.duration(Self.union(nonMain + confirmed))
-        let observed = samples.filter { sample in
-            calendar.isDate(sample.end, inSameDayAs: date) || sessions.contains { session in
-                guard let start = session.first?.start, let end = session.last?.end else { return false }
-                return sample.start < end && start < sample.end
-            }
-        }.sorted { $0.start < $1.start }
+        let mainDuration = main.map(Self.duration)
+        let totalDuration = Self.duration(total)
+        // 主睡眠优先归类，重叠的补记时段不再重复分配给午睡。
+        let napDuration = totalDuration - (mainDuration ?? 0)
+        let observed = samples.filter { calendar.isDate($0.wakeTime, inSameDayAs: date) }.map(\.sample)
         return SleepDay(
-            mainDuration: main.map(Self.duration), observedNapDuration: napDuration > 0 ? napDuration : nil,
-            totalDuration: total.isEmpty ? nil : Self.duration(total),
+            mainDuration: mainDuration, observedNapDuration: napDuration > 0 ? napDuration : nil,
+            totalDuration: total.isEmpty ? nil : totalDuration,
             samples: observed, naps: localNaps
         )
+    }
+
+    private func uncoveredNap(start: Date, end: Date) -> [DateInterval] {
+        // 起床日可能在次日时，已归档的睡眠仍优先于本人补记。
+        var remainingStart = start
+        var remaining: [DateInterval] = []
+        for interval in sleepingIntervals {
+            if interval.end <= remainingStart { continue }
+            if interval.start >= end { break }
+            if remainingStart < interval.start {
+                remaining.append(DateInterval(start: remainingStart, end: interval.start))
+            }
+            remainingStart = min(interval.end, end)
+        }
+        if remainingStart < end {
+            remaining.append(DateInterval(start: remainingStart, end: end))
+        }
+        return remaining
+    }
+
+    private struct AttributedSample: Sendable {
+        let sample: SleepSample
+        let wakeTime: Date
+    }
+
+    /// 每个原始片段只归入一段睡眠。宽泛的卧床或清醒记录按重叠最长的一段归属。
+    private static func attribute(_ samples: [SleepSample], to sessions: [[DateInterval]]) -> [AttributedSample] {
+        let bounds = sessions.compactMap { session -> DateInterval? in
+            guard let start = session.first?.start, let end = session.last?.end else { return nil }
+            return DateInterval(start: start, end: end)
+        }
+        let ordered = samples.sorted {
+            $0.start == $1.start ? $0.id.uuidString < $1.id.uuidString : $0.start < $1.start
+        }
+        var firstPossible = 0
+        return ordered.map { sample in
+            while firstPossible < bounds.count && bounds[firstPossible].end <= sample.start {
+                firstPossible += 1
+            }
+            var duration: TimeInterval = 0
+            var wakeTime = sample.end
+            for bound in bounds.dropFirst(firstPossible).prefix(while: { $0.start < sample.end }) {
+                let overlap = min(bound.end, sample.end).timeIntervalSince(max(bound.start, sample.start))
+                if overlap > duration {
+                    duration = overlap
+                    wakeTime = bound.end
+                }
+            }
+            return AttributedSample(sample: sample, wakeTime: wakeTime)
+        }
     }
 
     private static func duration(_ intervals: [DateInterval]) -> TimeInterval {

@@ -43,7 +43,9 @@ final class ReviewData {
 
     func refresh(around date: Date, calendar: Calendar) async {
         guard canReadHealth else { return }
-        let limit = calendar.date(byAdding: .year, value: -1, to: calendar.startOfDay(for: date)) ?? date
+        let start = calendar.date(byAdding: .year, value: -1, to: calendar.startOfDay(for: date)) ?? date
+        // 为一年趋势首日的七日均值保留前六个自然日。
+        let limit = calendar.date(byAdding: .day, value: -6, to: start) ?? start
         earliest = min(earliest ?? limit, limit)
         guard !loading else { needsRefresh = true; return }
         loading = true

@@ -6,28 +6,60 @@ struct PeriodSections: View {
     let current: PeriodReview
     let previous: PeriodReview?
     let select: (Date) -> Void
+    var feedbackKind: FeelingKind? = nil
 
     var body: some View {
-        Section("有记录的日期") {
+        Section(feedbackKind?.title ?? "按日期回顾") {
             ForEach(current.days, id: \.self) { day in
-                let instant = current.entries.filter {
-                    current.calendar.isDate($0.occurredAt, inSameDayAs: day) && $0.feeling.descriptor.kind == .mood
-                }
                 Button {
                     select(day)
                 } label: {
                     LabeledContent {
-                        if instant.isEmpty {
-                            Text("心情未填")
-                        } else {
-                            Text(instant.map { $0.feeling.descriptor.title }.joined(separator: "、"))
-                        }
+                        feedbackSummary(on: day)
                     } label: {
                         Text(day, format: .dateTime.month().day().weekday())
                     }
                 }
             }
         }
+        if feedbackKind == nil {
+            overview
+        }
+        Section("本人填写的分布") {
+            ForEach(Feeling.allCases.filter { feeling in
+                let kind = feeling.descriptor.kind
+                return feedbackKind.map { $0 == kind } ?? (kind != .energy)
+            }) { feeling in
+                let label = feeling.descriptor.kind.title + " · " + feeling.descriptor.title
+                let kind = feeling.descriptor.kind
+                dateCount(label, current.reportedDates(feeling), nil, denominator: current.feedbackDates(kind).count)
+                if kind == .mood {
+                    dateCount("全天" + label, current.reportedDates(feeling, allDay: true), nil,
+                              denominator: current.feedbackDates(.mood, allDay: true).count)
+                }
+            }
+        }
+    }
+
+    private func feedbackSummary(on day: Date) -> some View {
+        let kind = feedbackKind ?? .mood
+        let instant = current.feedback(on: day, kind: kind, allDay: false)
+        let allDay = current.feedback(on: day, kind: kind, allDay: true)
+        return VStack(alignment: .trailing, spacing: 4) {
+            if kind == .mood {
+                Text("即时 · \(titles(instant))")
+                Text("全天 · \(titles(allDay))")
+            } else {
+                Text(titles(instant))
+            }
+        }
+    }
+
+    private func titles(_ entries: [FeelingEntry]) -> String {
+        entries.isEmpty ? "未填" : entries.map { $0.feeling.descriptor.title }.joined(separator: "、")
+    }
+
+    private var overview: some View {
         Section("五维记录覆盖") {
             dateCount("即时心情", current.feedbackDates(.mood), previous?.feedbackDates(.mood))
             dateCount("全天心情", current.feedbackDates(.mood, allDay: true), previous?.feedbackDates(.mood, allDay: true))
@@ -48,17 +80,6 @@ struct PeriodSections: View {
                 if let previous, !previous.workoutDates().isEmpty {
                     Text("上期训练共 \(Int(previous.workoutMinutes())) 分钟")
                         .foregroundStyle(.secondary)
-                }
-            }
-        }
-        Section("本人填写的分布") {
-            ForEach(Feeling.allCases.filter { $0.descriptor.kind != .energy }) { feeling in
-                let label = feeling.descriptor.kind.title + " · " + feeling.descriptor.title
-                let kind = feeling.descriptor.kind
-                dateCount(label, current.reportedDates(feeling), nil, denominator: current.feedbackDates(kind).count)
-                if kind == .mood {
-                    dateCount("全天" + label, current.reportedDates(feeling, allDay: true), nil,
-                              denominator: current.feedbackDates(.mood, allDay: true).count)
                 }
             }
         }
@@ -204,7 +225,8 @@ struct TrendView: View {
             if metric == .mood || metric == .pressure {
                 PeriodSections(current: PeriodReview(days: days, health: data.allHealth, naps: data.naps,
                                                       entries: entries, calendar: calendar),
-                               previous: nil, select: goToDay)
+                               previous: nil, select: goToDay,
+                               feedbackKind: metric == .mood ? .mood : .pressure)
             } else {
                 chartSection
             }
@@ -223,17 +245,31 @@ struct TrendView: View {
 
     private var chartSection: some View {
         let values = chartValues
+        let means = metric == .weight ? data.allHealth.weightAverages(on: days, calendar: calendar) : []
+        let meansByDay = Dictionary(grouping: means, by: \.day)
         let included = Set(values.map { calendar.startOfDay(for: $0.day) })
         return Section(metric.rawValue) {
-            if values.isEmpty {
+            if values.isEmpty && means.isEmpty {
                 Text("这段时间暂无记录").foregroundStyle(.secondary)
             } else if let first = days.first,
                       let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) {
-                Chart(values) { value in
-                    PointMark(x: .value("日期", value.day), y: .value(metric.rawValue, value.amount))
-                        .foregroundStyle(by: .value("来源", value.source))
-                        .accessibilityLabel(Text(value.day, format: .dateTime.month().day()))
-                        .accessibilityValue(Text("\(value.amount.formatted()) \(unit)"))
+                Chart {
+                    ForEach(weightSegments(means), id: \.key) { segment in
+                        ForEach(segment.points, id: \.day) { point in
+                            LineMark(x: .value("日期", point.day), y: .value("七日均值", point.average),
+                                     series: .value("均值序列", segment.key))
+                                .foregroundStyle(by: .value("来源", point.source + " · 七日均值"))
+                                .symbol(.circle)
+                                .accessibilityLabel(Text(point.day, format: .dateTime.month().day()))
+                                .accessibilityValue(Text(weightLabel(point)))
+                        }
+                    }
+                    ForEach(values) { value in
+                        PointMark(x: .value("日期", value.day), y: .value(metric.rawValue, value.amount))
+                            .foregroundStyle(by: .value("来源", value.source))
+                            .accessibilityLabel(Text(value.day, format: .dateTime.month().day()))
+                            .accessibilityValue(Text("\(value.amount.formatted()) \(unit)"))
+                    }
                 }
                 .chartXScale(domain: first...end)
                 .chartXSelection(value: $inspected)
@@ -242,7 +278,11 @@ struct TrendView: View {
                 Text("有记录 \(included.count)/\(days.count) 天").font(.caption)
                 if let inspected {
                     let day = calendar.startOfDay(for: inspected)
-                    if included.contains(day) {
+                    let selectedMeans = meansByDay[day] ?? []
+                    ForEach(selectedMeans, id: \.sourceKey) { point in
+                        Text(weightLabel(point)).font(.caption)
+                    }
+                    if included.contains(day) || !selectedMeans.isEmpty {
                         Button("查看所选日期的记录") { goToDay(day) }
                     } else {
                         Text("所选日期暂无记录").foregroundStyle(.secondary)
@@ -258,6 +298,27 @@ struct TrendView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func weightLabel(_ point: WeightAveragePoint) -> String {
+        let value = point.average.formatted(.number.precision(.fractionLength(1)))
+        return "\(point.source) · 七日均值 \(value) kg · \(point.count)/7 天"
+    }
+
+    private func weightSegments(_ points: [WeightAveragePoint]) -> [(key: String, points: [WeightAveragePoint])] {
+        let bySource = Dictionary(grouping: points, by: \.sourceKey)
+        return bySource.keys.sorted().flatMap { source -> [(key: String, points: [WeightAveragePoint])] in
+            var segments: [(key: String, points: [WeightAveragePoint])] = []
+            for point in bySource[source, default: []] {
+                if let last = segments.last?.points.last,
+                   calendar.date(byAdding: .day, value: 1, to: last.day) == point.day {
+                    segments[segments.count - 1].points.append(point)
+                } else {
+                    segments.append((key: "\(source)-\(point.day.timeIntervalSinceReferenceDate)", points: [point]))
+                }
+            }
+            return segments
         }
     }
 

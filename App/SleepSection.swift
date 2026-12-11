@@ -10,7 +10,7 @@ struct SleepSection: View {
         Section("睡眠") {
             LabeledContent("主睡眠", value: display(day.mainDuration))
             LabeledContent("全天已确认时长", value: display(day.totalDuration))
-            if let total = day.observedNapDuration { LabeledContent("已确认午睡", value: display(total)) }
+            if let total = day.observedNapDuration { LabeledContent("午睡计入时长", value: display(total)) }
             ForEach(day.samples) { sample in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(sample.phase.title)
