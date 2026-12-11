@@ -1,123 +1,174 @@
+#if os(iOS)
 import SwiftUI
-import Charts
 import FeelingJournal
 
-struct PeriodSections: View {
+/// 月报 / 周期五维对比网格：有效天数与上期变化清晰可读。
+struct PeriodOverviewGrid: View {
     let current: PeriodReview
     let previous: PeriodReview?
     let select: (Date) -> Void
-    var feedbackKind: FeelingKind? = nil
+
+    private var sleepMean: TimeInterval? {
+        let durations = current.sleepDurations()
+        guard !durations.isEmpty else { return nil }
+        return durations.reduce(0, +) / Double(durations.count)
+    }
+
+    private var previousSleepMean: TimeInterval? {
+        guard let previous else { return nil }
+        let durations = previous.sleepDurations()
+        guard !durations.isEmpty else { return nil }
+        return durations.reduce(0, +) / Double(durations.count)
+    }
 
     var body: some View {
-        Section(feedbackKind?.title ?? "按日期回顾") {
-            ForEach(current.days, id: \.self) { day in
-                Button {
-                    select(day)
-                } label: {
-                    LabeledContent {
-                        feedbackSummary(on: day)
-                    } label: {
-                        Text(day, format: .dateTime.month().day().weekday())
-                    }
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)], spacing: 11) {
+                metricCard(
+                    title: "全天睡眠",
+                    tint: FGTheme.sleepCore,
+                    value: DurationFormat.text(sleepMean),
+                    detail: sleepDetail
+                )
+
+                metricCard(
+                    title: "步数均值",
+                    tint: FGTheme.feelingGreen,
+                    value: current.dailyMean(.steps).map { "\(Int($0.mean.rounded()).formatted()) 步" } ?? "暂无记录",
+                    detail: numericDetail(for: .steps, unit: "步", precision: 0)
+                )
+
+                metricCard(
+                    title: "自觉压力",
+                    tint: FGTheme.feelingCoral,
+                    value: "\(current.feedbackDates(.pressure).count)/\(current.days.count) 天",
+                    detail: pressureDetail
+                )
+
+                metricCard(
+                    title: "训练时长",
+                    tint: FGTheme.brand,
+                    value: current.workoutDates().isEmpty ? "暂无记录" : DurationFormat.text(current.workoutMinutes() * 60),
+                    detail: workoutDetail
+                )
+
+                metricCard(
+                    title: "HRV · SDNN",
+                    tint: FGTheme.cardiacRose,
+                    value: current.dailyMean(.hrv).map { "\($0.mean.formatted(.number.precision(.fractionLength(0...1)))) ms" } ?? "暂无记录",
+                    detail: numericDetail(for: .hrv, unit: "ms", precision: 1)
+                )
+
+                metricCard(
+                    title: "静息心率",
+                    tint: FGTheme.cardiacRose,
+                    value: current.dailyMean(.restingHeartRate).map { "\($0.mean.formatted(.number.precision(.fractionLength(0...1)))) 次/分" } ?? "暂无记录",
+                    detail: numericDetail(for: .restingHeartRate, unit: "次/分", precision: 1)
+                )
             }
-        }
-        if feedbackKind == nil {
-            overview
-        }
-        Section("本人填写的分布") {
-            ForEach(Feeling.allCases.filter { feeling in
-                let kind = feeling.descriptor.kind
-                return feedbackKind.map { $0 == kind } ?? (kind != .energy)
-            }) { feeling in
-                let label = feeling.descriptor.kind.title + " · " + feeling.descriptor.title
-                let kind = feeling.descriptor.kind
-                dateCount(label, current.reportedDates(feeling), nil, denominator: current.feedbackDates(kind).count)
-                if kind == .mood {
-                    dateCount("全天" + label, current.reportedDates(feeling, allDay: true), nil,
-                              denominator: current.feedbackDates(.mood, allDay: true).count)
-                }
-            }
+
+            weightBySourceCard
+            moodSummaryCard
         }
     }
 
-    private func feedbackSummary(on day: Date) -> some View {
-        let kind = feedbackKind ?? .mood
-        let instant = current.feedback(on: day, kind: kind, allDay: false)
-        let allDay = current.feedback(on: day, kind: kind, allDay: true)
-        return VStack(alignment: .trailing, spacing: 4) {
-            if kind == .mood {
-                Text("即时 · \(titles(instant))")
-                Text("全天 · \(titles(allDay))")
-            } else {
-                Text(titles(instant))
+    private func metricCard(title: String, tint: Color, value: String, detail: String) -> some View {
+        FGCard(padding: 14, cornerRadius: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+                Text(value)
+                    .font(.system(size: 19, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.8)
+                    .lineLimit(1)
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
             }
+            .frame(minHeight: 84, alignment: .topLeading)
         }
     }
 
-    private func titles(_ entries: [FeelingEntry]) -> String {
-        entries.isEmpty ? "未填" : entries.map { $0.feeling.descriptor.title }.joined(separator: "、")
+    private var sleepDetail: String {
+        let count = current.sleepDurations().count
+        guard count > 0 else { return "暂无睡眠样本" }
+        var text = "有效 \(count) 天"
+        if let cur = sleepMean, let prev = previousSleepMean {
+            let diffMin = Int(((cur - prev) / 60).rounded())
+            if diffMin != 0 {
+                text += " · 较上期 \(diffMin > 0 ? "+" : "")\(diffMin)分"
+            }
+        }
+        return text
     }
 
-    private var overview: some View {
-        Section("五维记录覆盖") {
-            dateCount("即时心情", current.feedbackDates(.mood), previous?.feedbackDates(.mood))
-            dateCount("全天心情", current.feedbackDates(.mood, allDay: true), previous?.feedbackDates(.mood, allDay: true))
-            dateCount("自觉压力", current.feedbackDates(.pressure), previous?.feedbackDates(.pressure))
-            dateCount("体重", current.readingDates(.weight), previous?.readingDates(.weight))
-            dateCount("体脂率", current.readingDates(.bodyFat), previous?.readingDates(.bodyFat))
-            dateCount("步数", current.readingDates(.steps), previous?.readingDates(.steps))
-            dateCount("训练", current.workoutDates(), previous?.workoutDates())
-            sleepCoverage
-            weightChanges
-            numericCoverage("平均步数", metric: .steps)
-            numericCoverage("平均静息心率", metric: .restingHeartRate)
-            numericCoverage("平均 HRV · SDNN", metric: .hrv)
-            let workoutDates = current.workoutDates()
-            if !workoutDates.isEmpty {
-                let total = current.workoutMinutes()
-                Text("训练共 \(Int(total)) 分钟 · \(workoutDates.count) 天")
-                if let previous, !previous.workoutDates().isEmpty {
-                    Text("上期训练共 \(Int(previous.workoutMinutes())) 分钟")
+    private var pressureDetail: String {
+        let high = current.reportedDates(.pressureHigh).count
+        let prev = previous?.feedbackDates(.pressure).count
+        var parts = ["偏高 \(high) 天"]
+        if let prev { parts.append("上期覆盖 \(prev) 天") }
+        return parts.joined(separator: " · ")
+    }
+
+    private var workoutDetail: String {
+        let days = current.workoutDates().count
+        guard days > 0 else { return "无训练记录" }
+        var text = "\(days) 天有训练"
+        if let previous, !previous.workoutDates().isEmpty {
+            let diff = Int((current.workoutMinutes() - previous.workoutMinutes()).rounded())
+            text += " · 较上期 \(diff >= 0 ? "+" : "")\(diff)分"
+        }
+        return text
+    }
+
+    private func numericDetail(for metric: HealthMetric, unit: String, precision: Int) -> String {
+        guard let cur = current.dailyMean(metric) else { return "暂无可读样本" }
+        var text = "有效 \(cur.count) 天"
+        if let prev = previous?.dailyMean(metric) {
+            let diff = cur.mean - prev.mean
+            let formatted = diff.formatted(.number.precision(.fractionLength(precision)))
+            text += " · 较上期 \(diff >= 0 ? "+" : "")\(formatted) \(unit)"
+        }
+        return text
+    }
+
+    @ViewBuilder
+    private var weightBySourceCard: some View {
+        let weightGrouped = Dictionary(grouping: current.readings(.weight), by: \.sourceKey)
+        let fatGrouped = Dictionary(grouping: current.readings(.bodyFat), by: \.sourceKey)
+        if !weightGrouped.isEmpty || !fatGrouped.isEmpty {
+            FGCard(padding: 14, cornerRadius: 18) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("体重与体脂（分来源对比）")
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
 
-    private func dateCount(_ label: String, _ dates: [Date], _ older: [Date]?, denominator: Int? = nil) -> some View {
-        DisclosureGroup {
-            ForEach(dates, id: \.self) { date in
-                Button { select(date) } label: { Text(date, format: .dateTime.month().day().weekday()) }
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label)
-                Text(dates.isEmpty ? "暂无记录" : "\(dates.count)/\(denominator ?? current.days.count) 天")
-                    .font(.caption)
-                if let older, let previous {
-                    Text("上期 \(older.count)/\(previous.days.count) 天")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-        .disabled(dates.isEmpty)
-    }
+                    ForEach(weightGrouped.keys.sorted(), id: \.self) { key in
+                        if let source = weightGrouped[key]?.first?.source,
+                           let mean = current.dailyMean(.weight, sourceKey: key) {
+                            sourceCompareRow(
+                                title: "体重 · \(source)",
+                                current: "\(mean.mean.formatted(.number.precision(.fractionLength(1)))) kg · \(mean.count) 天",
+                                previous: previous?.dailyMean(.weight, sourceKey: key).map {
+                                    "上期 \($0.mean.formatted(.number.precision(.fractionLength(1)))) kg · \($0.count) 天"
+                                }
+                            )
+                        }
+                    }
 
-    @ViewBuilder private var weightChanges: some View {
-        let metrics = [HealthMetric.weight, .bodyFat]
-        ForEach(metrics) { metric in
-            let grouped = Dictionary(grouping: current.readings(metric), by: \.sourceKey)
-            ForEach(grouped.keys.sorted(), id: \.self) { key in
-                if let source = grouped[key]?.first?.source,
-                   let comparison = current.dailyMean(metric, sourceKey: key) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(metric.title + " · " + source)
-                        Text("\(comparison.mean.formatted(.number.precision(.fractionLength(1)))) \(metric.unit) · \(comparison.count) 天")
-                            .font(.caption)
-                        if let older = previous?.dailyMean(metric, sourceKey: key) {
-                            Text("上期 \(older.mean.formatted(.number.precision(.fractionLength(1)))) \(metric.unit) · \(older.count) 天")
-                                .font(.caption).foregroundStyle(.secondary)
+                    ForEach(fatGrouped.keys.sorted(), id: \.self) { key in
+                        if let source = fatGrouped[key]?.first?.source,
+                           let mean = current.dailyMean(.bodyFat, sourceKey: key) {
+                            sourceCompareRow(
+                                title: "体脂率 · \(source)",
+                                current: "\(mean.mean.formatted(.number.precision(.fractionLength(1)))) % · \(mean.count) 天",
+                                previous: previous?.dailyMean(.bodyFat, sourceKey: key).map {
+                                    "上期 \($0.mean.formatted(.number.precision(.fractionLength(1)))) % · \($0.count) 天"
+                                }
+                            )
                         }
                     }
                 }
@@ -125,244 +176,87 @@ struct PeriodSections: View {
         }
     }
 
-    @ViewBuilder private func numericCoverage(_ title: String, metric: HealthMetric) -> some View {
-        if let mean = current.dailyMean(metric) {
-            VStack(alignment: .leading, spacing: 4) {
+    private func sourceCompareRow(title: String, current: String, previous: String?) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text("\(mean.mean.formatted(.number.precision(.fractionLength(1)))) \(metric.unit) · \(mean.count) 天")
+                    .font(.subheadline.weight(.semibold))
+                Text(current)
                     .font(.caption)
-                if let older = previous?.dailyMean(metric) {
-                    Text("上期 \(older.mean.formatted(.number.precision(.fractionLength(1)))) \(metric.unit) · \(older.count) 天")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let previous {
+                Text(previous)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
         }
     }
 
-    private var sleepCoverage: some View {
-        let total = current.sleepDurations()
-        let earlier = previous?.sleepDurations() ?? []
-        return VStack(alignment: .leading, spacing: 4) {
-            Text("全天睡眠")
-            if total.isEmpty {
-                Text("暂无记录").font(.caption)
-            } else {
-                Text("有记录的 \(total.count) 天平均 \(Int(total.reduce(0, +) / Double(total.count) / 60)) 分钟")
-                    .font(.caption)
-            }
-            if !earlier.isEmpty {
-                Text("上期 \(earlier.count) 天平均 \(Int(earlier.reduce(0, +) / Double(earlier.count) / 60)) 分钟")
-                    .font(.caption).foregroundStyle(.secondary)
+    private var moodSummaryCard: some View {
+        let instantCount = current.feedbackDates(.mood, allDay: false).count
+        let allDayCount = current.feedbackDates(.mood, allDay: true).count
+        let activeDates = Array(Set(current.feedbackDates(.mood, allDay: false) + current.feedbackDates(.mood, allDay: true))).sorted(by: >)
+
+        return FGCard(padding: 14, cornerRadius: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("心情记录覆盖")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("即时 \(instantCount) 天 · 全天 \(allDayCount) 天")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                if activeDates.isEmpty {
+                    Text("本周期暂无心情记录。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(activeDates.prefix(10), id: \.self) { day in
+                                Button { select(day) } label: {
+                                    Text(day, format: .dateTime.month().day())
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(FGTheme.brand)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(Capsule().fill(FGTheme.brandSoft))
+                                }
+                                .buttonStyle(FGPressButtonStyle())
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+/// 报告底部低调的版本、首次生成与重算信息脚注。
 struct ReportRevisionView: View {
     let metadata: ReportRevision?
 
     var body: some View {
         if let metadata {
-            Section("生成信息") {
-                LabeledContent("规则版本", value: String(metadata.version))
-                LabeledContent("首次生成") {
-                    VStack(alignment: .trailing) {
-                        Text(metadata.firstGeneratedAt, format: .dateTime.month().day().hour().minute())
-                        Text("规则 \(metadata.firstVersion ?? metadata.version)").font(.caption)
-                    }
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("规则版本 v\(metadata.version) · 首次生成 \(metadata.firstGeneratedAt.formatted(.dateTime.month().day().hour().minute()))（规则 v\(metadata.firstVersion ?? metadata.version)）")
                 if metadata.wasRecomputed {
-                    LabeledContent("最近重算") {
-                        Text(metadata.generatedAt, format: .dateTime.month().day().hour().minute())
-                    }
+                    Text("数据变更后已重算 · 最近更新 \(metadata.generatedAt.formatted(.dateTime.month().day().hour().minute()))")
+                        .foregroundStyle(FGTheme.brand)
                 }
             }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
+            .padding(.top, 4)
         }
     }
 }
-
-struct TrendView: View {
-    let date: Date
-    let data: ReviewData
-    let entries: [FeelingEntry]
-    let select: (Date) -> Void
-    @Environment(\.calendar) private var calendar
-    @Environment(\.dismiss) private var dismiss
-    @State private var window = 7
-    @State private var metric: Axis = .sleep
-    @State private var inspected: Date?
-
-    private enum Axis: String, CaseIterable, Identifiable {
-        case sleep = "睡眠"         // 当天已确认睡眠分钟
-        case weight = "体重"        // 按来源呈现的称重原值
-        case bodyFat = "体脂率"     // 体脂率记录
-        case steps = "步数"         // 苹果健康汇总步数
-        case workout = "训练时长"   // 按开始日归档的训练分钟
-        case hrv = "HRV · SDNN"    // 同日 HRV 原始观测
-        case resting = "静息心率"   // 同日静息心率原始观测
-        case mood = "心情"         // 本人填报的心情天数
-        case pressure = "自觉压力"  // 本人填报的自觉压力天数
-        var id: Self { self }
-    }
-
-    private struct Datum: Identifiable {
-        let id: String
-        let day: Date
-        let amount: Double
-        let source: String
-    }
-
-    var body: some View {
-        List {
-            Section {
-                Picker("指标", selection: $metric) {
-                    ForEach(Axis.allCases) { Text($0.rawValue).tag($0) }
-                }
-                Picker("范围", selection: $window) {
-                    ForEach([7, 30, 90, 180, 365], id: \.self) { Text("\($0) 天").tag($0) }
-                }
-            }
-            if metric == .mood || metric == .pressure {
-                PeriodSections(current: PeriodReview(days: days, health: data.allHealth, naps: data.naps,
-                                                      entries: entries, calendar: calendar),
-                               previous: nil, select: goToDay,
-                               feedbackKind: metric == .mood ? .mood : .pressure)
-            } else {
-                chartSection
-            }
-        }
-        .navigationTitle("趋势")
-        .onChange(of: metric) { _, _ in inspected = nil }
-        .onChange(of: window) { _, _ in inspected = nil }
-    }
-
-    private var days: [Date] {
-        let endpoint = calendar.startOfDay(for: date)
-        return (0..<window).reversed().compactMap {
-            calendar.date(byAdding: .day, value: -$0, to: endpoint)
-        }
-    }
-
-    private var chartSection: some View {
-        let values = chartValues
-        let means = metric == .weight ? data.allHealth.weightAverages(on: days, calendar: calendar) : []
-        let meansByDay = Dictionary(grouping: means, by: \.day)
-        let included = Set(values.map { calendar.startOfDay(for: $0.day) })
-        return Section(metric.rawValue) {
-            if values.isEmpty && means.isEmpty {
-                Text("这段时间暂无记录").foregroundStyle(.secondary)
-            } else if let first = days.first,
-                      let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) {
-                Chart {
-                    ForEach(weightSegments(means), id: \.key) { segment in
-                        ForEach(segment.points, id: \.day) { point in
-                            LineMark(x: .value("日期", point.day), y: .value("七日均值", point.average),
-                                     series: .value("均值序列", segment.key))
-                                .foregroundStyle(by: .value("来源", point.source + " · 七日均值"))
-                                .symbol(.circle)
-                                .accessibilityLabel(Text(point.day, format: .dateTime.month().day()))
-                                .accessibilityValue(Text(weightLabel(point)))
-                        }
-                    }
-                    ForEach(values) { value in
-                        PointMark(x: .value("日期", value.day), y: .value(metric.rawValue, value.amount))
-                            .foregroundStyle(by: .value("来源", value.source))
-                            .accessibilityLabel(Text(value.day, format: .dateTime.month().day()))
-                            .accessibilityValue(Text("\(value.amount.formatted()) \(unit)"))
-                    }
-                }
-                .chartXScale(domain: first...end)
-                .chartXSelection(value: $inspected)
-                .chartYAxisLabel(unit)
-                .frame(minHeight: 172)
-                Text("有记录 \(included.count)/\(days.count) 天").font(.caption)
-                if let inspected {
-                    let day = calendar.startOfDay(for: inspected)
-                    let selectedMeans = meansByDay[day] ?? []
-                    ForEach(selectedMeans, id: \.sourceKey) { point in
-                        Text(weightLabel(point)).font(.caption)
-                    }
-                    if included.contains(day) || !selectedMeans.isEmpty {
-                        Button("查看所选日期的记录") { goToDay(day) }
-                    } else {
-                        Text("所选日期暂无记录").foregroundStyle(.secondary)
-                    }
-                }
-                DisclosureGroup("按日期查看数据") {
-                    ForEach(included.sorted(by: >), id: \.self) { day in
-                        Button {
-                            goToDay(day)
-                        } label: {
-                            Text(day, format: .dateTime.year().month().day())
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func weightLabel(_ point: WeightAveragePoint) -> String {
-        let value = point.average.formatted(.number.precision(.fractionLength(1)))
-        return "\(point.source) · 七日均值 \(value) kg · \(point.count)/7 天"
-    }
-
-    private func weightSegments(_ points: [WeightAveragePoint]) -> [(key: String, points: [WeightAveragePoint])] {
-        let bySource = Dictionary(grouping: points, by: \.sourceKey)
-        return bySource.keys.sorted().flatMap { source -> [(key: String, points: [WeightAveragePoint])] in
-            var segments: [(key: String, points: [WeightAveragePoint])] = []
-            for point in bySource[source, default: []] {
-                if let last = segments.last?.points.last,
-                   calendar.date(byAdding: .day, value: 1, to: last.day) == point.day {
-                    segments[segments.count - 1].points.append(point)
-                } else {
-                    segments.append((key: "\(source)-\(point.day.timeIntervalSinceReferenceDate)", points: [point]))
-                }
-            }
-            return segments
-        }
-    }
-
-    private var unit: String {
-        switch metric {
-        case .sleep, .workout: "分钟"
-        case .weight: HealthMetric.weight.unit
-        case .bodyFat: HealthMetric.bodyFat.unit
-        case .steps: HealthMetric.steps.unit
-        case .hrv: HealthMetric.hrv.unit
-        case .resting: HealthMetric.restingHeartRate.unit
-        case .mood, .pressure: "天"
-        }
-    }
-
-    private var chartValues: [Datum] {
-        switch metric {
-        case .sleep:
-            return days.compactMap { day in
-                data.sleep(on: day, calendar: calendar).totalDuration.map {
-                    Datum(id: day.description, day: day, amount: $0 / 60, source: "全天睡眠")
-                }
-            }
-        case .workout:
-            let valid = Set(days)
-            let workouts = data.health.workouts.filter { valid.contains(calendar.startOfDay(for: $0.start)) }
-            return Dictionary(grouping: workouts, by: { calendar.startOfDay(for: $0.start) }).map { day, samples in
-                Datum(id: day.description, day: day, amount: samples.reduce(0) { $0 + $1.duration } / 60, source: "训练")
-            }
-        case .weight, .bodyFat, .steps, .hrv, .resting:
-            let lookup: [Axis: HealthMetric] = [.weight: .weight, .bodyFat: .bodyFat, .steps: .steps,
-                                               .hrv: .hrv, .resting: .restingHeartRate]
-            guard let selected = lookup[metric] else { return [] }
-            let valid = Set(days)
-            return data.allHealth.readings.filter {
-                $0.metric == selected && valid.contains(calendar.startOfDay(for: $0.date))
-            }.map { Datum(id: $0.id, day: $0.date, amount: $0.value, source: $0.source) }
-        case .mood, .pressure:
-            return []
-        }
-    }
-
-    private func goToDay(_ day: Date) {
-        select(day)
-        dismiss()
-    }
-}
+#endif

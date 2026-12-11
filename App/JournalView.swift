@@ -1,6 +1,8 @@
+#if os(iOS)
 import SwiftUI
 import FeelingJournal
 
+/// iPhone 应用根壳：三标签原生导航、跨页统一单日时间线推入、全局悬浮快记与数据同步编排。
 struct JournalView: View {
     let journal: FeelingJournal
     let data: ReviewData
@@ -9,38 +11,49 @@ struct JournalView: View {
 
     @Environment(\.calendar) private var calendar
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var tab: Tab = .today
-    @State private var selectedDate = Date()
+    @State private var todayPath = NavigationPath()
+    @State private var trendsPath = NavigationPath()
+    @State private var insightsPath = NavigationPath()
+
+    @State private var trendAxis: TrendAxis = .weight
+    @State private var trendWindow: TrendWindow = .month
+    @State private var trendAnchorDate = Date()
+
     @State private var reportDate = Date()
-    @State private var reportPeriod: ReportPeriod = .week
+    @State private var reportPeriod: InsightPeriod = .week
+    @State private var activeDayDate = Date()
+
     @State private var sheet: Editor?
     @State private var deletion: Deletion?
     @State private var entries: [FeelingEntry] = []
     @State private var journalFailed = false
     @State private var saveFailed = false
     @State private var reportRevision: ReportRevision?
+    @State private var toast: ToastNotice?
 
-    private enum Tab: Hashable {
-        case today    // 今天的摘要与快记
-        case trends   // 趋势日历与单日回顾
-        case insights // 日报、周报、月报
+    private struct ToastNotice: Equatable {
+        let id = UUID()
+        let message: String
+        let icon: String
     }
 
-    private enum ReportPeriod: String, CaseIterable, Identifiable {
-        case day = "日报"      // 当日事件回顾
-        case week = "周报"     // 一周的配对与趋势
-        case month = "月报"    // 按月比较五维变化
-        var id: Self { self }
+    private enum Tab: Hashable {
+        case today    // 今天的焦点观察与五维摘要
+        case trends   // 五维趋势图表与情绪月历
+        case insights // 日报、周报与月报
     }
 
     private enum Editor: Identifiable {
-        case feeling(Date, FeelingEntry?) // 新记或更正感受
-        case nap(Date)                    // 手工补记午睡
-        case measurement(Date)            // 手工补记体重或体脂
+        case feeling(Date, FeelingKind, FeelingEntry?) // 新记或更正感受
+        case nap(Date)                                 // 手工补记午睡
+        case measurement(Date)                         // 手工补记体重或体脂
 
         var id: String {
             switch self {
-            case .feeling(_, let entry): entry?.id.uuidString ?? "feeling"
+            case .feeling(_, _, let entry): entry?.id.uuidString ?? "feeling"
             case .nap: "nap"
             case .measurement: "measurement"
             }
@@ -51,6 +64,7 @@ struct JournalView: View {
         case feeling(FeelingEntry)       // 本人填写的感受
         case measurement(HealthReading)  // 在好状态填写的测量
         case nap(Nap)                    // 本人补记或确认过的午睡
+
         var id: String {
             switch self {
             case .feeling(let entry): entry.id.uuidString
@@ -61,76 +75,112 @@ struct JournalView: View {
     }
 
     var body: some View {
-        TabView(selection: $tab) {
-            NavigationStack {
-                List {
-                    Section {
-                        Button { sheet = .feeling(Date(), nil) } label: {
-                            Label("记录感受", systemImage: "square.and.pencil").font(.headline)
-                        }
-                        if data.canReadHealth {
-                            Button("连接苹果健康") { Task { await data.authorize(calendar: calendar) } }
-                        }
+        ZStack(alignment: .bottomTrailing) {
+            TabView(selection: $tab) {
+                NavigationStack(path: $todayPath) {
+                    TodayView(
+                        data: data,
+                        entries: entries,
+                        journalFailed: journalFailed,
+                        reloadJournal: reloadJournal,
+                        reloadHealth: reloadHealth,
+                        authorizeHealth: { await data.authorize(calendar: calendar); publishSleep() },
+                        confirmNap: confirmNap,
+                        openDay: { pushDay($0, on: .today) },
+                        openTrend: { axis in
+                            trendAxis = axis
+                            tab = .trends
+                        },
+                        openQuickLog: { kind in sheet = .feeling(Date(), kind, nil) }
+                    )
+                    .navigationDestination(for: Date.self) { target in
+                        dayTimelineDestination(initial: target)
                     }
-                    dataStatus
-                    PeriodSections(current: period([calendar.startOfDay(for: Date())]), previous: nil, select: select)
                 }
-                .navigationTitle("今天")
-                .modifier(UpdateToolbar())
-                .refreshable { await reloadHealth() }
-            }
-            .tabItem { Label("今天", systemImage: "sun.max") }
-            .tag(Tab.today)
+                .tabItem { Label("今天", systemImage: "sun.max") }
+                .tag(Tab.today)
 
-            NavigationStack {
-                List {
-                    Section("选择日期") {
-                        DatePicker("回顾日期", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
-                            .datePickerStyle(.graphical)
-                    }
-                    dataStatus
-                    NavigationLink("查看趋势") {
-                        TrendView(date: selectedDate, data: data, entries: entries, select: select)
-                    }
-                    dailySections(selectedDate)
-                }
-                .navigationTitle("趋势")
-                .toolbar {
-                    Button { sheet = .feeling(selectedDate, nil) } label: {
-                        Label("记录感受", systemImage: "square.and.pencil")
+                NavigationStack(path: $trendsPath) {
+                    TrendsView(
+                        axis: $trendAxis,
+                        window: $trendWindow,
+                        anchorDate: $trendAnchorDate,
+                        data: data,
+                        entries: entries,
+                        reloadHealth: reloadHealth,
+                        openDay: { pushDay($0, on: .trends) },
+                        addMeasurement: { sheet = .measurement($0) }
+                    )
+                    .navigationDestination(for: Date.self) { target in
+                        dayTimelineDestination(initial: target)
                     }
                 }
-                .refreshable { await reloadHealth() }
-            }
-            .tabItem { Label("趋势", systemImage: "chart.xyaxis.line") }
-            .tag(Tab.trends)
+                .tabItem { Label("趋势", systemImage: "chart.xyaxis.line") }
+                .tag(Tab.trends)
 
-            NavigationStack {
-                List {
-                    Section {
-                        Picker("报告周期", selection: $reportPeriod) {
-                            ForEach(ReportPeriod.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        DatePicker("报告日期", selection: $reportDate, in: ...Date(), displayedComponents: .date)
+                NavigationStack(path: $insightsPath) {
+                    InsightsView(
+                        period: $reportPeriod,
+                        reportDate: $reportDate,
+                        data: data,
+                        entries: entries,
+                        revision: reportRevision,
+                        reloadHealth: reloadHealth,
+                        openDay: { pushDay($0, on: .insights) },
+                        confirmNap: confirmNap,
+                        addFeeling: { sheet = .feeling($0, .pressure, nil) },
+                        editFeeling: { sheet = .feeling($0.occurredAt, $0.feeling.descriptor.kind, $0) },
+                        deleteFeeling: { deletion = .feeling($0) },
+                        addNap: { sheet = .nap($0) },
+                        deleteNap: { deletion = .nap($0) },
+                        addMeasurement: { sheet = .measurement($0) },
+                        deleteMeasurement: { deletion = .measurement($0) }
+                    )
+                    .navigationDestination(for: Date.self) { target in
+                        dayTimelineDestination(initial: target)
                     }
-                    dataStatus
-                    reportSections
-                    ReportRevisionView(metadata: reportRevision)
                 }
-                .navigationTitle("洞察")
-                .refreshable { await reloadHealth() }
+                .tabItem { Label("洞察", systemImage: "lightbulb") }
+                .tag(Tab.insights)
             }
-            .tabItem { Label("洞察", systemImage: "list.bullet.rectangle") }
-            .tag(Tab.insights)
+            .fgAdaptiveTabBarMinimize()
+
+            if isOnRootTab {
+                QuickLogFloatingButton {
+                    sheet = .feeling(Date(), .pressure, nil)
+                }
+                .padding(.trailing, 18)
+                .padding(.bottom, 68)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : FGMotion.snappy, value: isOnRootTab)
+        .overlay(alignment: .top) {
+            if let toast {
+                FGToastBanner(message: toast.message, icon: toast.icon)
+                    .padding(.top, 8)
+                    .padding(.horizontal, 20)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .task(id: toast?.id) {
+            guard toast != nil else { return }
+            try? await Task.sleep(for: .seconds(2.2))
+            if !Task.isCancelled {
+                withAnimation(reduceMotion ? nil : FGMotion.standard) {
+                    toast = nil
+                }
+            }
         }
         .sheet(item: $sheet, content: editor)
         .alert("删除这条记录？", isPresented: Binding(
-            get: { deletion != nil }, set: { if !$0 { deletion = nil } }
+            get: { deletion != nil },
+            set: { if !$0 { deletion = nil } }
         ), presenting: deletion) { item in
             Button("删除", role: .destructive) { delete(item) }
             Button("取消", role: .cancel) {}
         } message: { _ in
-            Text("删除会同时更新回顾与报告。")
+            Text("删除会同时更新单日回顾与周期报告。")
         }
         .alert("未能保存更改", isPresented: $saveFailed) {
             Button("好", role: .cancel) {}
@@ -141,8 +191,9 @@ struct JournalView: View {
             data.observe(calendar: calendar)
             await reloadHealth()
         }
-        .task(id: selectedDate) { await data.refresh(around: selectedDate, calendar: calendar) }
+        .task(id: trendAnchorDate) { await data.refresh(around: trendAnchorDate, calendar: calendar) }
         .task(id: reportDate) { await data.refresh(around: reportDate, calendar: calendar) }
+        .task(id: activeDayDate) { await data.refresh(around: activeDayDate, calendar: calendar) }
         .task(id: tab == .insights ? generation : nil) {
             guard tab == .insights, !data.loading, !data.healthFailed, !journalFailed else { return }
             updateRevision()
@@ -152,117 +203,80 @@ struct JournalView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 reloadJournal()
-                awaitRefresh()
+                Task { await reloadHealth() }
             }
         }
     }
 
-    @ViewBuilder private var dataStatus: some View {
-        if data.loading { ProgressView("读取健康记录") }
-        if data.healthFailed {
-            Button("健康数据暂时无法读取，重试") { awaitRefresh() }
-        }
-        if journalFailed {
-            Button("感受记录暂时无法读取，重试", action: reloadJournal)
-        }
-        if data.storageFailed {
-            Text("部分本地资料暂时无法读取").foregroundStyle(.secondary)
+    private var isOnRootTab: Bool {
+        switch tab {
+        case .today: todayPath.isEmpty
+        case .trends: trendsPath.isEmpty
+        case .insights: insightsPath.isEmpty
         }
     }
 
-    @ViewBuilder private func dailySections(_ day: Date) -> some View {
-        let sleep = data.sleep(on: day, calendar: calendar)
-        let health = data.allHealth
-        let feedback = entries.filter { calendar.isDate($0.occurredAt, inSameDayAs: day) }
-        let readings = health.readings.filter {
-            $0.metric != .steps && calendar.isDate($0.date, inSameDayAs: day)
+    private func pushDay(_ date: Date, on targetTab: Tab) {
+        let clamped = min(date, Date())
+        activeDayDate = clamped
+        switch targetTab {
+        case .today: todayPath.append(clamped)
+        case .trends: trendsPath.append(clamped)
+        case .insights: insightsPath.append(clamped)
         }
-        let workouts = health.workouts.filter { calendar.isDate($0.start, inSameDayAs: day) }
-        let sleepEvents = sleep.samples.filter {
-            $0.phase != .inBed && $0.phase != .awake
-        }
-        let events: [DayEvent] = feedback.map(DayEvent.feeling) + readings.map(DayEvent.measurement) +
-            workouts.map(DayEvent.workout) + sleep.naps.map(DayEvent.nap) + sleepEvents.map(DayEvent.sleep)
-        Section("当日时间线") {
-            if events.isEmpty && !journalFailed {
-                Text("当天暂无记录").foregroundStyle(.secondary)
+    }
+
+    private func dayTimelineDestination(initial: Date) -> some View {
+        DayTimelineView(
+            selectedDate: $activeDayDate,
+            data: data,
+            entries: entries,
+            confirmNap: confirmNap,
+            addFeeling: { sheet = .feeling($0, .pressure, nil) },
+            editFeeling: { sheet = .feeling($0.occurredAt, $0.feeling.descriptor.kind, $0) },
+            deleteFeeling: { deletion = .feeling($0) },
+            addNap: { sheet = .nap($0) },
+            deleteNap: { deletion = .nap($0) },
+            addMeasurement: { sheet = .measurement($0) },
+            deleteMeasurement: { deletion = .measurement($0) }
+        )
+        .onAppear {
+            if !calendar.isDate(activeDayDate, inSameDayAs: initial) {
+                activeDayDate = initial
             }
-            ForEach(events.sorted { $0.date < $1.date }) { event in
-                eventRow(event)
-            }
-        }
-        SleepSection(day: sleep, confirm: confirmNap, addNap: { sheet = .nap(day) })
-        MetricSections(data: data.allHealth, date: day, calendar: calendar,
-                       addMeasurement: { sheet = .measurement(day) },
-                       askDelete: { deletion = .measurement($0) })
-    }
-
-    @ViewBuilder private func eventRow(_ event: DayEvent) -> some View {
-        switch event {
-        case .feeling(let entry):
-            FeelingRow(entry: entry)
-                .swipeActions {
-                    Button("更正") { sheet = .feeling(entry.occurredAt, entry) }.tint(.accentColor)
-                    Button("删除", role: .destructive) { deletion = .feeling(entry) }
-                }
-                .accessibilityAction(named: "更正") { sheet = .feeling(entry.occurredAt, entry) }
-                .accessibilityAction(named: "删除") { deletion = .feeling(entry) }
-        case .measurement(let entry):
-            eventLabel(date: entry.date, title: "\(entry.metric.title) · \(entry.value.formatted(.number.precision(.fractionLength(0...2)))) \(entry.metric.unit)", source: entry.source)
-        case .workout(let entry):
-            eventLabel(date: entry.start, title: "\(entry.title) · \(Int(entry.duration / 60)) 分钟", source: entry.source)
-        case .nap(let entry):
-            eventLabel(date: entry.start, title: entry.status == .pending ? "午睡待确认" : "午睡已确认", source: entry.source)
-                .swipeActions {
-                    if entry.status == .confirmed {
-                        Button("删除本人记录", role: .destructive) { deletion = .nap(entry) }
-                    }
-                }
-        case .sleep(let entry):
-            eventLabel(date: entry.end, title: entry.phase.title, source: entry.source)
         }
     }
 
-    private func eventLabel(date: Date, title: String, source: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(date, format: .dateTime.hour().minute()).monospacedDigit().font(.caption)
-            Text(title).font(.headline)
-            Text(source).font(.caption).foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private var reportSections: some View {
-        switch reportPeriod {
-        case .day:
-            dailySections(reportDate)
-        case .week:
-            PressureWeekSection(review: week, select: select)
-            PeriodSections(current: period(week.days), previous: nil, select: select)
-        case .month:
-            let current = dates(.month, containing: reportDate)
-            let previous = current.first.flatMap { calendar.date(byAdding: .day, value: -1, to: $0) }
-            PeriodSections(current: period(current),
-                           previous: previous.map { period(dates(.month, containing: $0)) }, select: select)
-        }
-    }
-
-    @ViewBuilder private func editor(_ item: Editor) -> some View {
+    @ViewBuilder
+    private func editor(_ item: Editor) -> some View {
         switch item {
-        case .feeling(let date, let original):
-            FeelingEditor(initialDate: date, isBackdated: !calendar.isDateInToday(date), original: original) { entry in
+        case .feeling(let date, let kind, let original):
+            FeelingEditor(
+                initialDate: date,
+                isBackdated: !calendar.isDateInToday(date),
+                initialKind: kind,
+                original: original
+            ) { entry in
                 if original == nil { try journal.save(entry) } else { try journal.correct(entry) }
                 reloadJournal()
-                select(entry.occurredAt)
                 sheet = nil
+                presentToast(
+                    original == nil
+                        ? "已保存\(entry.feeling.descriptor.kind.title) · \(entry.feeling.descriptor.title)"
+                        : "已更正记录并同步报告"
+                )
             }
         case .nap(let date):
             NapEditor(date: date) { start, end in
                 try data.saveNap(Nap(start: start, end: end, source: "本人补记", status: .confirmed))
                 publishSleep()
+                presentToast("已补记午睡并同步手表", icon: "moon.zzz.fill")
             }
         case .measurement(let date):
-            MeasurementEditor(date: calendar.isDateInToday(date) ? Date() : date) { try data.saveReading($0) }
+            MeasurementEditor(date: calendar.isDateInToday(date) ? Date() : date) { reading in
+                try data.saveReading(reading)
+                presentToast("已保存\(reading.metric.title)记录")
+            }
         }
     }
 
@@ -278,16 +292,6 @@ struct JournalView: View {
         return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: interval.start) }
     }
 
-    private func period(_ days: [Date]) -> PeriodReview {
-        PeriodReview(days: days, health: data.allHealth, naps: data.naps, entries: entries, calendar: calendar)
-    }
-
-    private func select(_ date: Date) {
-        guard date <= Date() else { return }
-        selectedDate = date
-        tab = .trends
-    }
-
     private func reloadJournal() {
         do {
             entries = try journal.allEntries()
@@ -300,11 +304,10 @@ struct JournalView: View {
     }
 
     private func reloadHealth() async {
-        await data.refresh(around: min(selectedDate, reportDate), calendar: calendar)
+        let earliest = min(trendAnchorDate, min(reportDate, activeDayDate))
+        await data.refresh(around: earliest, calendar: calendar)
         publishSleep()
     }
-
-    private func awaitRefresh() { Task { await reloadHealth() } }
 
     private var watchTotal: TimeInterval? {
         data.sleep(on: Date(), calendar: calendar).totalDuration
@@ -321,7 +324,11 @@ struct JournalView: View {
         do {
             try data.saveNap(nap)
             publishSleep()
-        } catch { saveFailed = true }
+            let totalText = DurationFormat.text(data.sleep(on: Date(), calendar: calendar).totalDuration)
+            presentToast("午睡已确认 · 全天 \(totalText)", icon: "moon.zzz.fill")
+        } catch {
+            saveFailed = true
+        }
     }
 
     private func delete(_ item: Deletion) {
@@ -332,37 +339,16 @@ struct JournalView: View {
             case .nap(let entry): try data.deleteNap(entry.id); publishSleep()
             }
             reloadJournal()
+            presentToast("已删除记录并同步报告", icon: "trash.circle.fill")
         } catch {
             Diagnostics.failure("删除记录失败", batch: UUID(), error: error)
             saveFailed = true
         }
     }
 
-    private enum DayEvent: Identifiable {
-        case feeling(FeelingEntry)      // 本人填报的感受
-        case measurement(HealthReading) // 身体测量值
-        case workout(WorkoutReading)   // 有起止时间的训练
-        case nap(Nap)                  // 本人记录或待确认的午睡
-        case sleep(SleepSample)         // 来源记录的睡眠片段
-
-        var id: String {
-            switch self {
-            case .feeling(let entry): "feeling-\(entry.id)"
-            case .measurement(let entry): "measurement-\(entry.id)"
-            case .workout(let entry): "workout-\(entry.id)"
-            case .nap(let entry): "nap-\(entry.id)"
-            case .sleep(let entry): "sleep-\(entry.id)"
-            }
-        }
-
-        var date: Date {
-            switch self {
-            case .feeling(let entry): entry.occurredAt
-            case .measurement(let entry): entry.date
-            case .workout(let entry): entry.start
-            case .nap(let entry): entry.start
-            case .sleep(let entry): entry.end
-            }
+    private func presentToast(_ message: String, icon: String = "checkmark.circle.fill") {
+        withAnimation(reduceMotion ? nil : FGMotion.snappy) {
+            toast = ToastNotice(message: message, icon: icon)
         }
     }
 
@@ -374,7 +360,6 @@ struct JournalView: View {
         case .month: selection = dates(.month, containing: reportDate)
         }
         let allHealth = data.allHealth
-        // 月报同时使用上月，指纹随比较期的订正和删除更新。
         let previousDay = selection.first.flatMap { calendar.date(byAdding: .day, value: -1, to: $0) }
         let prior = reportPeriod == .month ? previousDay.map { dates(.month, containing: $0) } ?? [] : []
         let relevant = Set(prior + selection)
@@ -391,8 +376,12 @@ struct JournalView: View {
     private func updateRevision() {
         let input = generation
         do {
-            reportRevision = try history.reconcile(key: input.key,
-                version: WeeklyPressureReview.ruleVersion, count: input.count, input: input)
+            reportRevision = try history.reconcile(
+                key: input.key,
+                version: WeeklyPressureReview.ruleVersion,
+                count: input.count,
+                input: input
+            )
         } catch {
             reportRevision = nil
             Diagnostics.failure("报告生成信息保存失败", batch: UUID(), error: error)
@@ -413,26 +402,4 @@ struct JournalView: View {
         }
     }
 }
-
-private struct FeelingRow: View {
-    let entry: FeelingEntry
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Label {
-                Text(entry.occurredAt, format: .dateTime.hour().minute()).monospacedDigit()
-            } icon: {
-                Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(Color.accentColor)
-            }
-            .font(.caption.weight(.semibold))
-            Text("\(entry.allDay == true ? "全天心情" : entry.feeling.descriptor.kind.title) · \(entry.feeling.descriptor.title)")
-                .font(.headline)
-            if !entry.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(entry.note) }
-            Text(entry.source.title).font(.caption).foregroundStyle(.secondary)
-            Text("填写于 \(entry.recordedAt.formatted(.dateTime.year().month().day().hour().minute()))")
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
-    }
-}
+#endif
