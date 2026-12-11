@@ -745,13 +745,17 @@ struct TodayView: View {
 
     private func previewSubtitle(for event: TimelineEvent) -> String {
         switch event.payload {
-        case .sleepSummary(_, let summary): summary.sourceLabel
-        case .nap(let nap): nap.source
+        case .sleepSummary(_, let summary):
+            return summary.sourceLabel
+        case .nap(let nap):
+            return nap.source
         case .feeling(let entry):
             let note = entry.note.trimmingCharacters(in: .whitespacesAndNewlines)
             return note.isEmpty ? entry.source.title : "\(entry.source.title) · \(note)"
-        case .reading(let reading): reading.source
-        case .workout(let workout): workout.source
+        case .reading(let reading):
+            return reading.source
+        case .workout(let workout):
+            return workout.source
         }
     }
 }
