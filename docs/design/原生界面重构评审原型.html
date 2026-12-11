@@ -1,0 +1,1920 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>好状态 FeelGood · iOS 27 液态玻璃与动效评审原型</title>
+<style>
+  :root {
+    --stage-bg: #e8ecf2;
+    --stage-card: #ffffff;
+    --stage-border: #dce2ea;
+
+    /* 精确动效曲线 Token（遵循 Apple / Emil Kowalski 规范） */
+    --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    /* iOS 原生分组表面（内容层稳定高对比，不叠玻璃） */
+    --ios-bg: #f2f3f7;
+    --ios-surface: #ffffff;
+    --ios-surface-subtle: #f6f7fa;
+    --ios-surface-pressed: #eceef2;
+    --ios-stroke: rgba(15, 23, 42, 0.06);
+    --ios-shadow: 0 1px 2px rgba(15, 23, 42, 0.035), 0 6px 20px rgba(15, 23, 42, 0.035);
+    --ios-shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+    --ink-primary: #0f172a;
+    --ink-secondary: #64748b;
+    --ink-tertiary: #94a3b8;
+    --hairline: rgba(15, 23, 42, 0.08);
+
+    /* 品牌与健康语义色 */
+    --brand-teal: #0d9488;
+    --brand-teal-deep: #0f766e;
+    --brand-teal-soft: rgba(13, 148, 136, 0.11);
+    --feeling-coral: #ea580c;
+    --feeling-coral-soft: rgba(234, 88, 12, 0.10);
+    --feeling-amber: #d97706;
+    --feeling-amber-soft: rgba(217, 119, 6, 0.12);
+    --feeling-green: #16a34a;
+    --feeling-green-soft: rgba(22, 163, 74, 0.11);
+
+    --sleep-deep: #3730a3;
+    --sleep-core: #007aff;
+    --sleep-rem: #38bdf8;
+    --sleep-awake: #ff6b57;
+    --cardiac-rose: #ff2d55;
+    --cardiac-band: rgba(255, 45, 85, 0.09);
+
+    --mood-low: #dc5c5c;
+    --mood-poor: #e09132;
+    --mood-calm: #7c8ea0;
+    --mood-good: #34b37e;
+    --mood-great: #0d9488;
+    --mood-empty-bg: #eef1f5;
+    --mood-empty-border: #cbd5e1;
+
+    /* iOS 27 Liquid Glass 光学材质 Token（仅用于悬浮导航与控制层） */
+    --lg-fill: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.46) 52%, rgba(240, 248, 248, 0.62) 100%);
+    --lg-lens-fill: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(230, 248, 245, 0.76) 100%);
+    --lg-rim-top: rgba(255, 255, 255, 0.95);
+    --lg-rim-bottom: rgba(15, 23, 42, 0.08);
+    --lg-outer-ring: rgba(15, 23, 42, 0.07);
+    --lg-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 3px 10px rgba(15, 23, 42, 0.06);
+    --lg-tint-fill: linear-gradient(145deg, rgba(20, 184, 166, 0.86) 0%, rgba(13, 148, 136, 0.94) 55%, rgba(15, 118, 110, 0.96) 100%);
+    --lg-edge-fade-top: linear-gradient(180deg, rgba(242, 243, 247, 0.96) 0%, rgba(242, 243, 247, 0.72) 55%, rgba(242, 243, 247, 0) 100%);
+    --lg-edge-fade-bottom: linear-gradient(0deg, rgba(242, 243, 247, 0.92) 0%, rgba(242, 243, 247, 0.52) 52%, rgba(242, 243, 247, 0) 100%);
+
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    --scale: 1;
+  }
+
+  body.fg-dark {
+    --stage-bg: #0a0c0f;
+    --stage-card: #15181d;
+    --stage-border: #252a32;
+
+    --ios-bg: #000000;
+    --ios-surface: #1c1c1e;
+    --ios-surface-subtle: #242426;
+    --ios-surface-pressed: #2c2c2e;
+    --ios-stroke: rgba(255, 255, 255, 0.075);
+    --ios-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    --ios-shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.72);
+
+    --ink-primary: #f8fafc;
+    --ink-secondary: #98a2b3;
+    --ink-tertiary: #667085;
+    --hairline: rgba(255, 255, 255, 0.09);
+
+    --brand-teal: #2dd4bf;
+    --brand-teal-deep: #5eead4;
+    --brand-teal-soft: rgba(45, 212, 191, 0.15);
+    --feeling-coral: #fb923c;
+    --feeling-coral-soft: rgba(251, 146, 60, 0.16);
+    --feeling-amber: #fbbf24;
+    --feeling-amber-soft: rgba(251, 191, 36, 0.16);
+    --feeling-green: #4ade80;
+    --feeling-green-soft: rgba(74, 222, 128, 0.15);
+
+    --sleep-deep: #818cf8;
+    --sleep-core: #0a84ff;
+    --sleep-rem: #67e8f9;
+    --sleep-awake: #ff806e;
+    --cardiac-rose: #ff375f;
+    --cardiac-band: rgba(255, 55, 95, 0.16);
+
+    --mood-low: #f07676;
+    --mood-poor: #f0ad54;
+    --mood-calm: #94a3b8;
+    --mood-good: #4ade80;
+    --mood-great: #2dd4bf;
+    --mood-empty-bg: #141518;
+    --mood-empty-border: #343942;
+
+    --lg-fill: linear-gradient(155deg, rgba(46, 48, 54, 0.72) 0%, rgba(28, 30, 34, 0.56) 52%, rgba(30, 44, 43, 0.62) 100%);
+    --lg-lens-fill: linear-gradient(160deg, rgba(56, 64, 68, 0.85) 0%, rgba(25, 58, 55, 0.78) 100%);
+    --lg-rim-top: rgba(255, 255, 255, 0.24);
+    --lg-rim-bottom: rgba(255, 255, 255, 0.06);
+    --lg-outer-ring: rgba(0, 0, 0, 0.55);
+    --lg-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), 0 2px 8px rgba(0, 0, 0, 0.45);
+    --lg-tint-fill: linear-gradient(145deg, rgba(45, 212, 191, 0.88) 0%, rgba(13, 148, 136, 0.94) 100%);
+    --lg-edge-fade-top: linear-gradient(180deg, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.68) 55%, rgba(0, 0, 0, 0) 100%);
+    --lg-edge-fade-bottom: linear-gradient(0deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.5) 52%, rgba(0, 0, 0, 0) 100%);
+    color-scheme: dark;
+  }
+
+  /* 降低透明度无障碍模式（自动降级 Liquid Glass 为高对比纯底） */
+  body.fg-reduce-trans {
+    --lg-fill: var(--ios-surface);
+    --lg-lens-fill: var(--brand-teal-soft);
+    --lg-edge-fade-top: linear-gradient(180deg, var(--ios-bg) 75%, transparent 100%);
+    --lg-edge-fade-bottom: linear-gradient(0deg, var(--ios-bg) 75%, transparent 100%);
+  }
+  body.fg-reduce-trans .lg-surface {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--hairline) !important;
+  }
+
+  body.fg-large-type { --scale: 1.14; }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    background: var(--stage-bg);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  button { font-family: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--brand-teal); outline-offset: 2px; }
+
+  /* 通用 Liquid Glass 光学材质类（仅用于控制层） */
+  .lg-surface {
+    background: var(--lg-fill);
+    backdrop-filter: blur(26px) saturate(210%);
+    -webkit-backdrop-filter: blur(26px) saturate(210%);
+    box-shadow:
+      var(--lg-shadow),
+      inset 0 1px 0.5px var(--lg-rim-top),
+      inset 0 -1px 0.5px var(--lg-rim-bottom),
+      0 0 0 0.5px var(--lg-outer-ring);
+  }
+
+  /* ==================== 顶部评审控制栏 ==================== */
+  .fg-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--lg-fill);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border-bottom: 1px solid var(--stage-border);
+  }
+
+  .fg-topbar-inner {
+    max-width: 1150px;
+    margin: 0 auto;
+    padding: 11px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .fg-brand-meta { display: flex; align-items: center; gap: 10px; }
+  .fg-app-mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(155deg, #f7fcfc 0%, #dff2f1 100%);
+    border: 1px solid rgba(13, 148, 136, 0.18);
+    display: grid; place-items: center;
+    box-shadow: 0 2px 6px rgba(13, 148, 136, 0.14);
+  }
+  .fg-brand-title { font-size: 14.5px; font-weight: 650; letter-spacing: -0.2px; }
+  .fg-brand-sub { font-size: 12px; color: var(--ink-secondary); }
+
+  .fg-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .fg-ctrl-btn {
+    height: 30px; padding: 0 11px; border-radius: 999px;
+    font-size: 12px; font-weight: 550;
+    background: var(--stage-card); border: 1px solid var(--stage-border); color: var(--ink-primary);
+    transition: background-color 140ms ease, color 140ms ease, transform 100ms ease-out;
+  }
+  .fg-ctrl-btn:active { transform: scale(0.96); }
+  .fg-ctrl-btn[aria-pressed="true"] { background: var(--brand-teal); border-color: var(--brand-teal); color: #ffffff; }
+  body.fg-dark .fg-ctrl-btn[aria-pressed="true"] { color: #04201d; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .fg-ctrl-btn:hover:not([aria-pressed="true"]) { background: var(--ios-surface-pressed); }
+  }
+
+  /* ==================== 主舞台 ==================== */
+  .fg-stage {
+    max-width: 1150px;
+    margin: 0 auto;
+    padding: 26px 20px 64px;
+    display: grid;
+    grid-template-columns: 274px 410px minmax(260px, 1fr);
+    gap: 32px;
+    align-items: start;
+    justify-content: center;
+  }
+  @media (max-width: 1080px) {
+    .fg-stage { grid-template-columns: 270px 410px; }
+    .fg-inspector { grid-column: 1 / -1; }
+  }
+  @media (max-width: 740px) {
+    .fg-stage { grid-template-columns: 1fr; justify-items: center; }
+  }
+
+  .fg-col-label {
+    font-size: 12px; font-weight: 600; color: var(--ink-secondary);
+    margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;
+  }
+
+  /* ==================== APPLE WATCH ==================== */
+  .fg-watch-col { width: 274px; }
+  .fg-watch-shell {
+    position: relative; margin: 0 auto; width: 236px; padding: 12px; border-radius: 52px;
+    background: linear-gradient(145deg, #32363c 0%, #17191c 45%, #2b2f35 100%);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+    transition: width 240ms var(--ease-out-strong), border-radius 240ms var(--ease-out-strong);
+  }
+  .fg-watch-shell.is-s5 { width: 214px; border-radius: 46px; }
+  .fg-watch-crown { position: absolute; right: -7px; top: 66px; width: 7px; height: 36px; border-radius: 0 4px 4px 0; background: linear-gradient(180deg, #565c64, #282c31 50%, #4d535b); }
+  .fg-watch-sidebtn { position: absolute; right: -5px; top: 120px; width: 5px; height: 46px; border-radius: 0 3px 3px 0; background: #2b2f35; }
+  .fg-watch-screen { background: #000000; color: #f5f7fa; border-radius: 40px; height: 278px; padding: 14px 14px 12px; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+  .fg-watch-shell.is-s5 .fg-watch-screen { border-radius: 34px; height: 254px; padding: 12px 12px 10px; }
+  .fg-watch-status { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; margin-bottom: 8px; }
+  .fg-watch-appname { color: #2dd4bf; font-size: 11.5px; }
+  .fg-watch-time { color: #e5e7eb; }
+  .fg-watch-dots { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 5px; }
+  .fg-watch-dot { width: 4px; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.25); transition: height 200ms var(--ease-out-strong), background-color 200ms ease; }
+  .fg-watch-dot.active { height: 11px; background: #ffffff; }
+  .fg-watch-kind-bar { display: flex; gap: 4px; margin-bottom: 8px; padding-right: 6px; }
+  .fg-watch-kind-pill { flex: 1; font-size: 11px; font-weight: 600; padding: 4px 0; border-radius: 999px; color: #9ca3af; background: #16181c; text-align: center; transition: background-color 150ms ease, color 150ms ease; }
+  .fg-watch-kind-pill.active { background: #1f3331; color: #5eead4; }
+  .fg-watch-options { display: flex; flex-direction: column; gap: 6px; padding-right: 8px; flex: 1; justify-content: center; }
+  .fg-watch-opt {
+    width: 100%; min-height: 42px; padding: 0 12px; border-radius: 14px;
+    background: #1c1e22; color: #f3f4f6; font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between;
+    transition: transform 100ms ease-out, background-color 160ms ease, color 160ms ease;
+  }
+  .fg-watch-shell.is-s5 .fg-watch-opt { min-height: 36px; font-size: 13px; }
+  .fg-watch-opt:active { transform: scale(0.96); }
+  .fg-watch-opt.selected { background: #f5f7fa; color: #0b1114; }
+  .fg-watch-opt-dot { width: 8px; height: 8px; border-radius: 999px; }
+  .fg-watch-foot { margin-top: 6px; font-size: 11px; color: #9ca3af; display: flex; align-items: center; justify-content: space-between; padding-right: 6px; }
+  .fg-watch-retry { color: #fbbf24; font-weight: 600; font-size: 11px; text-decoration: underline; }
+  .fg-watch-sleep-val { font-family: var(--font-rounded); font-size: 32px; font-weight: 700; letter-spacing: -0.8px; line-height: 1.1; color: #ffffff; margin: 6px 0 4px; }
+  .fg-watch-sleep-val span { font-size: 16px; font-weight: 600; color: #9ca3af; margin: 0 2px; }
+  .fg-watch-subcard { margin-top: 10px; background: #16181c; border-radius: 14px; padding: 10px 11px; font-size: 12px; color: #d1d5db; display: flex; flex-direction: column; gap: 5px; }
+  .fg-watch-controls { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--stage-card); border: 1px solid var(--stage-border); border-radius: 16px; padding: 12px; }
+  .fg-watch-ctrl-row { display: flex; gap: 6px; }
+  .fg-mini-btn { flex: 1; height: 30px; border-radius: 9px; font-size: 12px; font-weight: 550; background: var(--ios-surface-subtle); color: var(--ink-primary); border: 1px solid var(--ios-stroke); transition: background-color 140ms ease, transform 100ms ease-out; }
+  .fg-mini-btn:active { transform: scale(0.97); }
+  .fg-mini-btn.active { background: var(--brand-teal-soft); color: var(--brand-teal-deep); border-color: rgba(13,148,136,0.22); }
+
+  /* ==================== IPHONE 17 PRO + iOS 27 LIQUID GLASS ==================== */
+  .fg-phone-col { width: 410px; max-width: 100%; }
+
+  .fg-iphone-shell {
+    position: relative; width: 410px; max-width: 100%; height: 842px;
+    border-radius: 56px; padding: 12px;
+    background: linear-gradient(155deg, #4b4f56 0%, #1d2024 38%, #15171a 70%, #3a3e45 100%);
+    box-shadow: 0 34px 76px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.2) inset;
+  }
+
+  .fg-iphone-screen {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 45px; background: #000000; overflow: hidden;
+  }
+
+  /* 主内容层：Sheet 打开时实现 iOS 原生景深退让 */
+  .fg-iphone-canvas {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--ios-bg);
+    border-radius: 45px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transform-origin: center top;
+    transition: transform 340ms var(--ease-drawer), border-radius 340ms var(--ease-drawer), filter 340ms ease;
+    will-change: transform;
+  }
+
+  .fg-iphone-canvas.is-receded {
+    transform: scale(0.948) translateY(10px);
+    border-radius: 26px;
+    filter: brightness(0.92);
+  }
+  body.fg-dark .fg-iphone-canvas.is-receded { filter: brightness(0.75); }
+
+  /* 顶部状态栏与 iOS 27 滚动边缘雾化（Scroll Edge Effect） */
+  .fg-top-chrome {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .fg-scroll-edge-top {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 104px;
+    background: var(--lg-edge-fade-top);
+    opacity: 0;
+    transition: opacity 180ms ease;
+    pointer-events: none;
+  }
+  .fg-scroll-edge-top.visible { opacity: 1; }
+
+  .fg-ios-statusbar {
+    position: relative;
+    height: 52px;
+    padding: 15px 28px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14.5px;
+    font-weight: 650;
+  }
+
+  .fg-island {
+    position: absolute; left: 50%; top: 11px; transform: translateX(-50%);
+    width: 114px; height: 32px; border-radius: 20px; background: #000000;
+  }
+  .fg-ios-status-icons { display: flex; align-items: center; gap: 5px; }
+
+  /* 滚动收起后的居中紧凑标题（Liquid Glass 轻悬浮顶栏） */
+  .fg-inline-header {
+    position: relative;
+    height: 44px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: auto;
+  }
+
+  .fg-inline-title {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.25px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-out-strong), transform 200ms var(--ease-out-strong);
+  }
+  .fg-inline-title.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Liquid Glass 顶部悬浮圆钮与返回胶囊 */
+  .lg-icon-btn {
+    width: 36px; height: 36px; border-radius: 999px;
+    display: grid; place-items: center; color: var(--ink-primary);
+    position: relative;
+    transition: transform 110ms ease-out;
+  }
+  .lg-icon-btn:active { transform: scale(0.92); }
+
+  .lg-back-pill {
+    height: 36px; padding: 0 13px 0 8px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 2px;
+    font-size: 14.5px; font-weight: 600; color: var(--ink-primary);
+    transition: transform 110ms ease-out;
+  }
+  .lg-back-pill:active { transform: scale(0.95); }
+
+  .ios-dot-ping {
+    position: absolute; top: 6px; right: 6px; width: 6.5px; height: 6.5px;
+    border-radius: 99px; background: var(--brand-teal);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+  }
+  body.fg-dark .ios-dot-ping { box-shadow: 0 0 0 2px #1c1c1e; }
+
+  .fg-iphone-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 96px 16px 118px;
+    scrollbar-width: none;
+  }
+  .fg-iphone-scroll::-webkit-scrollbar { display: none; }
+
+  /* 视图切换轻过渡（仅 opacity + 轻微 6px，不搞浮夸动画） */
+  .fg-view-enter {
+    animation: fgFadeSettle 200ms var(--ease-out-strong);
+  }
+  @keyframes fgFadeSettle {
+    from { opacity: 0.45; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .ios-date-eyebrow {
+    font-size: calc(12.5px * var(--scale)); font-weight: 600;
+    color: var(--ink-secondary); margin: 0 2px 2px;
+  }
+
+  .ios-large-title {
+    margin: 0 2px 14px;
+    font-size: calc(33px * var(--scale)); font-weight: 750;
+    letter-spacing: -0.85px; line-height: 1.14;
+  }
+
+  /* 内容卡片（稳定纯色表面，零玻璃，高对比） */
+  .ios-card {
+    background: var(--ios-surface);
+    border-radius: 22px;
+    border: 0.5px solid var(--ios-stroke);
+    box-shadow: var(--ios-shadow);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+
+  .ios-card-click {
+    width: 100%; text-align: left;
+    transition: transform 110ms ease-out, background-color 140ms ease;
+  }
+  .ios-card-click:active { transform: scale(0.98); background: var(--ios-surface-pressed); }
+
+  /* 「今天」焦点卡 & Bento */
+  .today-hero {
+    background: linear-gradient(155deg, var(--ios-surface) 0%, var(--ios-surface) 62%, rgba(13, 148, 136, 0.06) 100%);
+  }
+  body.fg-dark .today-hero {
+    background: linear-gradient(155deg, #1c1c1e 0%, #1c1c1e 60%, rgba(45, 212, 191, 0.1) 100%);
+  }
+  .today-hero-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .today-pill-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: calc(11.5px * var(--scale)); font-weight: 600; }
+  .today-hero-h2 { margin: 0 0 6px; font-size: calc(21px * var(--scale)); font-weight: 700; letter-spacing: -0.45px; line-height: 1.28; }
+  .today-hero-quote { margin: 0; font-size: calc(13.5px * var(--scale)); color: var(--ink-secondary); line-height: 1.48; }
+  .today-hero-footer { margin-top: 13px; padding-top: 11px; border-top: 0.5px solid var(--hairline); display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-secondary); }
+
+  .nap-confirm-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--ios-surface); border-radius: 20px;
+    border: 0.5px solid rgba(217, 119, 6, 0.25); box-shadow: var(--ios-shadow);
+    padding: 13px 14px; margin-bottom: 12px;
+  }
+  .nap-badge-icon { width: 36px; height: 36px; border-radius: 12px; background: var(--feeling-amber-soft); color: var(--feeling-amber); display: grid; place-items: center; flex-shrink: 0; }
+  .ios-btn-primary {
+    height: 32px; padding: 0 13px; border-radius: 999px;
+    background: var(--brand-teal); color: #ffffff; font-size: 12.5px; font-weight: 650; flex-shrink: 0;
+    transition: transform 100ms ease-out;
+  }
+  .ios-btn-primary:active { transform: scale(0.95); }
+  body.fg-dark .ios-btn-primary { color: #04201d; }
+
+  .metric-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .metric-label-row { display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--scale)); font-weight: 650; }
+  .metric-time-hint { font-size: 11.5px; color: var(--ink-tertiary); display: inline-flex; align-items: center; gap: 3px; }
+  .hero-num { font-family: var(--font-rounded); font-size: calc(29px * var(--scale)); font-weight: 750; letter-spacing: -0.7px; line-height: 1.1; }
+  .hero-num-sm { font-family: var(--font-rounded); font-size: calc(24px * var(--scale)); font-weight: 750; letter-spacing: -0.6px; line-height: 1.15; }
+  .hero-unit { font-family: var(--font-sans); font-size: calc(13px * var(--scale)); font-weight: 600; color: var(--ink-secondary); margin: 0 2px; }
+  .sub-caption { font-size: calc(11.5px * var(--scale)); color: var(--ink-secondary); margin-top: 3px; }
+
+  .ios-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-bottom: 12px; }
+  .ios-grid-2 .ios-card { margin-bottom: 0; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; min-height: 142px; }
+
+  .ios-sec-title { margin: 18px 4px 8px; display: flex; align-items: center; justify-content: space-between; font-size: calc(13px * var(--scale)); font-weight: 650; color: var(--ink-secondary); }
+  .ios-sec-link { font-size: calc(13px * var(--scale)); font-weight: 550; color: var(--brand-teal); }
+
+  /* 星期快切条 */
+  .week-strip-card {
+    background: var(--ios-surface); border-radius: 20px; border: 0.5px solid var(--ios-stroke); box-shadow: var(--ios-shadow);
+    padding: 9px 7px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 14px;
+  }
+  .week-day-pill {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; border-radius: 14px;
+    transition: background-color 180ms var(--ease-out-strong), color 180ms ease, transform 100ms ease-out;
+  }
+  .week-day-pill:active { transform: scale(0.93); }
+  .week-day-pill.active { background: var(--brand-teal); color: #ffffff; }
+  body.fg-dark .week-day-pill.active { color: #04201d; }
+  .week-day-dow { font-size: 11px; font-weight: 600; opacity: 0.72; }
+  .week-day-num { font-family: var(--font-rounded); font-size: 14.5px; font-weight: 700; }
+  .week-day-dots { display: flex; gap: 3px; height: 5px; align-items: center; }
+
+  /* 双轨时间刻度轴 */
+  .tl-wrap { position: relative; padding-left: 2px; }
+  .tl-row { display: grid; grid-template-columns: 42px 16px minmax(0, 1fr); gap: 10px; position: relative; padding-bottom: 12px; }
+  .tl-row:last-child { padding-bottom: 0; }
+  .tl-time { font-size: 12px; font-weight: 600; color: var(--ink-secondary); padding-top: 15px; text-align: right; }
+  .tl-rail { position: relative; display: flex; justify-content: center; }
+  .tl-rail::before { content: ""; position: absolute; top: 24px; bottom: -14px; width: 1.5px; background: var(--hairline); }
+  .tl-row:last-child .tl-rail::before { display: none; }
+  .tl-node-m { width: 10px; height: 10px; margin-top: 18px; border-radius: 99px; background: var(--ios-bg); border: 2.2px solid var(--brand-teal); position: relative; z-index: 2; }
+  .tl-node-m.is-sleep { border-color: var(--sleep-core); }
+  .tl-node-m.is-cardiac { border-color: var(--cardiac-rose); }
+  .tl-node-f { width: 10px; height: 10px; margin-top: 18px; border-radius: 99px; background: var(--feeling-coral); box-shadow: 0 0 0 3px var(--feeling-coral-soft); position: relative; z-index: 2; }
+  .tl-card { background: var(--ios-surface); border-radius: 18px; border: 0.5px solid var(--ios-stroke); box-shadow: var(--ios-shadow); padding: 13px 14px; position: relative; }
+  .tl-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tl-card-title { font-size: calc(15px * var(--scale)); font-weight: 650; letter-spacing: -0.2px; }
+  .tl-card-meta { margin-top: 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: calc(12.5px * var(--scale)); color: var(--ink-secondary); }
+  .tl-note { margin-top: 8px; padding: 8px 10px; border-radius: 11px; background: var(--ios-surface-subtle); font-size: calc(13.5px * var(--scale)); line-height: 1.5; }
+  .tl-more-btn { width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; color: var(--ink-tertiary); flex-shrink: 0; transition: background-color 140ms ease, transform 100ms ease-out; }
+  .tl-more-btn:active { transform: scale(0.9); }
+
+  /* Liquid Glass 锚点上下文菜单（transform-origin: top right，从 0.92 涌现） */
+  .tl-popover {
+    position: absolute; right: 10px; top: 38px; z-index: 15; min-width: 124px;
+    border-radius: 16px; overflow: hidden;
+    transform-origin: top right;
+    animation: popMaterialize 180ms var(--ease-out-strong);
+  }
+  @keyframes popMaterialize {
+    from { opacity: 0; transform: scale(0.92) translateY(-4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .tl-pop-item {
+    width: 100%; text-align: left; padding: 11px 14px; font-size: 13.5px; font-weight: 550;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 0.5px solid var(--hairline);
+    transition: background-color 120ms ease;
+  }
+  .tl-pop-item:last-child { border-bottom: 0; }
+  .tl-pop-item:active { background: var(--ios-surface-pressed); }
+  .tl-pop-item.danger { color: var(--cardiac-rose); }
+
+  .ios-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .ios-tag-high { background: var(--feeling-coral-soft); color: var(--feeling-coral); }
+  .ios-tag-mid { background: var(--feeling-amber-soft); color: var(--feeling-amber); }
+  .ios-tag-low { background: var(--feeling-green-soft); color: var(--feeling-green); }
+  .ios-tag-muted { background: var(--ios-surface-subtle); color: var(--ink-secondary); font-weight: 500; }
+
+  .sleep-detail-panel {
+    margin-top: 11px; padding-top: 11px; border-top: 0.5px solid var(--hairline);
+    animation: fgFadeSettle 200ms var(--ease-out-strong);
+  }
+  .sleep-stage-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 10px; margin-top: 10px; }
+  .sleep-stage-kv { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; }
+
+  /* 趋势与洞察分段控制器（带平滑滑块） */
+  .ios-segmented {
+    position: relative;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    padding: 3px; border-radius: 12px; background: rgba(15, 23, 42, 0.06); margin-bottom: 12px;
+  }
+  body.fg-dark .ios-segmented { background: #1c1c1e; }
+  .ios-seg-btn {
+    position: relative; z-index: 2; height: 29px; border-radius: 9px;
+    font-size: calc(13px * var(--scale)); font-weight: 600; color: var(--ink-secondary);
+    transition: color 180ms ease;
+  }
+  .ios-seg-btn.active { background: var(--ios-surface); color: var(--ink-primary); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.09); }
+  body.fg-dark .ios-seg-btn.active { background: #36363a; }
+
+  .ios-chip-bar { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+  .ios-chip-bar::-webkit-scrollbar { display: none; }
+  .ios-chip {
+    flex-shrink: 0; height: 32px; padding: 0 13px; border-radius: 999px;
+    font-size: calc(13px * var(--scale)); font-weight: 550; color: var(--ink-secondary);
+    background: var(--ios-surface); border: 0.5px solid var(--ios-stroke);
+    transition: background-color 160ms ease, color 160ms ease, transform 100ms ease-out;
+  }
+  .ios-chip:active { transform: scale(0.95); }
+  .ios-chip.active { background: var(--ink-primary); color: var(--ios-surface); border-color: transparent; font-weight: 600; }
+
+  .chart-tooltip-bar { margin-top: 10px; padding: 9px 12px; border-radius: 13px; background: var(--ios-surface-subtle); display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; }
+
+  .mood-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin-top: 12px; }
+  .mood-dow { text-align: center; font-size: 11px; font-weight: 600; color: var(--ink-tertiary); padding-bottom: 2px; }
+  .mood-cell { aspect-ratio: 1; border-radius: 50%; font-family: var(--font-rounded); font-size: 12.5px; font-weight: 650; display: grid; place-items: center; transition: transform 100ms ease-out; }
+  .mood-cell:active { transform: scale(0.88); }
+  .mood-cell.empty { background: var(--mood-empty-bg); border: 1px dashed var(--mood-empty-border); color: var(--ink-tertiary); font-weight: 500; }
+  .mood-cell.filled { color: #ffffff; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12); }
+
+  .grouped-list { background: var(--ios-surface); border-radius: 20px; border: 0.5px solid var(--ios-stroke); box-shadow: var(--ios-shadow); overflow: hidden; }
+  .grouped-row { width: 100%; text-align: left; display: grid; grid-template-columns: 12px 74px minmax(0, 1fr) 14px; align-items: center; gap: 10px; padding: 13px 15px; border-bottom: 0.5px solid var(--hairline); font-size: calc(13.5px * var(--scale)); transition: background-color 120ms ease; }
+  .grouped-row:last-child { border-bottom: 0; }
+  .grouped-row:active { background: var(--ios-surface-pressed); }
+
+  /* 洞察周报 */
+  .insight-hero { background: linear-gradient(160deg, var(--ios-surface) 0%, var(--ios-surface) 58%, rgba(234, 88, 12, 0.05) 100%); }
+  body.fg-dark .insight-hero { background: linear-gradient(160deg, #1c1c1e 0%, #1c1c1e 55%, rgba(251, 146, 60, 0.09) 100%); }
+  .insight-kicker { font-size: 11.5px; font-weight: 650; color: var(--brand-teal); letter-spacing: 0.2px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .insight-h2 { margin: 0 0 8px; font-size: calc(22px * var(--scale)); font-weight: 750; letter-spacing: -0.5px; line-height: 1.28; }
+  .insight-compare-strip { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .insight-stat-box { padding: 10px 12px; border-radius: 14px; background: var(--ios-surface-subtle); }
+
+  .pair-list-row { width: 100%; text-align: left; display: grid; grid-template-columns: 36px minmax(0, 1fr) 68px 46px 12px; align-items: center; gap: 8px; padding: 13px 14px; border-bottom: 0.5px solid var(--hairline); transition: background-color 120ms ease; }
+  .pair-list-row:last-child { border-bottom: 0; }
+  .pair-list-row:active { background: var(--ios-surface-pressed); }
+  .pair-list-row.highlight { background: var(--brand-teal-soft); }
+  .bar-rail { height: 9px; border-radius: 999px; background: var(--ios-surface-subtle); position: relative; overflow: hidden; }
+  .pair-list-row.highlight .bar-rail { background: rgba(13, 148, 136, 0.14); }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0d9488 0%, #14b8a6 100%); }
+  .ios-footnote { margin: 12px 4px 0; font-size: 11.5px; color: var(--ink-tertiary); line-height: 1.6; }
+
+  /* ==================== 底部 iOS 27 Liquid Glass 悬浮导航 + 滑动透镜 + 滚动微缩 ==================== */
+  .fg-scroll-edge-bottom {
+    position: absolute;
+    left: 0; right: 0; bottom: 0; height: 96px;
+    background: var(--lg-edge-fade-bottom);
+    pointer-events: none;
+    z-index: 18;
+  }
+
+  .fg-tabbar-dock {
+    position: absolute;
+    left: 16px; right: 16px; bottom: 22px;
+    display: flex; align-items: center; gap: 10px;
+    z-index: 25;
+    pointer-events: none;
+    transform-origin: center bottom;
+    transition: transform 260ms var(--ease-out-strong), opacity 220ms ease;
+    will-change: transform;
+  }
+
+  /* iOS 27 tabBarMinimizeBehavior(.onScrollDown)：向下滚动时优雅微缩让出视野 */
+  .fg-tabbar-dock.is-minimized {
+    transform: translateY(6px) scale(0.92);
+    opacity: 0.88;
+  }
+
+  .fg-tab-capsule {
+    pointer-events: auto;
+    position: relative;
+    flex: 1;
+    height: 60px;
+    padding: 5px;
+    border-radius: 999px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    overflow: hidden;
+  }
+
+  /* 液态玻璃滑动透镜（选中指示器沿着胶囊轨道丝滑滑动） */
+  .fg-tab-lens {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    width: calc((100% - 10px) / 3);
+    height: calc(100% - 10px);
+    border-radius: 999px;
+    background: var(--lg-lens-fill);
+    box-shadow:
+      0 2px 10px rgba(13, 148, 136, 0.14),
+      inset 0 1px 0.5px var(--lg-rim-top),
+      inset 0 -0.5px 0 rgba(13, 148, 136, 0.12);
+    transition: transform 280ms var(--ease-out-strong), opacity 180ms ease;
+    will-change: transform;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .fg-tab-btn {
+    position: relative;
+    z-index: 2;
+    border-radius: 999px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-size: 10.5px; font-weight: 600;
+    color: var(--ink-secondary);
+    transition: color 180ms ease, transform 100ms ease-out;
+  }
+  .fg-tab-btn:active { transform: scale(0.93); }
+  .fg-tab-btn.active { color: var(--brand-teal-deep); }
+
+  /* 右侧着色液态玻璃 + 悬浮球（Tinted Liquid Glass Orb） */
+  .fg-fab-plus {
+    pointer-events: auto;
+    position: relative;
+    width: 60px; height: 60px; border-radius: 999px;
+    background: var(--lg-tint-fill);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    color: #ffffff;
+    box-shadow:
+      0 12px 28px rgba(13, 148, 136, 0.34),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.16);
+    display: grid; place-items: center;
+    transition: transform 110ms ease-out, box-shadow 180ms ease;
+  }
+  .fg-fab-plus:active {
+    transform: scale(0.91);
+    box-shadow: 0 6px 16px rgba(13, 148, 136, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+  }
+
+  .fg-home-indicator {
+    position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%);
+    width: 134px; height: 5px; border-radius: 99px; background: var(--ink-primary); opacity: 0.22; z-index: 30;
+  }
+
+  /* ==================== 1:1 可拖动关闭的极速快记 Sheet ==================== */
+  .fg-sheet-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(15, 23, 42, 0.36);
+    z-index: 45;
+    display: flex; align-items: flex-end;
+    opacity: 0; pointer-events: none;
+    transition: opacity 260ms ease;
+  }
+  .fg-sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+
+  .fg-sheet {
+    width: 100%;
+    background: var(--ios-bg);
+    border-radius: 32px 32px 0 0;
+    padding: 8px 18px 30px;
+    transform: translateY(100%);
+    transition: transform 340ms var(--ease-drawer);
+    max-height: 85%;
+    overflow-y: auto;
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.22), inset 0 1px 0 var(--lg-rim-top);
+    will-change: transform;
+  }
+  .fg-sheet-backdrop.open .fg-sheet { transform: translateY(0); }
+  .fg-sheet.is-dragging { transition: none !important; }
+
+  .fg-sheet-dragzone {
+    padding: 4px 0 12px;
+    cursor: grab;
+    touch-action: none;
+  }
+  .fg-sheet-dragzone:active { cursor: grabbing; }
+  .fg-sheet-grabber { width: 38px; height: 4.5px; border-radius: 99px; background: var(--ink-tertiary); opacity: 0.42; margin: 0 auto; }
+
+  .fg-sheet-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 0 2px; }
+  .fg-sheet-choices { display: grid; gap: 8px; margin: 12px 0 14px; }
+  .fg-sheet-choice {
+    min-height: 62px; border-radius: 16px; background: var(--ios-surface);
+    border: 1.5px solid transparent; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    font-size: 14px; font-weight: 650;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 100ms ease-out, background-color 150ms ease, border-color 150ms ease;
+  }
+  .fg-sheet-choice:active { transform: scale(0.95); }
+  .fg-sheet-choice.selected { background: var(--brand-teal-soft); border-color: var(--brand-teal); color: var(--brand-teal-deep); }
+
+  .fg-sheet-textarea { width: 100%; border-radius: 16px; border: 0.5px solid var(--ios-stroke); background: var(--ios-surface); color: var(--ink-primary); padding: 12px 14px; font-family: inherit; font-size: 14px; line-height: 1.5; resize: none; min-height: 70px; margin-bottom: 10px; }
+  .fg-sheet-group { background: var(--ios-surface); border-radius: 16px; border: 0.5px solid var(--ios-stroke); overflow: hidden; }
+  .fg-sheet-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 14px; border-bottom: 0.5px solid var(--hairline); }
+  .fg-sheet-row:last-child { border-bottom: 0; }
+
+  /* 顶部 Liquid Glass 轻量通知胶囊（CSS transition 可无缝重触发，不用 keyframes） */
+  .fg-toast {
+    position: absolute; left: 22px; right: 22px; top: 56px; z-index: 55;
+    padding: 10px 14px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; text-align: center;
+    color: var(--ink-primary);
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-out-strong), transform 220ms var(--ease-out-strong);
+  }
+  .fg-toast.show { opacity: 1; transform: translateY(0) scale(1); }
+
+  /* ==================== 右侧导览 ==================== */
+  .fg-inspector { display: flex; flex-direction: column; gap: 12px; }
+  .fg-info-card { background: var(--stage-card); border: 1px solid var(--stage-border); border-radius: 20px; padding: 16px 18px; }
+  .fg-info-card h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+  .fg-info-card p, .fg-info-card li { margin: 0; font-size: 12.5px; line-height: 1.62; color: var(--ink-secondary); }
+  .fg-info-card ul { margin: 6px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 6px; }
+
+  /* 严格尊重减少动态效果：保留状态切换与轻淡入，移除位移与缩放 */
+  @media (prefers-reduced-motion: reduce) {
+    .fg-iphone-canvas, .fg-sheet, .fg-tabbar-dock, .fg-tab-lens, .fg-toast, .fg-view-enter, .tl-popover, .sleep-detail-panel {
+      animation: none !important;
+      transition: opacity 160ms ease !important;
+      transform: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="fg-topbar">
+  <div class="fg-topbar-inner">
+    <div class="fg-brand-meta">
+      <div class="fg-app-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M12 20.4C12 20.4 4 15.2 4 9.2C4 6.5 6.1 4.5 8.6 4.5C10.3 4.5 11.7 5.4 12.4 6.8" fill="#0F766E" fill-opacity="0.9"/>
+          <path d="M12 20.4C12 20.4 20 15.2 20 9.2C20 6.5 17.9 4.5 15.4 4.5C13.3 4.5 11.8 5.9 11.2 7.6" fill="#2DD4BF" fill-opacity="0.78"/>
+        </svg>
+      </div>
+      <div>
+        <div class="fg-brand-title">好状态 FeelGood · iOS 27 Liquid Glass 与克制动效原型</div>
+        <div class="fg-brand-sub">液态玻璃仅用于悬浮控制层 · 物理跟手拖拽 · 双端实时联动（示例数据）</div>
+      </div>
+    </div>
+    <div class="fg-controls">
+      <button class="fg-ctrl-btn" id="btnDark" aria-pressed="false">深色模式</button>
+      <button class="fg-ctrl-btn" id="btnReduceTrans" aria-pressed="false">降低透明度</button>
+      <button class="fg-ctrl-btn" id="btnLarge" aria-pressed="false">大字号</button>
+      <button class="fg-ctrl-btn" id="btnEmpty" aria-pressed="false">零权限空态</button>
+      <button class="fg-ctrl-btn" id="btnReset">重置</button>
+    </div>
+  </div>
+</header>
+
+<main class="fg-stage">
+  <!-- 左侧：Apple Watch -->
+  <section class="fg-watch-col">
+    <div class="fg-col-label">
+      <span>Apple Watch · 表冠分页</span>
+      <span id="watchModelLabel">Series 10</span>
+    </div>
+    <div class="fg-watch-shell" id="watchShell">
+      <div class="fg-watch-crown" aria-hidden="true"></div>
+      <div class="fg-watch-sidebtn" aria-hidden="true"></div>
+      <div class="fg-watch-screen" id="watchScreen"></div>
+    </div>
+    <div class="fg-watch-controls">
+      <div class="fg-watch-ctrl-row">
+        <button class="fg-mini-btn active" id="btnWPage0">第 1 页 · 快记</button>
+        <button class="fg-mini-btn" id="btnWPage1">第 2 页 · 睡眠</button>
+      </div>
+      <div class="fg-watch-ctrl-row">
+        <button class="fg-mini-btn active" id="btnWS10">S10 46mm</button>
+        <button class="fg-mini-btn" id="btnWS5">S5 40mm</button>
+      </div>
+      <div class="fg-watch-ctrl-row">
+        <button class="fg-mini-btn" id="btnWOffline">模拟手表离线</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 中央：iPhone 17 Pro（iOS 27 Liquid Glass + 物理动效） -->
+  <section class="fg-phone-col">
+    <div class="fg-col-label">
+      <span>iPhone · iOS 27 Liquid Glass</span>
+      <span id="iphoneRouteLabel">今天</span>
+    </div>
+    <div class="fg-iphone-shell">
+      <div class="fg-iphone-screen">
+        <!-- 主画布容器（Sheet 打开时景深微缩） -->
+        <div class="fg-iphone-canvas" id="iphoneCanvas">
+          <!-- 顶部悬浮玻璃导航与滚动雾化边缘 -->
+          <div class="fg-top-chrome">
+            <div class="fg-scroll-edge-top" id="scrollEdgeTop"></div>
+            <div class="fg-ios-statusbar">
+              <span>20:30</span>
+              <div class="fg-island" aria-hidden="true"></div>
+              <div class="fg-ios-status-icons" aria-hidden="true">
+                <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="2.5" height="4" rx="0.8"/><rect x="4" y="5" width="2.5" height="6" rx="0.8"/><rect x="8" y="2.5" width="2.5" height="8.5" rx="0.8"/><rect x="12" y="0" width="2.5" height="11" rx="0.8"/></svg>
+                <svg width="23" height="11" viewBox="0 0 23 11" fill="none"><rect x="0.6" y="0.6" width="19.5" height="9.8" rx="2.6" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.2"/><rect x="2.2" y="2.2" width="15" height="6.6" rx="1.4" fill="currentColor"/><path d="M21.5 3.8V7.2" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+            </div>
+            <div class="fg-inline-header" id="inlineHeader"></div>
+          </div>
+
+          <!-- 滚动内容区 -->
+          <div class="fg-iphone-scroll" id="iphoneScroll">
+            <div id="iphoneContent"></div>
+          </div>
+
+          <!-- 底部滚动渐隐边缘 + Liquid Glass 胶囊 TabBar -->
+          <div class="fg-scroll-edge-bottom" aria-hidden="true"></div>
+          <div class="fg-tabbar-dock" id="tabbarDock">
+            <nav class="fg-tab-capsule lg-surface" aria-label="主导航">
+              <div class="fg-tab-lens" id="tabLens" aria-hidden="true"></div>
+              <button class="fg-tab-btn active" data-tab="today">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2m0 15v2M5.28 5.28l1.42 1.42m10.6 10.6 1.42 1.42M2.5 12h2m15 0h2M5.28 18.72l1.42-1.42m10.6-10.6 1.42-1.42"/></svg>
+                <span>今天</span>
+              </button>
+              <button class="fg-tab-btn" data-tab="trends">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5 9 12l4 3.5L20.5 7"/><path d="M16 7h4.5v4.5"/></svg>
+                <span>趋势</span>
+              </button>
+              <button class="fg-tab-btn" data-tab="insights">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18.5h5"/><path d="M10.5 21.5h3"/><path d="M12 3a6.5 6.5 0 0 0-3.8 11.75c.65.47 1.05 1.2 1.05 2v.25h5.5v-.25c0-.8.4-1.53 1.05-2A6.5 6.5 0 0 0 12 3z"/></svg>
+                <span>洞察</span>
+              </button>
+            </nav>
+            <button class="fg-fab-plus" id="btnOpenQuickLog" aria-label="记录感受">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Liquid Glass 顶部通知胶囊 -->
+        <div class="fg-toast lg-surface" id="iosToast" role="status" aria-live="polite"></div>
+
+        <!-- 1:1 可拖拽极速快记 Sheet -->
+        <div class="fg-sheet-backdrop" id="sheetBackdrop" aria-hidden="true">
+          <div class="fg-sheet" id="sheetPanel" role="dialog" aria-modal="true" aria-label="记录感受">
+            <div class="fg-sheet-dragzone" id="sheetDragZone" title="可向下拖动关闭">
+              <div class="fg-sheet-grabber"></div>
+            </div>
+            <div class="fg-sheet-header">
+              <button style="font-size:15px;color:var(--ink-secondary);font-weight:500" id="btnCloseSheet">取消</button>
+              <span style="font-size:16.5px;font-weight:700" id="sheetTitle">记录感受</span>
+              <button style="font-size:15px;color:var(--brand-teal);font-weight:700" id="btnSaveSheet">保存</button>
+            </div>
+            <div class="ios-segmented" id="sheetKindSeg"></div>
+            <div class="fg-sheet-choices" id="sheetChoices"></div>
+            <textarea class="fg-sheet-textarea" id="sheetNote" placeholder="记一句此刻发生的事（可选）"></textarea>
+            <div class="fg-sheet-group">
+              <div class="fg-sheet-row" id="sheetAllDayRow">
+                <span>记为全天心情</span>
+                <input type="checkbox" id="sheetAllDay">
+              </div>
+              <div class="fg-sheet-row">
+                <span>归属日期</span>
+                <select id="sheetDaySelect" style="font:inherit;color:var(--brand-teal);background:transparent;border:0;font-weight:600">
+                  <option value="6">12月13日 周日（今天）</option>
+                  <option value="2">12月9日 周三</option>
+                  <option value="4">12月11日 周五</option>
+                  <option value="0">12月7日 周一</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fg-home-indicator" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右侧：iOS 27 液态玻璃与动效克制清单 -->
+  <aside class="fg-inspector">
+    <div class="fg-info-card">
+      <h3>iOS 27 Liquid Glass 落在哪四处</h3>
+      <ul>
+        <li><b>底部胶囊 TabBar + 液态滑动透镜</b>：强透景饱和度 + 顶部镜面高光边，切 Tab 时玻璃透镜沿轨道平滑滑行；<b>在手机屏幕内向下滚动</b>可体验底栏自动微缩让位（`tabBarMinimizeBehavior`）。</li>
+        <li><b>着色液态玻璃 `+` 球</b>：高光折射边缘 + 按下瞬时反馈。</li>
+        <li><b>顶部悬浮玻璃按钮 + 滚动边缘雾化</b>：向下滚动时大标题无缝收起为居中标题，内容经顶栏下方柔和雾化，绝不画生硬横线。</li>
+        <li><b>`•••` 玻璃上下文菜单</b>：在单日时间线点 `•••`，菜单从按钮锚点 `scale(0.92)` 丝滑涌现。</li>
+      </ul>
+    </div>
+
+    <div class="fg-info-card">
+      <h3>动效克制与物理手感（请亲手试）</h3>
+      <ul>
+        <li><b>Sheet 景深退让 + 1:1 拖拽关闭</b>：点右下角 `+`，背后主屏真实微缩；<b>按住 Sheet 顶部灰色抓手向下拖</b>，支持 1:1 跟手、上拉橡皮筋阻尼与快速甩动投影关闭。</li>
+        <li><b>绝不滥用动画</b>：数据卡片保持纯底不叠玻璃、数字不搞跳动计数、切图不搞瀑布流弹跳；点击顶栏<b>「降低透明度」</b>可检验无障碍降级。</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<script>
+const DAY_META = [
+  { idx: 0, dayNum: 7, label: '周一', full: '12月7日 周一', sleepMin: 370, weight: 72.9, steps: 5120, hrv: 46, rhr: 65, mood: 'poor', moodTitle: '欠佳', workout: null },
+  { idx: 1, dayNum: 8, label: '周二', full: '12月8日 周二', sleepMin: 425, weight: 72.7, steps: 6840, hrv: 53, rhr: 63, mood: 'calm', moodTitle: '平静', workout: { time: '19:05', title: '室内骑行', min: 30, source: 'Apple Watch' } },
+  { idx: 2, dayNum: 9, label: '周三', full: '12月9日 周三', sleepMin: 380, weight: 72.4, steps: 4820, hrv: 41, rhr: 66, mood: 'calm', moodTitle: '平静', workout: { time: '18:10', title: '散步', min: 22, source: 'Apple Watch' } },
+  { idx: 3, dayNum: 10, label: '周四', full: '12月10日 周四', sleepMin: null, weight: null, steps: null, hrv: null, rhr: null, mood: null, moodTitle: null, workout: null },
+  { idx: 4, dayNum: 11, label: '周五', full: '12月11日 周五', sleepMin: 450, weight: 72.2, steps: 7420, hrv: 55, rhr: 62, mood: 'good', moodTitle: '愉悦', workout: { time: '17:45', title: '慢跑', min: 28, source: 'Apple Watch' } },
+  { idx: 5, dayNum: 12, label: '周六', full: '12月12日 周六', sleepMin: null, weight: 72.3, steps: 8910, hrv: 58, rhr: 61, mood: 'great', moodTitle: '很好', workout: null },
+  { idx: 6, dayNum: 13, label: '周日', full: '12月13日 周日', sleepMin: 435, weight: 72.1, steps: 6420, hrv: 52, rhr: 62, mood: 'calm', moodTitle: '平静', workout: { time: '16:20', title: '户外步行', min: 25, source: 'Apple Watch' } }
+];
+
+const FEELING_CATALOG = {
+  pressure: [
+    { id: 'pressureLow', title: '较低', color: 'var(--feeling-green)' },
+    { id: 'pressureMid', title: '一般', color: 'var(--feeling-amber)' },
+    { id: 'pressureHigh', title: '偏高', color: 'var(--feeling-coral)' }
+  ],
+  mood: [
+    { id: 'low', title: '低落', color: 'var(--mood-low)' },
+    { id: 'poor', title: '欠佳', color: 'var(--mood-poor)' },
+    { id: 'calm', title: '平静', color: 'var(--mood-calm)' },
+    { id: 'good', title: '愉悦', color: 'var(--mood-good)' },
+    { id: 'great', title: '很好', color: 'var(--mood-great)' }
+  ],
+  energy: [
+    { id: 'tired', title: '疲惫', color: 'var(--feeling-coral)' },
+    { id: 'steady', title: '平稳', color: 'var(--mood-calm)' },
+    { id: 'charged', title: '充沛', color: 'var(--brand-teal)' }
+  ]
+};
+
+const TAB_INDEX = { today: 0, trends: 1, insights: 2 };
+
+function initialState() {
+  return {
+    tab: 'today',
+    dayDetail: null,
+    sleepExpanded: false,
+    openMenuId: null,
+    trendPeriod: 'month',
+    trendMetric: 'weight',
+    trendSelectedIdx: 2,
+    insightPeriod: 'week',
+    napConfirmed: false,
+    emptyHealth: false,
+    recomputed: false,
+    watchPage: 0,
+    watchKind: 'pressure',
+    watchOffline: false,
+    watchPending: [],
+    watchLastSync: '20:28',
+    entries: [
+      { id: 'e1', day: 0, time: '15:10', kind: 'pressure', value: 'pressureHigh', title: '偏高', note: '周一例会密集', source: 'Watch 本人记录' },
+      { id: 'e2', day: 2, time: '15:20', kind: 'pressure', value: 'pressureHigh', title: '偏高', note: '开会前有点紧张', source: 'Watch 本人记录' },
+      { id: 'e3', day: 3, time: '14:40', kind: 'pressure', value: 'pressureMid', title: '一般', note: '', source: 'iPhone 本人记录' },
+      { id: 'e4', day: 4, time: '16:05', kind: 'pressure', value: 'pressureMid', title: '一般', note: '周五下午松了口气', source: 'iPhone 本人记录' },
+      { id: 'e5', day: 6, time: '15:20', kind: 'pressure', value: 'pressureLow', title: '较低', note: '午睡后舒服多了', source: 'Watch 本人记录' },
+      { id: 'e6', day: 6, time: '10:15', kind: 'mood', value: 'calm', title: '平静', note: '周末早晨很安静', source: 'iPhone 本人记录', allDay: false }
+    ],
+    sheetOpen: false,
+    sheetEditingId: null,
+    sheetKind: 'pressure',
+    sheetValue: 'pressureMid'
+  };
+}
+
+let state = initialState();
+
+const fmtMin = m => {
+  if (m == null) return '暂无记录';
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return h > 0 ? `${h}小时${r}分` : `${r}分钟`;
+};
+
+const fmtMinRich = m => {
+  if (m == null) return `<span style="color:var(--ink-tertiary);font-size:18px;font-weight:600">暂无记录</span>`;
+  return `${Math.floor(m / 60)}<span class="hero-unit">小时</span>${m % 60}<span class="hero-unit">分</span>`;
+};
+
+function showToast(msg) {
+  const el = document.getElementById('iosToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function getTodaySleepTotal() {
+  return state.emptyHealth ? null : DAY_META[6].sleepMin + (state.napConfirmed ? 40 : 0);
+}
+
+function getLatestAfternoonPressure(dayIdx) {
+  const list = state.entries.filter(e => e.day === dayIdx && e.kind === 'pressure' && e.time >= '12:00' && e.time < '18:00');
+  return list.length ? list[list.length - 1] : null;
+}
+
+function computeWeeklyPairs() {
+  if (state.emptyHealth) return { pairs: [], comparison: null };
+  const pairs = DAY_META.map(d => {
+    const p = getLatestAfternoonPressure(d.idx);
+    if (d.sleepMin == null || !p) return null;
+    return { day: d, sleepMin: d.sleepMin, entry: p };
+  }).filter(Boolean);
+  if (pairs.length < 4) return { pairs, comparison: null };
+  const sorted = pairs.slice().sort((a, b) => a.sleepMin - b.sleepMin);
+  const half = Math.floor(sorted.length / 2);
+  const shorter = sorted.slice(0, half);
+  const longer = sorted.slice(sorted.length - half);
+  if (shorter[shorter.length - 1].sleepMin === longer[0].sleepMin) return { pairs, comparison: null };
+  return {
+    pairs,
+    comparison: {
+      shorter, longer,
+      shorterHigh: shorter.filter(x => x.entry.value === 'pressureHigh').length,
+      longerHigh: longer.filter(x => x.entry.value === 'pressureHigh').length
+    }
+  };
+}
+
+function pressureTagClass(val) {
+  return val === 'pressureHigh' ? 'ios-tag-high' : val === 'pressureMid' ? 'ios-tag-mid' : 'ios-tag-low';
+}
+
+/* ==================== Apple Watch ==================== */
+function renderWatch() {
+  const screen = document.getElementById('watchScreen');
+  const wedPressure = getLatestAfternoonPressure(2)?.value;
+  const options = FEELING_CATALOG[state.watchKind].slice(0, 3);
+  const dots = `<div class="fg-watch-dots"><span class="fg-watch-dot ${state.watchPage === 0 ? 'active' : ''}"></span><span class="fg-watch-dot ${state.watchPage === 1 ? 'active' : ''}"></span></div>`;
+  if (state.watchPage === 0) {
+    const kindTabs = [['pressure', '压力'], ['mood', '心情'], ['energy', '精力']]
+      .map(([k, l]) => `<button class="fg-watch-kind-pill ${state.watchKind === k ? 'active' : ''}" onclick="setWatchKind('${k}')">${l}</button>`).join('');
+    const optHtml = options.map(o => {
+      const sel = state.watchKind === 'pressure' && wedPressure === o.id;
+      return `<button class="fg-watch-opt ${sel ? 'selected' : ''}" onclick="watchRecord('${state.watchKind}','${o.id}','${o.title}')">
+        <span style="display:flex;align-items:center;gap:8px"><span class="fg-watch-opt-dot" style="background:${o.color}"></span><span>${o.title}</span></span>
+        <span style="font-size:13px;opacity:${sel ? 1 : 0.28}">${sel ? '✓' : '›'}</span>
+      </button>`;
+    }).join('');
+    const foot = state.watchPending.length
+      ? `<span>${state.watchPending.length} 条待同步</span><button class="fg-watch-retry" onclick="retryWatchSync()">重试同步</button>`
+      : `<span>周三 15:20 · 已同步</span><span>●</span>`;
+    screen.innerHTML = `<div class="fg-watch-status"><span class="fg-watch-appname">好状态</span><span class="fg-watch-time">15:20</span></div><div class="fg-watch-kind-bar">${kindTabs}</div><div class="fg-watch-options">${optHtml}</div><div class="fg-watch-foot">${foot}</div>${dots}`;
+  } else {
+    const total = getTodaySleepTotal();
+    const h = total != null ? Math.floor(total / 60) : null;
+    const m = total != null ? total % 60 : null;
+    screen.innerHTML = `
+      <div class="fg-watch-status"><span class="fg-watch-appname">全天睡眠</span><span class="fg-watch-time">${state.watchLastSync}</span></div>
+      <div style="margin-top:8px;padding-right:8px">
+        <div style="font-size:12px;color:#9ca3af">12月13日 周日</div>
+        <div class="fg-watch-sleep-val">${total != null ? `${h}<span>小时</span>${m}<span>分</span>` : `<span style="font-size:20px;color:#6b7280">暂无记录</span>`}</div>
+        <div class="fg-watch-subcard">
+          <div style="display:flex;justify-content:space-between"><span style="color:#9ca3af">夜间主睡眠</span><span>${state.emptyHealth ? '暂无' : fmtMin(DAY_META[6].sleepMin)}</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#9ca3af">午睡</span><span style="color:${state.napConfirmed ? '#5eead4' : '#fbbf24'}">${state.emptyHealth ? '暂无' : (state.napConfirmed ? '40分钟 · 已确认' : '待手机确认')}</span></div>
+        </div>
+        <div style="margin-top:12px;font-size:11px;color:#6b7280">更新于 ${state.watchLastSync} · ${state.watchOffline ? '离线缓存' : '已连接 iPhone'}</div>
+      </div>${dots}`;
+  }
+}
+
+window.setWatchKind = k => { state.watchKind = k; renderWatch(); };
+window.watchRecord = (kind, val, title) => {
+  const payload = { id: 'w-' + Date.now(), day: 2, time: '15:20', kind, value: val, title, note: kind === 'pressure' ? '开会前有点紧张' : '', source: 'Watch 本人记录' };
+  if (state.watchOffline) { state.watchPending.push(payload); renderWatch(); showToast('Watch 离线：已暂存到待发队列'); return; }
+  applyWatchEntry(payload);
+  showToast(`Watch 已同步：周三${kind === 'pressure' ? '自觉压力' : kind === 'mood' ? '心情' : '精力'} · ${title}`);
+};
+function applyWatchEntry(payload) {
+  if (payload.kind === 'pressure') {
+    const idx = state.entries.findIndex(e => e.day === 2 && e.kind === 'pressure');
+    if (idx >= 0) state.entries[idx] = { ...state.entries[idx], value: payload.value, title: payload.title, source: payload.source };
+    else state.entries.push(payload);
+    state.recomputed = true;
+  } else {
+    state.entries.push({ ...payload, day: 6, time: '20:30' });
+  }
+  state.watchLastSync = '刚刚';
+  renderAll(false);
+}
+window.retryWatchSync = () => {
+  if (state.watchOffline) return showToast('当前仍处于模拟离线，请先关闭离线开关');
+  const items = state.watchPending.splice(0);
+  items.forEach(applyWatchEntry);
+  showToast(`已重连同步 ${items.length} 条记录`);
+};
+
+/* ==================== 顶部悬浮 Liquid Glass 工具栏 ==================== */
+function renderInlineHeader() {
+  const header = document.getElementById('inlineHeader');
+  if (state.dayDetail != null) {
+    const d = DAY_META[state.dayDetail];
+    header.innerHTML = `
+      <button class="lg-back-pill lg-surface" onclick="closeDayDetail()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span>${state.tab === 'insights' ? '洞察' : state.tab === 'trends' ? '趋势' : '今天'}</span>
+      </button>
+      <span class="fg-inline-title" id="inlineTitle">${d.full}</span>
+      <button class="lg-icon-btn lg-surface" onclick="openQuickSheet(${state.dayDetail})" aria-label="补记这一天">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>`;
+    return;
+  }
+  if (state.tab === 'today') {
+    header.innerHTML = `
+      <span></span>
+      <span class="fg-inline-title" id="inlineTitle">今天</span>
+      <button class="lg-icon-btn lg-surface" onclick="showToast('当前 v0.2.0 (build 4) · 点击检查 GitHub Releases')" aria-label="版本更新">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg>
+        <span class="ios-dot-ping"></span>
+      </button>`;
+  } else if (state.tab === 'trends') {
+    header.innerHTML = `
+      <span></span>
+      <span class="fg-inline-title" id="inlineTitle">趋势</span>
+      <button class="lg-icon-btn lg-surface" onclick="openDayDetail(2)" aria-label="选择历史日期">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4m8-4v4M3 10h18"/></svg>
+      </button>`;
+  } else {
+    header.innerHTML = `<span></span><span class="fg-inline-title" id="inlineTitle">洞察</span><span></span>`;
+  }
+}
+
+/* ==================== 渲染「今天」 ==================== */
+function renderToday() {
+  const todayEntries = state.entries.filter(e => e.day === 6);
+  const latestPressure = todayEntries.filter(e => e.kind === 'pressure').slice(-1)[0];
+  const latestMood = todayEntries.filter(e => e.kind === 'mood').slice(-1)[0];
+  const sleepTotal = getTodaySleepTotal();
+
+  const heroPillBg = latestPressure?.value === 'pressureHigh' ? 'var(--feeling-coral-soft)' : 'var(--brand-teal-soft)';
+  const heroPillColor = latestPressure?.value === 'pressureHigh' ? 'var(--feeling-coral)' : 'var(--brand-teal-deep)';
+  const heroTitle = latestPressure
+    ? `下午状态放松，记下了压力${latestPressure.title}`
+    : (latestMood ? `今天记下了心情${latestMood.title}` : '今天还没有记录感受');
+  const heroQuote = latestPressure
+    ? `${latestPressure.time} · ${latestPressure.source}${latestPressure.note ? ` · “${latestPressure.note}”` : ''}`
+    : '点右下角 + 用 3 秒留下一条此刻状态，零健康权限也随时可用。';
+
+  const healthBanner = state.emptyHealth ? `
+    <div class="nap-confirm-card" style="border-color:rgba(13,148,136,0.22)">
+      <div style="display:flex;align-items:center;gap:11px;min-width:0">
+        <div class="nap-badge-icon" style="background:var(--brand-teal-soft);color:var(--brand-teal)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.2-8.7C1.1 9.1 2.9 5.5 6.4 5.5c2 0 3.5 1.1 4.4 2.4.9-1.3 2.4-2.4 4.4-2.4 3.5 0 5.3 3.6 3.6 6.8C19 16.5 12 21 12 21z"/></svg>
+        </div>
+        <div style="min-width:0">
+          <div style="font-size:13.5px;font-weight:650">连接苹果健康</div>
+          <div style="font-size:12px;color:var(--ink-secondary)">读取睡眠、体重、活动与心脏指标</div>
+        </div>
+      </div>
+      <button class="ios-btn-primary" onclick="connectHealth()">连接</button>
+    </div>` : '';
+
+  const napBanner = (!state.emptyHealth && !state.napConfirmed) ? `
+    <div class="nap-confirm-card">
+      <div style="display:flex;align-items:center;gap:11px;min-width:0">
+        <div class="nap-badge-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+        </div>
+        <div style="min-width:0">
+          <div style="font-size:13.5px;font-weight:650">待确认午睡 · 40 分钟</div>
+          <div style="font-size:12px;color:var(--ink-secondary)">13:20–14:00 · 确认后全天计为 7小时55分</div>
+        </div>
+      </div>
+      <button class="ios-btn-primary" onclick="confirmNap()">确认</button>
+    </div>` : '';
+
+  return `
+    <div class="ios-date-eyebrow">12月13日 星期日</div>
+    <h1 class="ios-large-title">今天</h1>
+
+    <button class="ios-card ios-card-click today-hero" onclick="openDayDetail(6)">
+      <div class="today-hero-top">
+        <span class="today-pill-tag" style="background:${heroPillBg};color:${heroPillColor}">
+          <span style="width:6px;height:6px;border-radius:99px;background:${heroPillColor}"></span>今日状态观察
+        </span>
+        <span class="metric-time-hint">查看当日时间线 ›</span>
+      </div>
+      <h2 class="today-hero-h2">${heroTitle}</h2>
+      <p class="today-hero-quote">${heroQuote}</p>
+      <div class="today-hero-footer">
+        <span>${state.emptyHealth ? '仅显示本人记录' : '昨夜睡眠 ' + fmtMin(DAY_META[6].sleepMin) + ' · 步行 6,420 步'}</span>
+        <span style="color:var(--brand-teal);font-weight:600">回溯依据</span>
+      </div>
+    </button>
+
+    ${healthBanner}
+    ${napBanner}
+
+    <button class="ios-card ios-card-click" onclick="openMetricFromToday('sleep')">
+      <div class="metric-card-head">
+        <span class="metric-label-row" style="color:var(--sleep-core)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M20.35 15.27A8.5 8.5 0 0 1 8.73 3.65a.75.75 0 0 0-.96-.96A9.75 9.75 0 1 0 21.31 16.23a.75.75 0 0 0-.96-.96Z"/></svg>睡眠
+        </span>
+        <span class="metric-time-hint">${state.emptyHealth ? '未授权' : '00:40 – 07:00'} ›</span>
+      </div>
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px">
+        <div class="hero-num">${fmtMinRich(sleepTotal)}</div>
+        <div style="font-size:12px;color:var(--ink-secondary)">${state.emptyHealth ? '' : (state.napConfirmed ? '含午睡 40分' : '夜间主睡眠')}</div>
+      </div>
+      ${state.emptyHealth ? `<div style="font-size:12.5px;color:var(--ink-tertiary)">授权苹果健康后自动展示夜间分期与午睡</div>` : `
+        <svg width="100%" height="26" viewBox="0 0 326 26">
+          <rect x="0" y="2" width="326" height="10" rx="5" fill="var(--ios-surface-subtle)"/>
+          <rect x="0" y="2" width="38" height="10" rx="5" fill="var(--sleep-core)"/>
+          <rect x="41" y="2" width="52" height="10" rx="5" fill="var(--sleep-deep)"/>
+          <rect x="96" y="2" width="68" height="10" rx="5" fill="var(--sleep-core)"/>
+          <rect x="167" y="2" width="44" height="10" rx="5" fill="var(--sleep-rem)"/>
+          <rect x="214" y="2" width="9" height="10" rx="4" fill="var(--sleep-awake)"/>
+          <rect x="226" y="2" width="56" height="10" rx="5" fill="var(--sleep-core)"/>
+          ${state.napConfirmed ? `<rect x="292" y="2" width="34" height="10" rx="5" fill="var(--brand-teal)"/>` : ''}
+          <text x="0" y="24" font-size="10" fill="var(--ink-tertiary)">00:40</text>
+          <text x="148" y="24" font-size="10" fill="var(--ink-tertiary)">03:50</text>
+          <text x="256" y="24" font-size="10" fill="var(--ink-tertiary)">07:00</text>
+          ${state.napConfirmed ? `<text x="296" y="24" font-size="10" fill="var(--brand-teal)">午睡</text>` : ''}
+        </svg>`}
+    </button>
+
+    <div class="ios-grid-2">
+      <button class="ios-card ios-card-click" onclick="openMetricFromToday('weight')">
+        <div>
+          <div class="metric-card-head">
+            <span class="metric-label-row" style="color:var(--brand-teal)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 10.5a4 4 0 0 1 8 0"/><path d="M12 10.5 14 8"/></svg>体重
+            </span><span class="metric-time-hint">›</span>
+          </div>
+          <div class="hero-num-sm">${state.emptyHealth ? '<span style="color:var(--ink-tertiary);font-size:16px">暂无</span>' : '72.1<span class="hero-unit">kg</span>'}</div>
+          <div class="sub-caption">${state.emptyHealth ? '支持 Keep / 手动' : 'Keep · 7日均 72.2'}</div>
+        </div>
+        ${state.emptyHealth ? '' : `
+          <svg width="100%" height="34" viewBox="0 0 140 34" style="margin-top:8px">
+            <defs><linearGradient id="gW" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--brand-teal)" stop-opacity="0.22"/><stop offset="100%" stop-color="var(--brand-teal)" stop-opacity="0"/></linearGradient></defs>
+            <path d="M 4 8 C 30 11, 56 18, 86 21 C 106 23, 120 24, 134 27 L 134 34 L 4 34 Z" fill="url(#gW)"/>
+            <path d="M 4 8 C 30 11, 56 18, 86 21 C 106 23, 120 24, 134 27" fill="none" stroke="var(--brand-teal)" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="134" cy="27" r="3.2" fill="var(--brand-teal)"/>
+          </svg>`}
+      </button>
+
+      <button class="ios-card ios-card-click" onclick="openMetricFromToday('activity')">
+        <div>
+          <div class="metric-card-head">
+            <span class="metric-label-row" style="color:var(--feeling-green)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>活动
+            </span><span class="metric-time-hint">›</span>
+          </div>
+          <div class="hero-num-sm">${state.emptyHealth ? '<span style="color:var(--ink-tertiary);font-size:16px">暂无</span>' : '6,420<span class="hero-unit">步</span>'}</div>
+          <div class="sub-caption">${state.emptyHealth ? '未连接苹果健康' : '户外步行 25 分钟'}</div>
+        </div>
+        ${state.emptyHealth ? '' : `
+          <svg width="100%" height="34" viewBox="0 0 140 34" style="margin-top:8px">
+            <rect x="4" y="16" width="12" height="16" rx="4" fill="var(--feeling-green)" opacity="0.28"/>
+            <rect x="24" y="10" width="12" height="22" rx="4" fill="var(--feeling-green)" opacity="0.45"/>
+            <rect x="44" y="17" width="12" height="15" rx="4" fill="var(--feeling-green)" opacity="0.28"/>
+            <rect x="84" y="8" width="12" height="24" rx="4" fill="var(--feeling-green)" opacity="0.58"/>
+            <rect x="104" y="3" width="12" height="29" rx="4" fill="var(--feeling-green)" opacity="0.72"/>
+            <rect x="124" y="11" width="12" height="21" rx="4" fill="var(--feeling-green)"/>
+          </svg>`}
+      </button>
+    </div>
+
+    <div class="ios-grid-2">
+      <button class="ios-card ios-card-click" onclick="openMetricFromToday('pressure')">
+        <div>
+          <div class="metric-card-head">
+            <span class="metric-label-row" style="color:var(--feeling-coral)"><span style="width:8px;height:8px;border-radius:99px;background:var(--feeling-coral)"></span>自觉压力</span>
+            <span class="metric-time-hint">›</span>
+          </div>
+          <div class="hero-num-sm">${latestPressure ? latestPressure.title : '<span style="color:var(--ink-tertiary);font-size:16px">未记录</span>'}</div>
+          <div class="sub-caption">${latestPressure ? latestPressure.time + ' · 本人记录' : '点 + 几秒记下'}</div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding:6px 8px;border-radius:10px;background:var(--ios-surface-subtle)">
+          <span style="font-size:11px;color:var(--ink-secondary)">HRV</span>
+          <span style="font-size:12.5px;font-weight:700;color:var(--cardiac-rose)">${state.emptyHealth ? '—' : '52 ms'}</span>
+        </div>
+      </button>
+
+      <button class="ios-card ios-card-click" onclick="openMetricFromToday('mood')">
+        <div>
+          <div class="metric-card-head">
+            <span class="metric-label-row" style="color:var(--mood-good)"><span style="width:8px;height:8px;border-radius:99px;background:var(--mood-good)"></span>心情</span>
+            <span class="metric-time-hint">›</span>
+          </div>
+          <div class="hero-num-sm">${latestMood ? latestMood.title : '<span style="color:var(--ink-tertiary);font-size:16px">未记录</span>'}</div>
+          <div class="sub-caption">${latestMood ? latestMood.time + ' · 即时感受' : '点 + 记下心情'}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:10px">
+          <span style="width:12px;height:12px;border-radius:99px;background:var(--mood-poor)"></span>
+          <span style="width:12px;height:12px;border-radius:99px;background:var(--mood-calm)"></span>
+          <span style="width:12px;height:12px;border-radius:99px;background:var(--mood-calm)"></span>
+          <span style="width:12px;height:12px;border-radius:99px;border:1.2px dashed var(--mood-empty-border)"></span>
+          <span style="width:12px;height:12px;border-radius:99px;background:var(--mood-good)"></span>
+          <span style="width:12px;height:12px;border-radius:99px;background:var(--mood-calm);box-shadow:0 0 0 2px var(--ios-surface),0 0 0 3.5px var(--mood-calm)"></span>
+        </div>
+      </button>
+    </div>
+
+    <div class="ios-sec-title"><span>今日时间线</span><button class="ios-sec-link" onclick="openDayDetail(6)">全部记录 ›</button></div>
+    ${renderTimelineBlock(6, 3)}
+  `;
+}
+
+window.connectHealth = () => { state.emptyHealth = false; document.getElementById('btnEmpty').setAttribute('aria-pressed', 'false'); renderAll(false); showToast('已连接苹果健康'); };
+window.confirmNap = () => { state.napConfirmed = true; state.watchLastSync = '刚刚'; renderAll(false); showToast('午睡已确认：双端全天睡眠更新为 7小时55分'); };
+window.openMetricFromToday = m => { state.tab = 'trends'; state.trendMetric = m; state.dayDetail = null; renderAll(true); };
+
+/* ==================== 单日时间线 ==================== */
+function buildDayEvents(dayIdx) {
+  const d = DAY_META[dayIdx];
+  const events = [];
+  if (!state.emptyHealth && d.sleepMin != null) {
+    events.push({ id: 'sleep-' + dayIdx, time: '07:00', isFeeling: false, isSleep: true, nodeCls: 'is-sleep', title: `昨夜睡眠 · ${fmtMin(d.sleepMin)}`, detail: '00:40–07:00 · 折叠 18 条分期记录', source: 'Apple Watch' });
+  }
+  if (!state.emptyHealth && d.weight != null) {
+    events.push({ id: 'weight-' + dayIdx, time: '07:15', isFeeling: false, title: `体重 · ${d.weight.toFixed(1)} kg`, detail: '体脂率 19.4%', source: 'Keep' });
+  }
+  if (!state.emptyHealth && d.hrv != null) {
+    events.push({ id: 'hrv-' + dayIdx, time: '08:30', isFeeling: false, nodeCls: 'is-cardiac', title: `HRV ${d.hrv} ms · 静息心率 ${d.rhr} bpm`, detail: '近 28 天个人参考区间 42–56 ms', source: 'Apple Watch' });
+  }
+  if (!state.emptyHealth && dayIdx === 6) {
+    events.push({ id: 'nap-6', time: '13:20', isFeeling: false, isNap: true, nodeCls: 'is-sleep', title: state.napConfirmed ? '午睡 · 40 分钟' : '疑似午睡 · 40 分钟', detail: state.napConfirmed ? '13:20–14:00 · 已计入全天睡眠' : '13:20–14:00 · 等待确认', source: state.napConfirmed ? '本人已确认' : '补充检测' });
+  }
+  state.entries.filter(e => e.day === dayIdx).forEach(e => {
+    const kindTitle = e.allDay ? '全天心情' : (e.kind === 'pressure' ? '自觉压力' : e.kind === 'mood' ? '心情' : '精力');
+    events.push({ id: e.id, time: e.time, isFeeling: true, entry: e, title: kindTitle, badge: e.title, badgeCls: e.kind === 'pressure' ? pressureTagClass(e.value) : 'ios-tag-muted', note: e.note, detail: '', source: e.source });
+  });
+  if (!state.emptyHealth && d.workout) {
+    events.push({ id: 'wk-' + dayIdx, time: d.workout.time, isFeeling: false, title: `${d.workout.title} · ${d.workout.min} 分钟`, detail: `当日步数 ${d.steps.toLocaleString()} 步`, source: d.workout.source });
+  }
+  return events.sort((a, b) => a.time.localeCompare(b.time));
+}
+
+function renderSleepDetailSvg() {
+  return `
+    <div class="sleep-detail-panel">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-secondary);margin-bottom:8px">
+        <span>睡眠阶段（按原始分期采样）</span><span>00:40 – 07:00</span>
+      </div>
+      <svg width="100%" height="96" viewBox="0 0 286 96">
+        <g font-size="9.5" fill="var(--ink-tertiary)">
+          <text x="0" y="13">清醒</text><line x1="28" y1="10" x2="282" y2="10" stroke="var(--hairline)" stroke-dasharray="2 2"/>
+          <text x="0" y="33">REM</text><line x1="28" y1="30" x2="282" y2="30" stroke="var(--hairline)" stroke-dasharray="2 2"/>
+          <text x="0" y="53">核心</text><line x1="28" y1="50" x2="282" y2="50" stroke="var(--hairline)" stroke-dasharray="2 2"/>
+          <text x="0" y="73">深睡</text><line x1="28" y1="70" x2="282" y2="70" stroke="var(--hairline)" stroke-dasharray="2 2"/>
+        </g>
+        <g stroke="var(--hairline)" stroke-width="1">
+          <line x1="56" y1="50" x2="56" y2="70"/><line x1="92" y1="50" x2="92" y2="70"/>
+          <line x1="122" y1="30" x2="122" y2="50"/><line x1="150" y1="10" x2="150" y2="30"/>
+          <line x1="158" y1="10" x2="158" y2="50"/><line x1="200" y1="50" x2="200" y2="70"/>
+          <line x1="224" y1="30" x2="224" y2="70"/><line x1="258" y1="30" x2="258" y2="50"/>
+        </g>
+        <rect x="30" y="44" width="26" height="12" rx="4" fill="var(--sleep-core)"/>
+        <rect x="56" y="64" width="36" height="12" rx="4" fill="var(--sleep-deep)"/>
+        <rect x="92" y="44" width="30" height="12" rx="4" fill="var(--sleep-core)"/>
+        <rect x="122" y="24" width="28" height="12" rx="4" fill="var(--sleep-rem)"/>
+        <rect x="150" y="4" width="8" height="12" rx="3.5" fill="var(--sleep-awake)"/>
+        <rect x="158" y="44" width="42" height="12" rx="4" fill="var(--sleep-core)"/>
+        <rect x="200" y="64" width="24" height="12" rx="4" fill="var(--sleep-deep)"/>
+        <rect x="224" y="24" width="34" height="12" rx="4" fill="var(--sleep-rem)"/>
+        <rect x="258" y="44" width="22" height="12" rx="4" fill="var(--sleep-core)"/>
+        <g font-size="9.5" fill="var(--ink-tertiary)"><text x="30" y="92">00:40</text><text x="142" y="92">03:50</text><text x="254" y="92">07:00</text></g>
+      </svg>
+      <div class="sleep-stage-grid">
+        <div class="sleep-stage-kv"><span style="display:flex;align-items:center;gap:5px;color:var(--ink-secondary)"><span style="width:7px;height:7px;border-radius:2px;background:var(--sleep-deep)"></span>深睡</span><b>1小时18分</b></div>
+        <div class="sleep-stage-kv"><span style="display:flex;align-items:center;gap:5px;color:var(--ink-secondary)"><span style="width:7px;height:7px;border-radius:2px;background:var(--sleep-core)"></span>核心</span><b>3小时26分</b></div>
+        <div class="sleep-stage-kv"><span style="display:flex;align-items:center;gap:5px;color:var(--ink-secondary)"><span style="width:7px;height:7px;border-radius:2px;background:var(--sleep-rem)"></span>REM</span><b>1小时36分</b></div>
+        <div class="sleep-stage-kv"><span style="display:flex;align-items:center;gap:5px;color:var(--ink-secondary)"><span style="width:7px;height:7px;border-radius:2px;background:var(--sleep-awake)"></span>清醒</span><b>12分钟</b></div>
+      </div>
+    </div>`;
+}
+
+function renderTimelineBlock(dayIdx, limit) {
+  let events = buildDayEvents(dayIdx);
+  if (limit) events = events.slice(0, limit);
+  if (!events.length) {
+    return `<div class="ios-card" style="text-align:center;padding:30px 16px">
+      <div style="font-size:15px;font-weight:650;margin-bottom:4px">当天暂无可读记录</div>
+      <div style="font-size:12.5px;color:var(--ink-secondary);margin-bottom:14px">未佩戴手表或尚未填写感受时保持空白，不补零。</div>
+      <button class="ios-btn-primary" onclick="openQuickSheet(${dayIdx})">补记感受</button>
+    </div>`;
+  }
+  return `<div class="tl-wrap">${events.map(ev => `
+    <div class="tl-row">
+      <div class="tl-time">${ev.time}</div>
+      <div class="tl-rail"><span class="${ev.isFeeling ? 'tl-node-f' : 'tl-node-m ' + (ev.nodeCls || '')}"></span></div>
+      <div class="tl-card">
+        <div class="tl-card-head">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap">
+            <span class="tl-card-title">${ev.title}</span>
+            ${ev.badge ? `<span class="ios-tag ${ev.badgeCls}">${ev.badge}</span>` : ''}
+          </div>
+          ${ev.isSleep ? `<button class="ios-sec-link" style="font-size:12px" onclick="toggleSleepExpand()">${state.sleepExpanded ? '收起' : '查看分期'}</button>` : ''}
+          ${ev.isNap && !state.napConfirmed ? `<button class="ios-sec-link" style="font-size:12px" onclick="confirmNap()">确认</button>` : ''}
+          ${ev.entry ? `<button class="tl-more-btn" onclick="toggleEntryMenu('${ev.entry.id}')" aria-label="更多操作">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </button>` : ''}
+        </div>
+        <div class="tl-card-meta">
+          ${ev.detail ? `<span>${ev.detail}</span>` : ''}
+          <span class="ios-tag ios-tag-muted">${ev.source}</span>
+        </div>
+        ${ev.note ? `<div class="tl-note">${ev.note}</div>` : ''}
+        ${ev.isSleep && state.sleepExpanded ? renderSleepDetailSvg() : ''}
+        ${ev.entry && state.openMenuId === ev.entry.id ? `
+          <div class="tl-popover lg-surface">
+            <button class="tl-pop-item" onclick="editEntry('${ev.entry.id}')"><span>更正记录</span><span>✎</span></button>
+            <button class="tl-pop-item danger" onclick="deleteEntry('${ev.entry.id}')"><span>删除</span><span>⌫</span></button>
+          </div>` : ''}
+      </div>
+    </div>`).join('')}</div>`;
+}
+
+function renderWeekStrip(selectedIdx) {
+  return `<div class="week-strip-card">${DAY_META.map(d => {
+    const active = d.idx === selectedIdx;
+    const hasSleep = !state.emptyHealth && d.sleepMin != null;
+    const hasFeeling = state.entries.some(e => e.day === d.idx);
+    return `<button class="week-day-pill ${active ? 'active' : ''}" onclick="openDayDetail(${d.idx})">
+      <span class="week-day-dow">${d.label.replace('周', '')}</span>
+      <span class="week-day-num">${d.dayNum}</span>
+      <span class="week-day-dots">
+        ${hasSleep ? `<span style="width:4.5px;height:4.5px;border-radius:99px;background:${active ? 'rgba(255,255,255,0.85)' : 'var(--sleep-core)'}"></span>` : ''}
+        ${hasFeeling ? `<span style="width:4.5px;height:4.5px;border-radius:99px;background:${active ? '#ffffff' : 'var(--feeling-coral)'}"></span>` : ''}
+      </span>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+function renderDayDetail(dayIdx, embedded) {
+  const d = DAY_META[dayIdx];
+  if (embedded) return `${renderWeekStrip(dayIdx)}${renderTimelineBlock(dayIdx)}`;
+  return `<div class="ios-date-eyebrow">单日状态回顾</div><h1 class="ios-large-title">${d.full}</h1>${renderWeekStrip(dayIdx)}${renderTimelineBlock(dayIdx)}`;
+}
+
+window.openDayDetail = idx => { state.dayDetail = idx; state.sleepExpanded = false; state.openMenuId = null; renderAll(true); };
+window.closeDayDetail = () => { state.dayDetail = null; state.openMenuId = null; renderAll(true); };
+window.toggleSleepExpand = () => { state.sleepExpanded = !state.sleepExpanded; renderAll(false); };
+window.toggleEntryMenu = id => { state.openMenuId = state.openMenuId === id ? null : id; renderAll(false); };
+window.deleteEntry = id => { state.entries = state.entries.filter(e => e.id !== id); state.openMenuId = null; state.recomputed = true; renderAll(false); showToast('已删除记录，周报与摘要已同步重算'); };
+window.editEntry = id => {
+  const e = state.entries.find(x => x.id === id);
+  if (!e) return;
+  state.openMenuId = null; state.sheetEditingId = id; state.sheetKind = e.kind; state.sheetValue = e.value;
+  document.getElementById('sheetNote').value = e.note || '';
+  document.getElementById('sheetAllDay').checked = !!e.allDay;
+  document.getElementById('sheetDaySelect').value = String(e.day);
+  openSheetModal('更正记录');
+};
+
+/* ==================== 趋势 ==================== */
+function renderTrends() {
+  const periods = [['week', '周'], ['month', '月'], ['quarter', '季'], ['year', '年']]
+    .map(([k, l]) => `<button class="ios-seg-btn ${state.trendPeriod === k ? 'active' : ''}" onclick="setTrendPeriod('${k}')">${l}</button>`).join('');
+  const metrics = [['weight', '体重'], ['sleep', '睡眠'], ['mood', '情绪'], ['pressure', '压力与心脏'], ['activity', '活动']]
+    .map(([k, l]) => `<button class="ios-chip ${state.trendMetric === k ? 'active' : ''}" onclick="setTrendMetric('${k}')">${l}</button>`).join('');
+
+  let chartCard = '';
+  if (state.emptyHealth && state.trendMetric !== 'mood' && state.trendMetric !== 'pressure') {
+    chartCard = `<div class="ios-card" style="text-align:center;padding:34px 16px">
+      <div style="font-size:15px;font-weight:650;margin-bottom:5px">暂无可读健康样本</div>
+      <div style="font-size:12.5px;color:var(--ink-secondary);margin-bottom:14px">连接苹果健康后按真实采样绘制趋势，缺测自动断开。</div>
+      <button class="ios-btn-primary" onclick="connectHealth()">连接苹果健康</button>
+    </div>`;
+  } else if (state.trendMetric === 'weight') {
+    const pts = [
+      { d: 0, x: 24, y: 28, v: 72.9, ma: 73.0 },
+      { d: 1, x: 74, y: 40, v: 72.7, ma: 72.8 },
+      { d: 2, x: 124, y: 58, v: 72.4, ma: 72.6 },
+      { d: 4, x: 224, y: 74, v: 72.2, ma: 72.4 },
+      { d: 5, x: 274, y: 68, v: 72.3, ma: 72.3 },
+      { d: 6, x: 312, y: 82, v: 72.1, ma: 72.2 }
+    ];
+    const sel = pts.find(p => p.d === state.trendSelectedIdx) || pts[pts.length - 1];
+    chartCard = `<div class="ios-card">
+      <div class="metric-card-head"><span style="font-size:12.5px;font-weight:600;color:var(--ink-secondary)">体重 · Keep 来源（有效 6/7 天）</span><span style="font-size:11.5px;color:var(--brand-teal);font-weight:600">7日均线</span></div>
+      <div class="hero-num" style="margin-bottom:10px">${sel.v.toFixed(1)}<span class="hero-unit">kg</span></div>
+      <svg width="100%" height="150" viewBox="0 0 344 150">
+        <defs><linearGradient id="gWeightFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--brand-teal)" stop-opacity="0.16"/><stop offset="100%" stop-color="var(--brand-teal)" stop-opacity="0"/></linearGradient></defs>
+        <g font-size="10" fill="var(--ink-tertiary)" text-anchor="end">
+          <line x1="8" y1="20" x2="318" y2="20" stroke="var(--hairline)" stroke-dasharray="2.5 2.5"/><text x="342" y="23">73.2</text>
+          <line x1="8" y1="62" x2="318" y2="62" stroke="var(--hairline)" stroke-dasharray="2.5 2.5"/><text x="342" y="65">72.5</text>
+          <line x1="8" y1="104" x2="318" y2="104" stroke="var(--hairline)"/><text x="342" y="107">71.8</text>
+        </g>
+        <line x1="${sel.x}" y1="14" x2="${sel.x}" y2="112" stroke="var(--brand-teal)" stroke-width="1" stroke-dasharray="3 2" opacity="0.55"/>
+        <path d="M 24 34 C 48 38, 56 40, 74 43 C 96 47, 108 51, 124 54 L 124 104 L 24 104 Z" fill="url(#gWeightFill)"/>
+        <path d="M 224 69 C 248 71, 258 72, 274 73 C 292 75, 300 77, 312 79 L 312 104 L 224 104 Z" fill="url(#gWeightFill)"/>
+        <path d="M 24 34 C 48 38, 56 40, 74 43 C 96 47, 108 51, 124 54" fill="none" stroke="var(--brand-teal)" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M 224 69 C 248 71, 258 72, 274 73 C 292 75, 300 77, 312 79" fill="none" stroke="var(--brand-teal)" stroke-width="2.5" stroke-linecap="round"/>
+        ${pts.map(p => `<g style="cursor:pointer" onclick="selectTrendDay(${p.d})">
+          ${p.d === sel.d ? `<circle cx="${p.x}" cy="${p.y}" r="9" fill="var(--brand-teal)" opacity="0.16"/>` : ''}
+          <circle cx="${p.x}" cy="${p.y}" r="${p.d === sel.d ? 4.8 : 3.6}" fill="${p.d === sel.d ? 'var(--brand-teal)' : 'var(--ios-surface)'}" stroke="var(--brand-teal)" stroke-width="2.1"/>
+        </g>`).join('')}
+        <g font-size="10" fill="var(--ink-tertiary)" text-anchor="middle"><text x="24" y="134">周一</text><text x="74" y="134">周二</text><text x="124" y="134">周三</text><text x="174" y="134">缺测</text><text x="224" y="134">周五</text><text x="274" y="134">周六</text><text x="312" y="134">周日</text></g>
+      </svg>
+      <div class="chart-tooltip-bar"><span><b>${DAY_META[sel.d].full}</b> · 首次称量 ${sel.v.toFixed(1)} kg · 7日均 ${sel.ma.toFixed(1)}</span><button class="ios-sec-link" style="font-size:12px" onclick="openDayDetail(${sel.d})">看当日 ›</button></div>
+    </div>`;
+  } else if (state.trendMetric === 'sleep') {
+    const maxMin = 540;
+    const bars = DAY_META.map((d, i) => {
+      const x = 18 + i * 44;
+      if (d.sleepMin == null) return `<text x="${x + 11}" y="98" font-size="10" fill="var(--ink-tertiary)" text-anchor="middle">—</text>`;
+      const hMain = Math.round((d.sleepMin / maxMin) * 88);
+      const napH = (i === 6 && state.napConfirmed) ? Math.round((40 / maxMin) * 88) : 0;
+      const yMain = 108 - hMain;
+      return `<g style="cursor:pointer" onclick="openDayDetail(${i})"><rect x="${x}" y="${yMain}" width="22" height="${hMain}" rx="6" fill="var(--sleep-core)" opacity="${i === 2 ? 1 : 0.72}"/>${napH ? `<rect x="${x}" y="${yMain - napH - 2.5}" width="22" height="${napH}" rx="4.5" fill="var(--brand-teal)"/>` : ''}</g>`;
+    }).join('');
+    chartCard = `<div class="ios-card">
+      <div class="metric-card-head"><span style="font-size:12.5px;font-weight:600;color:var(--ink-secondary)">全天睡眠（有效 5/7 天）</span><span style="font-size:11.5px;color:var(--sleep-core);font-weight:600">零基比例尺</span></div>
+      <div class="hero-num" style="margin-bottom:10px">6<span class="hero-unit">小时</span>52<span class="hero-unit">分 均</span></div>
+      <svg width="100%" height="142" viewBox="0 0 344 142">
+        <g font-size="10" fill="var(--ink-tertiary)" text-anchor="end">
+          <line x1="8" y1="20" x2="318" y2="20" stroke="var(--hairline)" stroke-dasharray="2.5 2.5"/><text x="342" y="23">9h</text>
+          <line x1="8" y1="64" x2="318" y2="64" stroke="var(--hairline)" stroke-dasharray="2.5 2.5"/><text x="342" y="67">4.5h</text>
+          <line x1="8" y1="108" x2="318" y2="108" stroke="var(--hairline)"/><text x="342" y="111">0h</text>
+        </g>
+        ${bars}
+        <g font-size="10" fill="var(--ink-tertiary)" text-anchor="middle">${DAY_META.map((d, i) => `<text x="${29 + i * 44}" y="130">${d.label.replace('周', '')}</text>`).join('')}</g>
+      </svg>
+      <div style="display:flex;gap:14px;font-size:11.5px;color:var(--ink-secondary);margin-top:6px"><span style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:3px;background:var(--sleep-core)"></span>夜间主睡眠</span><span style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:3px;background:var(--brand-teal)"></span>已确认午睡</span><span>— 缺测</span></div>
+    </div>`;
+  } else if (state.trendMetric === 'mood') {
+    const colors = { low: 'var(--mood-low)', poor: 'var(--mood-poor)', calm: 'var(--mood-calm)', good: 'var(--mood-good)', great: 'var(--mood-great)' };
+    const monthMock = [null,'good','calm','poor',null,'good','great','poor','calm','calm',null,'good','great','calm','calm','good',null,'low','calm','good','great','good','poor','low','calm','good','great','great','good','calm'];
+    chartCard = `<div class="ios-card">
+      <div class="metric-card-head"><span style="font-size:13px;font-weight:650">2026 年 12 月情绪月历</span><span style="font-size:12px;color:var(--ink-secondary)">有效 25/30 天</span></div>
+      <div class="mood-cal-grid">${['一','二','三','四','五','六','日'].map(x => `<div class="mood-dow">${x}</div>`).join('')}<span></span>${monthMock.map((m, idx) => {
+        const dayNum = idx + 1;
+        const jump = dayNum >= 7 && dayNum <= 13 ? `onclick="openDayDetail(${dayNum - 7})"` : `onclick="showToast('12月${dayNum}日：${m ? '已记录心情' : '当天未填'}')"`;
+        return m ? `<button class="mood-cell filled" style="background:${colors[m]}" ${jump}>${dayNum}</button>` : `<button class="mood-cell empty" ${jump}>${dayNum}</button>`;
+      }).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--ink-secondary);margin-top:14px;padding-top:10px;border-top:0.5px solid var(--hairline)">
+        <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:99px;background:var(--mood-low)"></span>低落</span>
+        <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:99px;background:var(--mood-poor)"></span>欠佳</span>
+        <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:99px;background:var(--mood-calm)"></span>平静</span>
+        <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:99px;background:var(--mood-good)"></span>愉悦</span>
+        <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:99px;background:var(--mood-great)"></span>很好</span>
+        <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:99px;border:1px dashed var(--mood-empty-border)"></span>未填</span>
+      </div>
+    </div>`;
+  } else if (state.trendMetric === 'pressure') {
+    chartCard = `<div class="ios-card">
+      <div class="metric-card-head"><span style="font-size:12.5px;font-weight:600;color:var(--ink-secondary)">HRV · SDNN 对照自觉压力</span><span style="font-size:11.5px;color:var(--cardiac-rose);font-weight:600">参考带 42–56</span></div>
+      <div class="hero-num" style="margin-bottom:10px">${state.emptyHealth ? '—' : '52'}<span class="hero-unit">ms</span></div>
+      <svg width="100%" height="156" viewBox="0 0 344 156">
+        <rect x="8" y="42" width="310" height="44" rx="8" fill="var(--cardiac-band)"/>
+        <g font-size="10" fill="var(--ink-tertiary)" text-anchor="end">
+          <line x1="8" y1="22" x2="318" y2="22" stroke="var(--hairline)" stroke-dasharray="2.5 2.5"/><text x="342" y="25">65</text>
+          <line x1="8" y1="64" x2="318" y2="64" stroke="var(--hairline)" stroke-dasharray="2.5 2.5"/><text x="342" y="67">48</text>
+          <line x1="8" y1="106" x2="318" y2="106" stroke="var(--hairline)"/><text x="342" y="109">30</text>
+        </g>
+        ${state.emptyHealth ? '' : `
+          <path d="M 24 70 C 48 60, 56 54, 72 52 C 94 50, 106 78, 120 82" fill="none" stroke="var(--cardiac-rose)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M 216 46 C 238 41, 248 37, 264 38 C 284 40, 296 50, 310 54" fill="none" stroke="var(--cardiac-rose)" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="24" cy="70" r="3.8" fill="var(--ios-surface)" stroke="var(--cardiac-rose)" stroke-width="2.2"/>
+          <circle cx="72" cy="52" r="3.8" fill="var(--ios-surface)" stroke="var(--cardiac-rose)" stroke-width="2.2"/>
+          <circle cx="120" cy="82" r="4.5" fill="var(--cardiac-rose)"/>
+          <circle cx="216" cy="46" r="3.8" fill="var(--ios-surface)" stroke="var(--cardiac-rose)" stroke-width="2.2"/>
+          <circle cx="264" cy="38" r="3.8" fill="var(--ios-surface)" stroke="var(--cardiac-rose)" stroke-width="2.2"/>
+          <circle cx="310" cy="54" r="3.8" fill="var(--ios-surface)" stroke="var(--cardiac-rose)" stroke-width="2.2"/>`}
+        <g font-size="10" fill="var(--ink-tertiary)" text-anchor="middle"><text x="24" y="126">周一</text><text x="72" y="126">周二</text><text x="120" y="126">周三</text><text x="168" y="126">缺测</text><text x="216" y="126">周五</text><text x="264" y="126">周六</text><text x="310" y="126">周日</text></g>
+        <circle cx="24" cy="144" r="4.5" fill="var(--feeling-coral)"/><circle cx="120" cy="144" r="4.5" fill="var(--feeling-coral)"/><circle cx="168" cy="144" r="4.5" fill="var(--feeling-amber)"/><circle cx="216" cy="144" r="4.5" fill="var(--feeling-amber)"/><circle cx="310" cy="144" r="4.5" fill="var(--feeling-green)"/>
+      </svg>
+      <div style="font-size:11.5px;color:var(--ink-secondary);margin-top:4px">下方圆点为本人自觉压力，不与 HRV 混算总分</div>
+    </div>`;
+  } else {
+    const maxStep = 10000;
+    const bars = DAY_META.map((d, i) => {
+      const x = 18 + i * 44;
+      if (d.steps == null) return `<text x="${x + 11}" y="98" font-size="9.5" fill="var(--ink-tertiary)" text-anchor="middle">未戴</text>`;
+      const h = Math.round((d.steps / maxStep) * 86);
+      return `<rect x="${x}" y="${108 - h}" width="22" height="${h}" rx="6" fill="var(--feeling-green)" opacity="${i === 5 ? 1 : 0.68}" style="cursor:pointer" onclick="openDayDetail(${i})"/>`;
+    }).join('');
+    chartCard = `<div class="ios-card">
+      <div class="metric-card-head"><span style="font-size:12.5px;font-weight:600;color:var(--ink-secondary)">每日步数（有效 6/7 天）</span><span style="font-size:11.5px;color:var(--feeling-green);font-weight:600">未佩戴留空</span></div>
+      <div class="hero-num" style="margin-bottom:10px">6,588<span class="hero-unit">步 均</span></div>
+      <svg width="100%" height="142" viewBox="0 0 344 142">
+        <g font-size="10" fill="var(--ink-tertiary)" text-anchor="end">
+          <line x1="8" y1="22" x2="318" y2="22" stroke="var(--hairline)" stroke-dasharray="2.5 2.5"/><text x="342" y="25">10k</text>
+          <line x1="8" y1="65" x2="318" y2="65" stroke="var(--hairline)" stroke-dasharray="2.5 2.5"/><text x="342" y="68">5k</text>
+          <line x1="8" y1="108" x2="318" y2="108" stroke="var(--hairline)"/><text x="342" y="111">0</text>
+        </g>
+        ${bars}
+        <g font-size="10" fill="var(--ink-tertiary)" text-anchor="middle">${DAY_META.map((d, i) => `<text x="${29 + i * 44}" y="130">${d.label.replace('周', '')}</text>`).join('')}</g>
+      </svg>
+    </div>`;
+  }
+
+  const recentRows = DAY_META.slice().reverse().slice(0, 5).map(d => {
+    const p = getLatestAfternoonPressure(d.idx);
+    return `<button class="grouped-row" onclick="openDayDetail(${d.idx})">
+      <span style="width:8px;height:8px;border-radius:99px;background:${p ? 'var(--feeling-coral)' : 'transparent'};border:${p ? '0' : '2px solid var(--brand-teal)'}"></span>
+      <span style="font-weight:650">${d.full.replace('12月', '12/').replace('日', '')}</span>
+      <span style="color:var(--ink-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${state.emptyHealth ? (p ? `压力${p.title}` : '暂无记录') : `${d.sleepMin ? fmtMin(d.sleepMin) : '缺睡眠'} · ${p ? '压力' + p.title : (d.steps ? d.steps.toLocaleString() + ' 步' : '未佩戴')}`}</span>
+      <span style="color:var(--ink-tertiary);text-align:right">›</span>
+    </button>`;
+  }).join('');
+
+  return `<div class="ios-date-eyebrow">五维指标与长期变化</div><h1 class="ios-large-title">趋势</h1><div class="ios-segmented">${periods}</div><div class="ios-chip-bar">${metrics}</div>${chartCard}<div class="ios-sec-title"><span>近期状态记录</span><span style="font-weight:500;color:var(--ink-tertiary)">点按查看单日</span></div><div class="grouped-list">${recentRows}</div>`;
+}
+
+window.setTrendPeriod = p => { state.trendPeriod = p; renderAll(false); };
+window.setTrendMetric = m => { state.trendMetric = m; renderAll(false); };
+window.selectTrendDay = d => { state.trendSelectedIdx = d; renderAll(false); };
+
+/* ==================== 洞察 ==================== */
+function renderInsights() {
+  const seg = [['day', '日报'], ['week', '周报'], ['month', '月报']]
+    .map(([k, l]) => `<button class="ios-seg-btn ${state.insightPeriod === k ? 'active' : ''}" onclick="setInsightPeriod('${k}')">${l}</button>`).join('');
+  let body = '';
+  if (state.insightPeriod === 'day') {
+    body = renderDayDetail(2, true);
+  } else if (state.insightPeriod === 'week') {
+    const { pairs, comparison } = computeWeeklyPairs();
+    let headline = '本周有效配对不足，暂不分组比较。';
+    if (comparison) {
+      headline = comparison.shorterHigh === comparison.shorter.length
+        ? `睡得较短的 ${comparison.shorter.length} 天，你都记了压力偏高。`
+        : `睡得较短的 ${comparison.shorter.length} 天中，有 ${comparison.shorterHigh} 天记了压力偏高。`;
+    }
+    const maxSleep = Math.max(480, ...pairs.map(p => p.sleepMin));
+    const pairRows = pairs.length ? pairs.map(p => {
+      const pct = Math.round((p.sleepMin / maxSleep) * 100);
+      return `<button class="pair-list-row ${p.day.idx === 2 ? 'highlight' : ''}" onclick="openDayDetail(${p.day.idx})">
+        <span style="font-weight:650;font-size:13.5px">${p.day.label}</span>
+        <div class="bar-rail"><div class="bar-fill" style="width:${pct}%"></div><span style="position:absolute;left:87.5%;top:0;bottom:0;width:1px;background:var(--ink-tertiary);opacity:0.45"></span></div>
+        <span style="font-size:12.5px;font-weight:650;text-align:right">${fmtMin(p.sleepMin)}</span>
+        <span class="ios-tag ${pressureTagClass(p.entry.value)}" style="justify-content:center">${p.entry.title}</span>
+        <span style="color:var(--ink-tertiary);text-align:right">›</span>
+      </button>`;
+    }).join('') : `<div style="padding:26px 14px;text-align:center;font-size:13px;color:var(--ink-secondary)">缺少同时包含主睡眠与下午自觉压力的日期</div>`;
+
+    body = `
+      <div class="ios-card insight-hero">
+        <div class="insight-kicker"><span>本周回顾 · 12月7日–13日</span>${state.recomputed ? `<span class="ios-tag" style="background:var(--brand-teal-soft);color:var(--brand-teal-deep)">已随更正重算</span>` : `<span>${pairs.length}/7 天配对</span>`}</div>
+        <h2 class="insight-h2">${headline}</h2>
+        <p style="margin:0;font-size:12.5px;color:var(--ink-secondary)">按起床日夜间主睡眠，配对当日 12:00–18:00 最后一次自觉压力。</p>
+        <div class="insight-compare-strip">
+          <div class="insight-stat-box"><div style="font-size:11.5px;color:var(--ink-secondary)">较短睡眠组</div><div style="font-family:var(--font-rounded);font-size:19px;font-weight:750;margin-top:2px;color:var(--feeling-coral)">${comparison ? `${comparison.shorterHigh}/${comparison.shorter.length} 天偏高` : '—'}</div></div>
+          <div class="insight-stat-box"><div style="font-size:11.5px;color:var(--ink-secondary)">较长睡眠组</div><div style="font-family:var(--font-rounded);font-size:19px;font-weight:750;margin-top:2px;color:var(--brand-teal)">${comparison ? `${comparison.longerHigh}/${comparison.longer.length} 天偏高` : '—'}</div></div>
+        </div>
+      </div>
+      <div class="ios-sec-title"><span>配对依据（点按查看当日原话）</span><span style="font-weight:500;color:var(--ink-tertiary)">竖线 7h</span></div>
+      <div class="grouped-list">${pairRows}</div>
+      <div class="ios-footnote">午睡不改变主睡眠配对口径 · 规则版本 v1<br>首次生成 12月13日 20:10${state.recomputed ? ' · 最近重算 刚刚' : ''}</div>`;
+  } else {
+    body = `
+      <div class="ios-card insight-hero">
+        <div class="insight-kicker"><span>2026 年 12 月月报</span><span>对比上月有效日</span></div>
+        <h2 class="insight-h2">睡眠保持平稳，体重延续温和下行。</h2>
+        <p style="margin:0;font-size:12.5px;color:var(--ink-secondary)">各维度均只按实际有效记录天数比较，缺失日期不参与均值计算。</p>
+      </div>
+      <div class="ios-grid-2">
+        <div class="ios-card" style="min-height:112px"><span style="font-size:12px;font-weight:600;color:var(--sleep-core)">全天睡眠</span><div class="hero-num-sm">${state.emptyHealth ? '暂无' : '7小时08分'}</div><span class="sub-caption">有效 11 天 · 较上月 +18分</span></div>
+        <div class="ios-card" style="min-height:112px"><span style="font-size:12px;font-weight:600;color:var(--brand-teal)">体重 · Keep</span><div class="hero-num-sm">${state.emptyHealth ? '暂无' : '72.4<span class="hero-unit">kg</span>'}</div><span class="sub-caption">有效 9 天 · 较上月 -0.6 kg</span></div>
+        <div class="ios-card" style="min-height:112px"><span style="font-size:12px;font-weight:600;color:var(--feeling-coral)">自觉压力</span><div class="hero-num-sm">${state.entries.filter(e => e.kind === 'pressure').length}<span class="hero-unit">次</span></div><span class="sub-caption">覆盖 5/13 天 · 偏高 2 天</span></div>
+        <div class="ios-card" style="min-height:112px"><span style="font-size:12px;font-weight:600;color:var(--feeling-green)">训练时长</span><div class="hero-num-sm">${state.emptyHealth ? '暂无' : '105<span class="hero-unit">分</span>'}</div><span class="sub-caption">4 次训练 · 较上月 +22分</span></div>
+      </div>
+      <div class="ios-footnote">规则版本 v1 · 首次生成 12月13日 20:10${state.recomputed ? ' · 最近重算 刚刚' : ''}</div>`;
+  }
+  return `<div class="ios-date-eyebrow">规律发现与周期回顾</div><h1 class="ios-large-title">洞察</h1><div class="ios-segmented">${seg}</div>${body}`;
+}
+window.setInsightPeriod = p => { state.insightPeriod = p; renderAll(false); };
+
+/* ==================== 极速快记 Sheet + 1:1 物理拖拽关闭（Apple 橡皮筋 + 动量投影） ==================== */
+const sheetBackdrop = document.getElementById('sheetBackdrop');
+const sheetPanel = document.getElementById('sheetPanel');
+const iphoneCanvas = document.getElementById('iphoneCanvas');
+
+function openQuickSheet(dayIdx) {
+  state.sheetEditingId = null; state.sheetKind = 'pressure'; state.sheetValue = 'pressureMid';
+  document.getElementById('sheetNote').value = '';
+  document.getElementById('sheetAllDay').checked = false;
+  document.getElementById('sheetDaySelect').value = String(dayIdx != null ? dayIdx : 6);
+  openSheetModal('记录感受');
+}
+function openSheetModal(title) {
+  state.sheetOpen = true;
+  document.getElementById('sheetTitle').textContent = title;
+  renderSheetBody();
+  sheetPanel.style.transform = '';
+  sheetBackdrop.classList.add('open');
+  sheetBackdrop.setAttribute('aria-hidden', 'false');
+  iphoneCanvas.classList.add('is-receded');
+}
+function closeSheetModal() {
+  state.sheetOpen = false;
+  sheetPanel.style.transform = '';
+  sheetBackdrop.classList.remove('open');
+  sheetBackdrop.setAttribute('aria-hidden', 'true');
+  iphoneCanvas.classList.remove('is-receded');
+}
+function renderSheetBody() {
+  document.getElementById('sheetKindSeg').innerHTML = [['mood', '心情'], ['pressure', '自觉压力'], ['energy', '精力']]
+    .map(([k, l]) => `<button class="ios-seg-btn ${state.sheetKind === k ? 'active' : ''}" onclick="setSheetKind('${k}')">${l}</button>`).join('');
+  const opts = FEELING_CATALOG[state.sheetKind];
+  const el = document.getElementById('sheetChoices');
+  el.style.gridTemplateColumns = opts.length === 5 ? 'repeat(5, 1fr)' : 'repeat(3, 1fr)';
+  el.innerHTML = opts.map(o => `<button class="fg-sheet-choice ${state.sheetValue === o.id ? 'selected' : ''}" onclick="setSheetVal('${o.id}')"><span style="width:10px;height:10px;border-radius:99px;background:${o.color}"></span><span style="font-size:${opts.length === 5 ? '12.5px' : '14px'}">${o.title}</span></button>`).join('');
+  document.getElementById('sheetAllDayRow').style.display = state.sheetKind === 'mood' ? 'flex' : 'none';
+}
+window.setSheetKind = k => { state.sheetKind = k; state.sheetValue = FEELING_CATALOG[k][Math.floor(FEELING_CATALOG[k].length / 2)].id; renderSheetBody(); };
+window.setSheetVal = v => { state.sheetValue = v; renderSheetBody(); };
+
+/* Apple 橡皮筋函数 + 指数衰减投影 */
+function rubberband(overshoot, dim, c = 0.55) {
+  return (overshoot * dim * c) / (dim + c * Math.abs(overshoot));
+}
+function projectVelocity(v, rate = 0.992) {
+  return (v / 1000) * rate / (1 - rate);
+}
+
+(() => {
+  const dragZone = document.getElementById('sheetDragZone');
+  let dragging = false, startY = 0, lastY = 0, lastT = 0, velocity = 0, currentOffset = 0;
+
+  dragZone.addEventListener('pointerdown', e => {
+    dragging = true;
+    startY = e.clientY; lastY = startY; lastT = performance.now(); velocity = 0; currentOffset = 0;
+    dragZone.setPointerCapture(e.pointerId);
+    sheetPanel.classList.add('is-dragging');
+  });
+
+  dragZone.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - lastT);
+    const rawDy = e.clientY - startY;
+    velocity = ((e.clientY - lastY) / dt) * 1000;
+    lastY = e.clientY; lastT = now;
+
+    /* 向上拉动触发苹果橡皮筋阻尼，向下拉动 1:1 跟手 */
+    currentOffset = rawDy < 0 ? rubberband(rawDy, 140, 0.35) : rawDy;
+    sheetPanel.style.transform = `translateY(${currentOffset}px)`;
+  });
+
+  function finishDrag() {
+    if (!dragging) return;
+    dragging = false;
+    sheetPanel.classList.remove('is-dragging');
+    const projected = currentOffset + projectVelocity(velocity);
+    if (projected > 120) {
+      closeSheetModal();
+    } else {
+      sheetPanel.style.transform = '';
+    }
+  }
+  dragZone.addEventListener('pointerup', finishDrag);
+  dragZone.addEventListener('pointercancel', finishDrag);
+})();
+
+document.getElementById('btnOpenQuickLog').onclick = () => openQuickSheet(state.dayDetail != null ? state.dayDetail : 6);
+document.getElementById('btnCloseSheet').onclick = closeSheetModal;
+sheetBackdrop.onclick = e => { if (e.target === sheetBackdrop) closeSheetModal(); };
+document.getElementById('btnSaveSheet').onclick = () => {
+  const opt = FEELING_CATALOG[state.sheetKind].find(x => x.id === state.sheetValue);
+  if (!opt) return;
+  const day = Number(document.getElementById('sheetDaySelect').value);
+  const note = document.getElementById('sheetNote').value.trim();
+  const allDay = state.sheetKind === 'mood' && document.getElementById('sheetAllDay').checked;
+  if (state.sheetEditingId) {
+    const idx = state.entries.findIndex(e => e.id === state.sheetEditingId);
+    if (idx >= 0) state.entries[idx] = { ...state.entries[idx], day, kind: state.sheetKind, value: opt.id, title: opt.title, note, allDay };
+    state.recomputed = true;
+    showToast('已更正记录并同步报告');
+  } else {
+    state.entries.push({ id: 'i-' + Date.now(), day, time: '16:30', kind: state.sheetKind, value: opt.id, title: opt.title, note, allDay, source: 'iPhone 本人记录' });
+    state.recomputed = true;
+    showToast(`已保存：${opt.title}`);
+  }
+  closeSheetModal();
+  renderAll(false);
+};
+
+/* ==================== 滚动驱动：顶栏雾化收起 & 底栏 Liquid Glass 微缩 ==================== */
+const scrollEl = document.getElementById('iphoneScroll');
+const scrollEdgeTop = document.getElementById('scrollEdgeTop');
+const tabbarDock = document.getElementById('tabbarDock');
+let prevScrollTop = 0;
+
+scrollEl.addEventListener('scroll', () => {
+  const y = scrollEl.scrollTop;
+  const inlineTitle = document.getElementById('inlineTitle');
+  scrollEdgeTop.classList.toggle('visible', y > 10);
+  if (inlineTitle) inlineTitle.classList.toggle('visible', y > 44);
+  if (y > 60 && y > prevScrollTop + 2) {
+    tabbarDock.classList.add('is-minimized');
+  } else if (y < prevScrollTop - 2 || y < 24) {
+    tabbarDock.classList.remove('is-minimized');
+  }
+  prevScrollTop = y;
+}, { passive: true });
+
+/* ==================== 主渲染与液态透镜同步 ==================== */
+function renderAll(resetScroll) {
+  renderWatch();
+  renderInlineHeader();
+  const container = document.getElementById('iphoneContent');
+  const routeLabel = document.getElementById('iphoneRouteLabel');
+  if (state.dayDetail != null) {
+    container.innerHTML = `<div class="${resetScroll ? 'fg-view-enter' : ''}">${renderDayDetail(state.dayDetail, false)}</div>`;
+    routeLabel.textContent = `单日时间线 · ${DAY_META[state.dayDetail].full}`;
+  } else if (state.tab === 'today') {
+    container.innerHTML = `<div class="${resetScroll ? 'fg-view-enter' : ''}">${renderToday()}</div>`;
+    routeLabel.textContent = '今天';
+  } else if (state.tab === 'trends') {
+    container.innerHTML = `<div class="${resetScroll ? 'fg-view-enter' : ''}">${renderTrends()}</div>`;
+    routeLabel.textContent = '趋势';
+  } else {
+    container.innerHTML = `<div class="${resetScroll ? 'fg-view-enter' : ''}">${renderInsights()}</div>`;
+    routeLabel.textContent = '洞察';
+  }
+
+  if (resetScroll) {
+    scrollEl.scrollTop = 0;
+    scrollEdgeTop.classList.remove('visible');
+    tabbarDock.classList.remove('is-minimized');
+  }
+
+  const lens = document.getElementById('tabLens');
+  const idx = TAB_INDEX[state.tab] ?? 0;
+  lens.style.transform = `translateX(${idx * 100}%)`;
+  lens.style.opacity = state.dayDetail == null ? '1' : '0.45';
+
+  document.querySelectorAll('.fg-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === state.tab && state.dayDetail == null);
+  });
+}
+
+document.querySelectorAll('.fg-tab-btn').forEach(btn => {
+  btn.onclick = () => { state.tab = btn.dataset.tab; state.dayDetail = null; state.openMenuId = null; renderAll(true); };
+});
+document.getElementById('btnDark').onclick = function () { const on = document.body.classList.toggle('fg-dark'); this.setAttribute('aria-pressed', String(on)); };
+document.getElementById('btnReduceTrans').onclick = function () { const on = document.body.classList.toggle('fg-reduce-trans'); this.setAttribute('aria-pressed', String(on)); };
+document.getElementById('btnLarge').onclick = function () { const on = document.body.classList.toggle('fg-large-type'); this.setAttribute('aria-pressed', String(on)); };
+document.getElementById('btnEmpty').onclick = function () { state.emptyHealth = !state.emptyHealth; this.setAttribute('aria-pressed', String(state.emptyHealth)); renderAll(false); };
+document.getElementById('btnReset').onclick = () => {
+  state = initialState();
+  document.getElementById('btnEmpty').setAttribute('aria-pressed', 'false');
+  document.getElementById('btnWOffline').classList.remove('active');
+  document.getElementById('btnWPage0').classList.add('active');
+  document.getElementById('btnWPage1').classList.remove('active');
+  renderAll(true);
+  showToast('已重置全部演示数据');
+};
+document.getElementById('btnWPage0').onclick = () => { state.watchPage = 0; document.getElementById('btnWPage0').classList.add('active'); document.getElementById('btnWPage1').classList.remove('active'); renderWatch(); };
+document.getElementById('btnWPage1').onclick = () => { state.watchPage = 1; document.getElementById('btnWPage1').classList.add('active'); document.getElementById('btnWPage0').classList.remove('active'); renderWatch(); };
+document.getElementById('btnWS10').onclick = () => { document.getElementById('watchShell').classList.remove('is-s5'); document.getElementById('watchModelLabel').textContent = 'Series 10'; document.getElementById('btnWS10').classList.add('active'); document.getElementById('btnWS5').classList.remove('active'); };
+document.getElementById('btnWS5').onclick = () => { document.getElementById('watchShell').classList.add('is-s5'); document.getElementById('watchModelLabel').textContent = 'Series 5 (40mm)'; document.getElementById('btnWS5').classList.add('active'); document.getElementById('btnWS10').classList.remove('active'); };
+document.getElementById('btnWOffline').onclick = function () { state.watchOffline = !state.watchOffline; this.classList.toggle('active', state.watchOffline); this.textContent = state.watchOffline ? '手表离线中（点此重连）' : '模拟手表离线'; renderWatch(); };
+
+renderAll(true);
+</script>
+</body>
+</html>
