@@ -1,0 +1,192 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F60000000000000000000001 /* FeelGoodApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000011; };
+		F60000000000000000000002 /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000012; };
+		F60000000000000000000003 /* FeelingEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000013; };
+		F60000000000000000000004 /* FeelingJournal in Frameworks */ = {isa = PBXBuildFile; productRef = F60000000000000000000042; };
+		F60000000000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000015; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		F60000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeelGoodApp.swift; sourceTree = "<group>"; };
+		F60000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalView.swift; sourceTree = "<group>"; };
+		F60000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeelingEditor.swift; sourceTree = "<group>"; };
+		F60000000000000000000014 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = FeelGood.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F60000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F60000000000000000000021 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (F60000000000000000000004,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F60000000000000000000022 = {
+			isa = PBXGroup;
+			children = (F60000000000000000000023, F60000000000000000000024,);
+			sourceTree = "<group>";
+		};
+		F60000000000000000000023 = {
+			isa = PBXGroup;
+			children = (F60000000000000000000011, F60000000000000000000012, F60000000000000000000013, F60000000000000000000015,);
+			path = App;
+			sourceTree = "<group>";
+		};
+		F60000000000000000000024 = {
+			isa = PBXGroup;
+			children = (F60000000000000000000014,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F60000000000000000000025 /* FeelGood */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F60000000000000000000032;
+			buildPhases = (F60000000000000000000027, F60000000000000000000021, F60000000000000000000028,);
+			buildRules = ();
+			dependencies = ();
+			name = FeelGood;
+			packageProductDependencies = (F60000000000000000000042,);
+			productName = FeelGood;
+			productReference = F60000000000000000000014;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F60000000000000000000026 = {
+			isa = PBXProject;
+			buildConfigurationList = F60000000000000000000031;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = ("zh-Hans", Base,);
+			mainGroup = F60000000000000000000022;
+			packageReferences = (F60000000000000000000041,);
+			productRefGroup = F60000000000000000000024;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (F60000000000000000000025,);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F60000000000000000000027 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (F60000000000000000000001, F60000000000000000000002, F60000000000000000000003,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F60000000000000000000028 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (F60000000000000000000005,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		F60000000000000000000033 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		F60000000000000000000034 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		F60000000000000000000035 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "好状态";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.qipeijun.feelgood;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F60000000000000000000036 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "好状态";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.qipeijun.feelgood;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F60000000000000000000031 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F60000000000000000000033, F60000000000000000000034,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F60000000000000000000032 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F60000000000000000000035, F60000000000000000000036,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F60000000000000000000041 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F60000000000000000000042 = {
+			isa = XCSwiftPackageProductDependency;
+			package = F60000000000000000000041;
+			productName = FeelingJournal;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F60000000000000000000026;
+}

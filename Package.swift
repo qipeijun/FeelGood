@@ -1,0 +1,12 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "FeelGood",
+    platforms: [.macOS(.v14), .iOS(.v17)],
+    products: [.library(name: "FeelingJournal", targets: ["FeelingJournal"])],
+    targets: [
+        .target(name: "FeelingJournal"),
+        .testTarget(name: "FeelingJournalTests", dependencies: ["FeelingJournal"])
+    ]
+)
