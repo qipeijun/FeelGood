@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>好状态 · 核心流程评审</title>
+<style>
+*{box-sizing:border-box}body{--page:#e7ece7;--paper:#fafaf6;--ink:#18392e;--muted:#53685e;--rule:#cbd5cd;--soft:#e2ede4;--accent:#2b6952;margin:0;background:var(--page);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}body.dark{--page:#13201a;--paper:#1b2b23;--ink:#ebf3eb;--muted:#b5c6bb;--rule:#46584e;--soft:#31493c;--accent:#a1d9b5;color-scheme:dark}
+header,main{max-width:880px;margin:auto;padding:20px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}main{display:grid;grid-template-columns:minmax(210px,290px) minmax(0,460px);justify-content:center;align-items:start;gap:36px}h1{font-size:34px;letter-spacing:-1px;margin:6px 0 18px}h2{font-size:24px;line-height:1.4;margin:10px 0}p{margin:8px 0}small,.muted{color:var(--muted)}button{background:transparent;color:inherit;font:inherit;border:0;cursor:pointer;min-height:44px;border-radius:10px;padding:7px 11px}button:hover,button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.phone{background:var(--paper);border:1px solid var(--rule);border-radius:32px;padding:28px 24px 14px;min-height:570px;display:flex;flex-direction:column}.phone article{flex:1}.watch{background:#101714;color:#f4faf6;border:7px solid #49564f;border-radius:44px;padding:22px 16px;margin-top:8px}.watch small{color:#b9cbbf}.watch button{background:#283b31;width:100%;margin:3px 0}.watch button[aria-pressed=true]{background:#d1e9d7;color:#172e21}.watch h2{font-size:22px}.watch footer{border-top:1px solid #44564a;margin-top:14px;padding-top:10px;font-size:14px}.listbtn,.event{display:block;width:100%;text-align:left;border-radius:0;border-bottom:1px solid var(--rule);padding:13px 2px}.panel{background:var(--soft);border-radius:16px;padding:14px;margin:14px 0}.pill,nav button[aria-current=page]{background:var(--soft);color:var(--accent);font-weight:650}nav{margin-top:20px;border-top:1px solid var(--rule);padding-top:10px}nav button{flex:1}.grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.grid button{min-width:0;padding:3px 0}.grid .valid{font-weight:bold;text-decoration:underline;color:var(--accent)}.grid .other{color:var(--muted);padding:8px 0} @media(max-width:660px){main{grid-template-columns:1fr;gap:24px;padding:12px}.watchSide{max-width:300px;width:100%;margin:auto}.phone{width:100%;max-width:460px;margin:auto}}
+</style>
+<header><b>好状态 FeelGood</b><small>交互评审 · 模拟数据</small><button id="theme">切换深色</button></header>
+<main><aside class="watchSide"><small>Apple Watch · 场景回放</small><section class="watch"><small>12月9日 周三 · 15:20</small><h2>此刻压力</h2><div id="choices"></div><p id="saved" aria-live="polite"></p><footer id="watchSleep"></footer></section></aside>
+<section class="phone"><small>iPhone · 12月13日 周日　20:30</small><article id="screen"></article><nav aria-label="主要页面"></nav></section></main>
+<script>
+const days=['周一','周二','周三','周四','周五','周六','周日'];
+const nights=[370,425,380,null,450,null,435];
+const pressure=['偏高',null,'偏高','一般','一般',null,'较低'];
+const options=['较低','一般','偏高'];
+let tab='洞察', selected=null, confirmed=false, watchChanged=false;
+const el=id=>document.getElementById(id);
+const duration=m=>Math.floor(m/60)+'小时'+(m%60)+'分';
+function openTab(name){tab=name;selected=null;render()}
+function openDay(i){selected=i;render()}
+function savePressure(value){pressure[2]=value;watchChanged=true;render()}
+function confirmNap(){confirmed=true;render()}
+function sleepTotal(){return duration(nights[6]+(confirmed?40:0))}
+function week(){
+ const pairs=days.map((day,i)=>({day,i,m:nights[i],p:pressure[i]})).filter(r=>r.m!==null&&r.p!==null);
+ const short=pairs.slice().sort((a,b)=>a.m-b.m).slice(0,2);
+ const high=short.filter(r=>r.p==='偏高').length;
+ const summary=high===2?'睡得较短的两天，你都记了压力偏高。':'睡得较短的两天，有'+high+'天记了压力偏高。';
+ return '<h1>本周回顾</h1><small>12月7日 — 13日</small><h2>'+summary+'</h2><p class="muted">7 天中有 '+pairs.length+' 天同时记录了夜间睡眠和下午压力。</p><div class="row"><small>日期</small><small>主睡眠 ／ 自报压力</small></div>'+pairs.map(r=>'<button class="listbtn" onclick="openDay('+r.i+')"><span class="row"><b>'+r.day+'</b><span>'+duration(r.m)+'　'+r.p+' ›</span></span></button>').join('')
+}
+function today(){
+ return '<h1>今天</h1><p>下午记下的压力较低。</p><section class="panel"><small>已确认的全天睡眠</small><h2>'+sleepTotal()+'</h2><p>主睡眠 '+duration(nights[6])+'</p>'+(confirmed?'<p>午睡 40 分钟 · 已确认</p>':'<p>13:20–14:00 · 疑似午睡 40 分钟</p><button class="pill" onclick="confirmNap()">确认这次午睡</button>')+'</section><button class="listbtn" onclick="openTab(\'洞察\')">查看本周回顾 ›</button><button class="listbtn" onclick="openDay(6)">今天的时间线 ›</button>'
+}
+function calendar(){
+ const cells=Array.from({length:31},(_,n)=>{const date=n+1;return date>=7&&date<=13?'<button class="valid" onclick="openDay('+(date-7)+')" aria-label="查看12月'+date+'日">'+date+'</button>':'<span class="other">'+date+'</span>'});
+ return '<h1>状态日历</h1><h2>2026 年 12 月</h2><p class="muted">选择 7–13 日，回看本周记录。</p><div class="grid">'+['一','二','三','四','五','六','日'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'+cells.join('')+'</div>'
+}
+function timeline(i){
+ const entries=[];
+ if(nights[i]!==null)entries.push(['早晨','主睡眠 '+duration(nights[i]),'Apple Watch']);
+ if(i===2)entries.push(['07:15','体重 72.4 kg','Keep']);
+ if(i===6)entries.push(['13:20','午睡 40 分钟',confirmed?'本人已确认':'补充检测 · 待确认']);
+ if(pressure[i])entries.push([i===2?'15:20':'下午','自觉压力 · '+pressure[i],'本人记录'+(i===2?' · “开会前有点紧张”':'')]);
+ if(i===2)entries.push(['18:10','散步 22 分钟','Apple Watch']);
+ return '<button onclick="openTab(tab)">‹ 返回'+tab+'</button><h1>12月'+(7+i)+'日 '+days[i]+'</h1>'+entries.map(([time,title,source])=>'<section class="event"><small>'+time+'</small><p><b>'+title+'</b></p><small>'+source+'</small></section>').join('')+(entries.length?'':'<p class="muted">当天暂无可回顾的记录。</p>')
+}
+function render(){
+ el('choices').innerHTML=options.map(v=>'<button aria-pressed="'+(pressure[2]===v)+'" onclick="savePressure(\''+v+'\')">'+v+(pressure[2]===v?' ✓':'')+'</button>').join('');
+ el('saved').textContent=watchChanged?'已更新周三 15:20 的记录':'周三已记录 · 可点选修改';
+ el('watchSleep').textContent='周日睡眠预览 · '+sleepTotal()+(confirmed?'（含已确认午睡）':'（午睡待确认）');
+ el('screen').innerHTML=selected!==null?timeline(selected):tab==='洞察'?week():tab==='趋势'?calendar():today();
+ document.querySelector('nav').innerHTML=['今天','趋势','洞察'].map(t=>'<button aria-current="'+(tab===t?'page':'false')+'" onclick="openTab(\''+t+'\')">'+t+'</button>').join('')
+}
+el('theme').onclick=()=>{const dark=document.body.classList.toggle('dark');el('theme').textContent=dark?'切换浅色':'切换深色'};
+render();
+</script></html>
