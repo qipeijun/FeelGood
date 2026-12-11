@@ -36,6 +36,7 @@ struct JournalView: View {
                     timeline(for: Date())
                 }
                 .navigationTitle("今天")
+                .modifier(UpdateToolbar())
             }
             .tabItem { Label("今天", systemImage: "sun.max") }
             .tag(Tab.today)

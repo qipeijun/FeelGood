@@ -6,6 +6,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F60000000000000000000091 = {isa = PBXBuildFile; fileRef = F60000000000000000000090; };
 		F60000000000000000000001 /* FeelGoodApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000011; };
 		F60000000000000000000002 /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000012; };
 		F60000000000000000000003 /* FeelingEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000013; };
@@ -14,6 +15,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F60000000000000000000090 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateToolbar.swift; sourceTree = "<group>"; };
 		F60000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeelGoodApp.swift; sourceTree = "<group>"; };
 		F60000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalView.swift; sourceTree = "<group>"; };
 		F60000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeelingEditor.swift; sourceTree = "<group>"; };
@@ -38,7 +40,7 @@
 		};
 		F60000000000000000000023 = {
 			isa = PBXGroup;
-			children = (F60000000000000000000011, F60000000000000000000012, F60000000000000000000013, F60000000000000000000015,);
+			children = (F60000000000000000000090, F60000000000000000000011, F60000000000000000000012, F60000000000000000000013, F60000000000000000000015,);
 			path = App;
 			sourceTree = "<group>";
 		};
@@ -86,7 +88,7 @@
 		F60000000000000000000027 = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (F60000000000000000000001, F60000000000000000000002, F60000000000000000000003,);
+			files = (F60000000000000000000091, F60000000000000000000001, F60000000000000000000002, F60000000000000000000003,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
@@ -130,7 +132,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "好状态";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.qipeijun.feelgood;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -148,7 +150,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "好状态";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.qipeijun.feelgood;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
