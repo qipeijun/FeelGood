@@ -1,0 +1,64 @@
+name: 手动打包 iPhone
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号（例如 0.2.0，留空沿用所选分支的工程版本）
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译未签名的真机应用
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          settings=(CODE_SIGNING_ALLOWED=NO "CURRENT_PROJECT_VERSION=$((GITHUB_RUN_NUMBER + 1))")
+          if [[ -n "$VERSION" ]]; then
+            if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+              echo "::error::版本号请填写两段或三段数字，例如 0.2.0"
+              exit 1
+            fi
+            settings+=("MARKETING_VERSION=$VERSION")
+          fi
+          xcodebuild -project FeelGood.xcodeproj -scheme FeelGood \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" "${settings[@]}" build
+
+      - name: 打包并核对 IPA
+        id: ipa
+        run: |
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/FeelGood.app"
+          plist="$app/Info.plist"
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")
+          build=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$plist")
+          executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
+          test -x "$app/$executable"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$plist")" = iPhoneOS
+          name="FeelGood-$version-$build-unsigned"
+          cd "$RUNNER_TEMP"
+          mkdir -p Payload
+          ditto "$app" Payload/FeelGood.app
+          ditto -c -k --norsrc --keepParent Payload "$name.ipa"
+          unzip -tq "$name.ipa"
+          unzip -Z1 "$name.ipa" "Payload/FeelGood.app/$executable"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: 上传到本次运行的 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.ipa.outputs.name }}
+          path: ${{ runner.temp }}/${{ steps.ipa.outputs.name }}.ipa
+          if-no-files-found: error
+          compression-level: 0
