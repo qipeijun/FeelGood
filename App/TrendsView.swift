@@ -537,15 +537,27 @@ private struct TrendPanel: View {
         }.font(.caption)
     }
 
+    private var weightReadings: [HealthReading] {
+        var readings: [HealthReading] = []
+        for day in plot.days {
+            for reading in data.dayIndex.readings(on: day, calendar: calendar)
+                where reading.metric == .weight && reading.date <= analysis.index.now {
+                readings.append(reading)
+            }
+        }
+        return readings.sorted { $0.date < $1.date }
+    }
+
     private var weight: some View {
-        let readings = plot.days.flatMap { data.dayIndex.readings(on: $0, calendar: calendar) }
-            .filter { $0.metric == .weight && $0.date <= analysis.index.now }
-            .sorted { $0.date < $1.date }
+        let readings = weightReadings
         let selected = readings.first { $0.id == selectedWeight }
         let month = analysis.trend[.month]?[.weight]?.previous.reference.average
-        let lines = analysis.weightLines[comparison.period] ?? []
-        let means = lines.flatMap(\.points)
-        let values = readings.map(\.value) + means.map(\.average) + [month].compactMap { $0 }
+        let lines: [WeightTrendLine] = analysis.weightLines[comparison.period] ?? []
+        var values: [Double] = readings.map { $0.value }
+        for line in lines {
+            values.append(contentsOf: line.points.map { $0.average })
+        }
+        if let month { values.append(month) }
         let lower = values.min() ?? 0
         let upper = values.max() ?? lower
         let pad = max(0.5, (upper - lower) * 0.15)
