@@ -160,7 +160,7 @@ struct InsightsView: View {
             .padding(.top, 4)
             .padding(.bottom, 36)
         }
-        .background(FGAtmosphereBackdrop(tint: FGTheme.brand))
+        .background(FGSatinBackdrop())
         .navigationTitle("洞察")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {

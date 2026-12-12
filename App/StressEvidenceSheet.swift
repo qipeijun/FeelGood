@@ -172,7 +172,7 @@ struct StressEvidenceSheet: View {
                                             noteText = tag
                                         }
                                         .font(.caption.weight(.medium))
-                                        .foregroundStyle(noteText == tag ? Color.white : Color.primary)
+                                        .foregroundStyle(noteText == tag ? FGTheme.onBrand : Color.primary)
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 6)
                                         .background(Capsule().fill(noteText == tag ? FGTheme.brand : FGTheme.surfaceSubtle))

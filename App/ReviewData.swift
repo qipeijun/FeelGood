@@ -25,7 +25,22 @@ final class ReviewData {
     private(set) var healthFailed = false
     private(set) var storageFailed = false
 
-    private var needsRefresh = false
+    private var pendingStart: Date?
+    private(set) var revision = 0
+    private(set) var analysis: ReviewAnalysis?
+
+    func analyze(entries: [FeelingEntry], calendar: Calendar, trendDate: Date, reportDate: Date) async {
+        let inputRevision = revision
+        let health = allHealth
+        let naps = self.naps
+        let now = Date()
+        let result = await Task.detached(priority: .userInitiated) {
+            ReviewAnalysis(health: health, naps: naps, entries: entries, calendar: calendar,
+                           now: now, trendDate: trendDate, reportDate: reportDate)
+        }.value
+        guard !Task.isCancelled, inputRevision == revision else { return }
+        analysis = result
+    }
     private var loadedStart: Date?
     private var lastLoadedAt: Date?
     private var observerDirty = false
@@ -61,9 +76,7 @@ final class ReviewData {
             hasCompletedInitialLoad = true
             return
         }
-        let start = calendar.date(byAdding: .year, value: -1, to: calendar.startOfDay(for: date)) ?? date
-        // 为一年趋势首日的七日均值保留前六个自然日。
-        let requiredStart = calendar.date(byAdding: .day, value: -6, to: start) ?? start
+        let requiredStart = HealthReview.requiredStart(for: date, calendar: calendar)
 
         let coversRequiredRange = loadedStart.map { $0 <= requiredStart } ?? false
         let withinCooldown = lastLoadedAt.map { Date().timeIntervalSince($0) < cooldownSeconds } ?? false
@@ -71,9 +84,9 @@ final class ReviewData {
             return
         }
 
-        let targetStart = loadedStart.map { min($0, requiredStart) } ?? requiredStart
+        var targetStart = min(loadedStart ?? requiredStart, requiredStart)
         guard !loading else {
-            needsRefresh = true
+            pendingStart = min(pendingStart ?? targetStart, targetStart)
             return
         }
         loading = true
@@ -83,14 +96,15 @@ final class ReviewData {
         }
 
         repeat {
-            needsRefresh = false
+            targetStart = min(pendingStart ?? targetStart, targetStart)
+            pendingStart = nil
             observerDirty = false
-            let currentManual = manual
-            let currentNaps = naps
             let hk = healthKit
             let cacheStore = snapshotFile
             do {
                 let loaded = try await hk.load(from: targetStart, to: Date(), calendar: calendar)
+                let currentManual = manual
+                let currentNaps = naps
                 // 在后台线程完成合并去重、睡眠区间索引与按日哈希索引，主线程只做原子赋值。
                 let built = await Task.detached(priority: .userInitiated) {
                     let combined = HealthReview(
@@ -104,9 +118,15 @@ final class ReviewData {
                 }.value
 
                 health = loaded
-                allHealth = built.0
-                sleepIndex = built.1
-                dayIndex = built.2
+                if currentManual == manual && currentNaps == naps {
+                    allHealth = built.0
+                    sleepIndex = built.1
+                    dayIndex = built.2
+                    revision += 1
+                } else {
+                    // 后台建索引时用户仍可更正或删除记录，以最新本机数据为准。
+                    rebuildLocalIndexes(calendar: calendar)
+                }
                 loadedStart = targetStart
                 lastLoadedAt = Date()
                 hasLocalSnapshot = !loaded.sleep.isEmpty || !loaded.readings.isEmpty || !loaded.workouts.isEmpty
@@ -120,7 +140,7 @@ final class ReviewData {
             } catch {
                 healthFailed = true
             }
-        } while needsRefresh
+        } while pendingStart != nil
     }
 
     func authorize(calendar: Calendar) async {
@@ -168,6 +188,7 @@ final class ReviewData {
             try napFile.save(updated)
             naps = updated
             sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated)
+            revision += 1
             Diagnostics.event("午睡保存或确认", batch: UUID(), count: 1)
         } catch {
             Diagnostics.failure("午睡保存失败", batch: UUID(), error: error)
@@ -181,6 +202,7 @@ final class ReviewData {
         try napFile.save(updated)
         naps = updated
         sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated)
+        revision += 1
     }
 
     func saveReading(_ reading: HealthReading, calendar: Calendar = .current) throws {
@@ -213,6 +235,7 @@ final class ReviewData {
         allHealth = combined
         sleepIndex = SleepReview(samples: combined.sleep, naps: naps)
         dayIndex = HealthDayIndex(health: combined, calendar: calendar)
+        revision += 1
     }
 }
 #endif

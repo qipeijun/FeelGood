@@ -69,7 +69,7 @@ struct StressReportView: View {
             .padding(.top, 6)
             .padding(.bottom, 36)
         }
-        .background(FGAtmosphereBackdrop(tint: FGTheme.cardiacRose))
+        .background(FGSatinBackdrop())
         .navigationTitle("压力报告")
         .navigationBarTitleDisplayMode(.large)
     }

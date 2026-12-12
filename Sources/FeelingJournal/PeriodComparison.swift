@@ -1,0 +1,194 @@
+import Foundation
+
+public enum ComparisonMetric: CaseIterable, Hashable, Sendable {
+    case weight // 体重
+    case steps // 每日步数
+    case sleep // 睡眠总时长
+    case hrv // 心率变异性
+    case restingHeartRate // 静息心率
+    case goodMood // 好心情日占心情记录日比例
+    case highPressure // 高压力日占自觉压力记录日比例
+
+    public var unit: String {
+        switch self {
+        case .weight: "kg"
+        case .steps: "步"
+        case .sleep: "秒"
+        case .hrv: "ms"
+        case .restingHeartRate: "次/分"
+        case .goodMood, .highPressure: "%"
+        }
+    }
+}
+
+public enum ComparisonPeriod: CaseIterable, Hashable, Sendable {
+    case week // 周一开始的自然周
+    case month // 自然月
+    case quarter // 连续 90 天
+    case year // 自然年
+}
+
+public struct ComparisonSample: Equatable, Sendable {
+    public let days: Range<Date>
+    public let totalDays: Int
+    public let validDays: Int
+    public let average: Double?
+}
+
+public struct ComparisonChange: Equatable, Sendable {
+    public let label: String
+    public let reference: ComparisonSample
+    public let difference: Double?
+    public let percent: Double?
+    public let isImprovement: Bool?
+}
+
+public struct PeriodComparison: Equatable, Sendable {
+    public let metric: ComparisonMetric
+    public let period: ComparisonPeriod
+    public let current: ComparisonSample
+    public let previous: ComparisonChange
+    public let secondary: ComparisonChange
+}
+
+public struct PeriodComparisonIndex: Sendable {
+    public let now: Date
+    public let calendar: Calendar
+    private var values: [ComparisonMetric: [Date: Double]] = [:]
+
+    public init(health: HealthReview, entries: [FeelingEntry], naps: [Nap] = [], now: Date, calendar: Calendar) {
+        self.now = now
+        self.calendar = calendar
+        let daily = Dictionary(grouping: health.readings.filter { $0.date <= now }) {
+            calendar.startOfDay(for: $0.date)
+        }
+        for (day, readings) in daily {
+            for (metric, group) in Dictionary(grouping: readings, by: \.metric) {
+                switch metric {
+                case .steps:
+                    values[.steps, default: [:]][day] = group.reduce(0) { $0 + $1.value }
+                case .weight:
+                    values[.weight, default: [:]][day] = group.min {
+                        $0.date == $1.date ? $0.id < $1.id : $0.date < $1.date
+                    }?.value
+                case .restingHeartRate, .hrv:
+                    let key: ComparisonMetric = metric == .hrv ? .hrv : .restingHeartRate
+                    values[key, default: [:]][day] = group.reduce(0) { $0 + $1.value } / Double(group.count)
+                case .bodyFat, .heartRate: break
+                }
+            }
+        }
+        let samples = health.sleep.filter { $0.end <= now }
+        let naps = naps.filter { $0.end <= now }
+        let sleep = SleepReview(samples: samples, naps: naps)
+        for day in Set((samples.map(\.end) + naps.map(\.end)).map(calendar.startOfDay(for:))) {
+            values[.sleep, default: [:]][day] = sleep.day(day, calendar: calendar).totalDuration
+        }
+        // 全天心情优先；同类即时感受以最后一次为准。
+        var latest: [UUID: FeelingEntry] = [:]
+        for entry in entries where entry.recordedAt <= now {
+            if let previous = latest[entry.id], previous.recordedAt > entry.recordedAt { continue }
+            latest[entry.id] = entry
+        }
+        let reports = latest.values.filter { $0.occurredAt <= now }.sorted {
+            if $0.occurredAt == $1.occurredAt && $0.recordedAt == $1.recordedAt {
+                return $0.id.uuidString < $1.id.uuidString
+            }
+            return $0.occurredAt == $1.occurredAt ? $0.recordedAt < $1.recordedAt : $0.occurredAt < $1.occurredAt
+        }
+        for (day, group) in Dictionary(grouping: reports, by: { calendar.startOfDay(for: $0.occurredAt) }) {
+            let moods = group.filter { $0.feeling.descriptor.kind == .mood }
+            if let mood = moods.last(where: { $0.allDay == true }) ?? moods.last {
+                values[.goodMood, default: [:]][day] = [.happy, .veryHappy].contains(mood.feeling) ? 100 : 0
+            }
+            if let pressure = group.last(where: { $0.feeling.descriptor.kind == .pressure }) {
+                values[.highPressure, default: [:]][day] = pressure.feeling == .pressureHigh ? 100 : 0
+            }
+        }
+    }
+
+    /// 图表原始日值保留当天进行中的步数。
+    public func value(_ metric: ComparisonMetric, on day: Date) -> Double? {
+        values[metric]?[calendar.startOfDay(for: day)]
+    }
+
+    func sample(_ metric: ComparisonMetric, days: Range<Date>) -> ComparisonSample {
+        let today = calendar.startOfDay(for: now)
+        let stop = metric == .steps ? today : calendar.date(byAdding: .day, value: 1, to: today)!
+        let end = max(days.lowerBound, min(days.upperBound, stop))
+        let count = calendar.dateComponents([.day], from: days.lowerBound, to: end).day!
+        let valid = (0..<count).compactMap { offset in
+            values[metric]?[calendar.date(byAdding: .day, value: offset, to: days.lowerBound)!]
+        }
+        let average = valid.isEmpty ? nil : valid.reduce(0, +) / Double(valid.count)
+        return ComparisonSample(days: days.lowerBound..<end, totalDays: count,
+                                validDays: valid.count, average: average)
+    }
+
+    public func comparison(_ metric: ComparisonMetric, period: ComparisonPeriod,
+                           containing date: Date, minimumDays: Int = 1) -> PeriodComparison {
+        let year = calendar.dateInterval(of: .year, for: date)!
+        func offset(_ date: Date, _ component: Calendar.Component, _ count: Int) -> Date {
+            calendar.date(byAdding: component, value: count, to: date)!
+        }
+        let current: ComparisonSample
+        let prior: Range<Date>
+        let label: String
+        switch period {
+        case .week:
+            var weekCalendar = calendar
+            weekCalendar.firstWeekday = 2
+            let week = weekCalendar.dateInterval(of: .weekOfYear, for: date)!
+            current = sample(metric, days: week.start..<week.end)
+            prior = offset(week.start, .day, -7)..<week.start
+            label = "较上周"
+        case .month:
+            let month = calendar.dateInterval(of: .month, for: date)!
+            current = sample(metric, days: month.start..<month.end)
+            prior = offset(month.start, .month, -1)..<month.start
+            label = "较上月"
+        case .quarter:
+            let last = calendar.startOfDay(for: date)
+            let end = metric == .steps && calendar.isDate(date, inSameDayAs: now) ? last : offset(last, .day, 1)
+            let start = offset(end, .day, -90)
+            current = sample(metric, days: start..<end)
+            prior = offset(start, .day, -90)..<start
+            label = "较前90天"
+        case .year:
+            current = sample(metric, days: year.start..<year.end)
+            // 对齐最后纳入日，避免闰年 2 月 28 日的下一天回推后改变覆盖。
+            let start = offset(year.start, .year, -1)
+            let last = offset(current.days.upperBound, .day, -1)
+            let end = current.days.isEmpty ? start : offset(offset(last, .year, -1), .day, 1)
+            prior = start..<end
+            label = "较去年同期"
+        }
+
+        func change(_ label: String, _ range: Range<Date>) -> ComparisonChange {
+            let reference = sample(metric, days: range)
+            guard current.validDays >= minimumDays, reference.validDays >= minimumDays,
+                  let value = current.average, let base = reference.average else {
+                return ComparisonChange(label: label, reference: reference, difference: nil,
+                                        percent: nil, isImprovement: nil)
+            }
+            let difference = value - base
+            let percent = base == 0 ? nil : difference / base * 100
+            let improvement: Bool? = switch metric {
+            case .weight: nil
+            case .highPressure, .restingHeartRate: difference < 0
+            default: difference > 0
+            }
+            return ComparisonChange(label: label, reference: reference, difference: difference,
+                                    percent: percent?.isFinite == true ? percent : nil,
+                                    isImprovement: difference == 0 ? nil : improvement)
+        }
+        let secondary: ComparisonChange
+        if period == .week || period == .month {
+            secondary = change("较今年均", year.start..<min(year.end, current.days.upperBound))
+        } else {
+            secondary = change("较年初首月", year.start..<offset(year.start, .month, 1))
+        }
+        return PeriodComparison(metric: metric, period: period, current: current,
+                                previous: change(label, prior), secondary: secondary)
+    }
+}

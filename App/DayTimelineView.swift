@@ -73,7 +73,7 @@ struct DayTimelineView: View {
                     .padding(.top, 4)
                     .padding(.bottom, 36)
             }
-            .background(FGAtmosphereBackdrop(tint: FGTheme.brand))
+            .background(FGSatinBackdrop())
             .navigationTitle(selectedDate.formatted(.dateTime.month().day().weekday()))
             .navigationBarTitleDisplayMode(.large)
             .sensoryFeedback(.selection, trigger: selectionTick)
@@ -205,12 +205,12 @@ struct DayTimelineView: View {
                                 HStack(spacing: 3) {
                                     if hasSleep {
                                         Circle()
-                                            .fill(isSelected ? Color.white.opacity(0.85) : FGTheme.sleepCore)
+                                            .fill(isSelected ? FGTheme.onBrand.opacity(0.85) : FGTheme.sleepCore)
                                             .frame(width: 4.5, height: 4.5)
                                     }
                                     if hasFeeling {
                                         Circle()
-                                            .fill(isSelected ? Color.white : FGTheme.feelingCoral)
+                                            .fill(isSelected ? FGTheme.onBrand : FGTheme.feelingCoral)
                                             .frame(width: 4.5, height: 4.5)
                                     }
                                 }
@@ -218,7 +218,7 @@ struct DayTimelineView: View {
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 7)
-                            .foregroundStyle(isSelected ? Color.white : (isFuture ? Color.secondary.opacity(0.45) : Color.primary))
+                            .foregroundStyle(isSelected ? FGTheme.onBrand : (isFuture ? Color.secondary.opacity(0.45) : Color.primary))
                             .background(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                                     .fill(isSelected ? FGTheme.brand : Color.clear)
@@ -284,7 +284,7 @@ struct DayTimelineView: View {
                     .multilineTextAlignment(.center)
                 Button("补记这一天的感受") { addFeeling(selectedDate) }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(FGTheme.onBrand)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
                     .background(Capsule().fill(FGTheme.brand))
@@ -378,7 +378,7 @@ struct DayTimelineView: View {
                         if nap.status == .pending {
                             Button("确认") { confirmNap(nap) }
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(FGTheme.onBrand)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 4)
                                 .background(Capsule().fill(FGTheme.brand))

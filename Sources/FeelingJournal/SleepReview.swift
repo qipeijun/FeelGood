@@ -101,11 +101,7 @@ public struct SleepReview: Sendable {
             guard let end = $0.last?.end else { return false }
             return calendar.isDate(end, inSameDayAs: date)
         }
-        // 将跨午夜或中午前开始的最长片段作为主睡眠，白天其余片段单列。
-        let main = sessions.filter {
-            guard let start = $0.first?.start, let end = $0.last?.end else { return false }
-            return !calendar.isDate(start, inSameDayAs: end) || calendar.component(.hour, from: start) < 12
-        }.max { Self.duration($0) < Self.duration($1) }
+        let main = Self.mainSession(in: sessions, calendar: calendar)
         let localNaps = naps.filter { nap in
             guard nap.start < nap.end && calendar.isDate(nap.end, inSameDayAs: date) else { return false }
             return nap.status == .confirmed || (calendar.isDate(nap.start, inSameDayAs: nap.end) &&
@@ -126,6 +122,28 @@ public struct SleepReview: Sendable {
             totalDuration: total.isEmpty ? nil : totalDuration,
             samples: observed, naps: localNaps
         )
+    }
+
+    // 将跨午夜或中午前开始的最长片段作为主睡眠，白天其余片段单列。
+    private static func mainSession(in sessions: [[DateInterval]], calendar: Calendar) -> [DateInterval]? {
+        sessions.filter {
+            guard let start = $0.first?.start, let end = $0.last?.end else { return false }
+            return !calendar.isDate(start, inSameDayAs: end) || calendar.component(.hour, from: start) < 12
+        }.max { duration($0) < duration($1) }
+    }
+
+    /// 以同一次主睡眠为分母，跨来源同分期重叠区间只算一次。
+    func mainStages(on date: Date, calendar: Calendar) -> (duration: TimeInterval, deep: Double?, rem: Double?)? {
+        let night = sessions.filter { $0.last.map { calendar.isDate($0.end, inSameDayAs: date) } == true }
+        guard let main = Self.mainSession(in: night, calendar: calendar), let end = main.last?.end else { return nil }
+        let total = Self.duration(main)
+        func ratio(_ phase: SleepPhase) -> Double? {
+            let spans = samples.filter { $0.wakeTime == end && $0.sample.phase == phase }
+                .map { DateInterval(start: $0.sample.start, end: $0.sample.end) }
+            guard !spans.isEmpty else { return nil }
+            return Self.duration(Self.union(spans)) / total
+        }
+        return (total, ratio(.deep), ratio(.rem))
     }
 
     private func uncoveredNap(start: Date, end: Date) -> [DateInterval] {

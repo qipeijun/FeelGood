@@ -119,6 +119,13 @@ public struct HealthSnapshotCache: Codable, Equatable, Sendable {
 }
 
 public struct HealthReview: Sendable {
+    /// 去年同期需要从上一自然年年初读取，另为首日的七日体重均线保留六天。
+    public static func requiredStart(for date: Date, calendar: Calendar) -> Date {
+        let year = calendar.dateInterval(of: .year, for: date)?.start ?? calendar.startOfDay(for: date)
+        let previous = calendar.date(byAdding: .year, value: -1, to: year) ?? year
+        return calendar.date(byAdding: .day, value: -6, to: previous) ?? previous
+    }
+
     public let sleep: [SleepSample]
     public let readings: [HealthReading]
     public let workouts: [WorkoutReading]

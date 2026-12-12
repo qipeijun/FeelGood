@@ -46,7 +46,7 @@ struct StressCalibrationView: View {
             .padding(.top, 6)
             .padding(.bottom, 36)
         }
-        .background(FGAtmosphereBackdrop(tint: FGTheme.brand))
+        .background(FGSatinBackdrop())
         .navigationTitle("两周校准")
         .navigationBarTitleDisplayMode(.large)
         .alert("提前退出本次两周校准？", isPresented: $showExitConfirm) {

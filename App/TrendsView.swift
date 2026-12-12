@@ -150,7 +150,7 @@ struct TrendsView: View {
             .padding(.top, 4)
             .padding(.bottom, 36)
         }
-        .background(FGAtmosphereBackdrop(tint: axis.tint))
+        .background(FGSatinBackdrop())
         .navigationTitle("趋势")
         .navigationBarTitleDisplayMode(.large)
         .sensoryFeedback(.selection, trigger: selectionTick)
@@ -316,7 +316,7 @@ struct TrendsView: View {
                                 Text("\(cell.dayNumber)")
                                     .font(.system(size: 13, weight: .semibold))
                                     .monospacedDigit()
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(feeling == .happy ? FGTheme.onBrand : Color.white)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 34)
                                     .background(Circle().fill(FGTheme.color(for: feeling)))

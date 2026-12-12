@@ -90,7 +90,7 @@ struct UpdateToolbar: ViewModifier {
                                     Link(destination: latest.url) {
                                         Text("下载未签名 IPA")
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.white)
+                                            .foregroundStyle(FGTheme.onBrand)
                                             .padding(.horizontal, 14)
                                             .padding(.vertical, 8)
                                             .background(Capsule().fill(FGTheme.brand))

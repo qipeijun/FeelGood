@@ -2,7 +2,7 @@
 import SwiftUI
 import FeelingJournal
 
-/// iPhone 应用根壳：三标签原生导航、跨页统一单日时间线推入、原生顶栏快记与按需数据同步编排。
+/// 三个独立导航栈共用悬浮导航、快记入口和数据同步。
 struct JournalView: View {
     let journal: FeelingJournal
     let data: ReviewData
@@ -24,8 +24,19 @@ struct JournalView: View {
 
     @State private var reportDate = Date()
     @State private var reportPeriod: InsightPeriod = .week
-    @State private var activeDayDate = Date()
+    @State private var dayDates: [Tab: Date] = [:]
     @State private var currentDayAnchor = Calendar.current.startOfDay(for: Date())
+
+    private var activeDayDate: Date { dayDates[tab] ?? currentDayAnchor }
+
+    private struct AnalysisInput: Equatable {
+        let entries: [FeelingEntry]
+        let calendar: Calendar
+        let today: Date
+        let revision: Int
+        let trendDate: Date
+        let reportDate: Date
+    }
 
     @State private var sheet: Editor?
     @State private var deletion: Deletion?
@@ -117,10 +128,10 @@ struct JournalView: View {
                     openCalibration: { openInsightTopic(.calibration) }
                 )
                 .navigationDestination(for: Date.self) { target in
-                    dayTimelineDestination(initial: target)
+                    dayTimelineDestination(initial: target, on: .today)
                 }
             }
-            .tabItem { Label("今天", systemImage: "sun.max") }
+            .toolbar(.hidden, for: .tabBar)
             .tag(Tab.today)
 
             NavigationStack(path: $trendsPath) {
@@ -138,10 +149,10 @@ struct JournalView: View {
                     openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
                 )
                 .navigationDestination(for: Date.self) { target in
-                    dayTimelineDestination(initial: target)
+                    dayTimelineDestination(initial: target, on: .trends)
                 }
             }
-            .tabItem { Label("趋势", systemImage: "chart.xyaxis.line") }
+            .toolbar(.hidden, for: .tabBar)
             .tag(Tab.trends)
 
             NavigationStack(path: $insightsPath) {
@@ -168,16 +179,16 @@ struct JournalView: View {
                     openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
                 )
                 .navigationDestination(for: Date.self) { target in
-                    dayTimelineDestination(initial: target)
+                    dayTimelineDestination(initial: target, on: .insights)
                 }
                 .navigationDestination(for: InsightTopic.self) { topic in
                     insightTopicDestination(topic)
                 }
             }
-            .tabItem { Label("洞察", systemImage: "lightbulb") }
+            .toolbar(.hidden, for: .tabBar)
             .tag(Tab.insights)
         }
-        .fgAdaptiveTabBarMinimize()
+        .safeAreaInset(edge: .bottom, spacing: 0) { navigationDock }
         .overlay(alignment: .top) {
             if let toast {
                 FGToastBanner(message: toast.message, icon: toast.icon)
@@ -214,6 +225,10 @@ struct JournalView: View {
             data.observe(calendar: calendar)
             await reloadHealth(force: false)
         }
+        .task(id: AnalysisInput(entries: entries, calendar: calendar, today: currentDayAnchor,
+                                revision: data.revision, trendDate: trendAnchorDate, reportDate: reportDate)) {
+            await data.analyze(entries: entries, calendar: calendar, trendDate: trendAnchorDate, reportDate: reportDate)
+        }
         .task(id: trendAnchorDate) { await data.refresh(around: trendAnchorDate, calendar: calendar, force: false) }
         .task(id: reportDate) { await data.refresh(around: reportDate, calendar: calendar, force: false) }
         .task(id: activeDayDate) { await data.refresh(around: activeDayDate, calendar: calendar, force: false) }
@@ -233,7 +248,6 @@ struct JournalView: View {
                     currentDayAnchor = nowDay
                     trendAnchorDate = Date()
                     reportDate = Date()
-                    activeDayDate = Date()
                 }
                 watch.retry()
                 reloadJournal()
@@ -244,14 +258,62 @@ struct JournalView: View {
             currentDayAnchor = calendar.startOfDay(for: Date())
             trendAnchorDate = Date()
             reportDate = Date()
-            activeDayDate = Date()
             Task { await reloadHealth(force: true) }
         }
     }
 
+    private var navigationDock: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 0) {
+                tabButton(.today, "今天", icon: "sun.max")
+                tabButton(.trends, "趋势", icon: "chart.line.uptrend.xyaxis")
+                tabButton(.insights, "洞察", icon: "lightbulb")
+            }
+            .padding(4)
+            .fgLiquidGlass(in: Capsule())
+
+            Button {
+                sheet = .feeling(Date(), .mood, nil)
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 22, weight: .medium))
+                    .frame(width: 58, height: 58)
+                    .contentShape(Circle())
+            }
+            .fgLiquidGlass(in: Circle())
+            .accessibilityLabel("记此刻")
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: 480)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private func tabButton(_ destination: Tab, _ title: String, icon: String) -> some View {
+        let selected = tab == destination
+        return Button {
+            tab = destination
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: icon)
+                    .font(.system(size: 19))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.caption2.weight(selected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(Color.primary.opacity(selected ? 0.11 : 0), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private func pushDay(_ date: Date, on targetTab: Tab) {
         let clamped = min(date, Date())
-        activeDayDate = clamped
+        dayDates[targetTab] = clamped
         switch targetTab {
         case .today: todayPath.append(clamped)
         case .trends: trendsPath.append(clamped)
@@ -298,9 +360,12 @@ struct JournalView: View {
         }
     }
 
-    private func dayTimelineDestination(initial: Date) -> some View {
+    private func dayTimelineDestination(initial: Date, on targetTab: Tab) -> some View {
         DayTimelineView(
-            selectedDate: $activeDayDate,
+            selectedDate: Binding(
+                get: { dayDates[targetTab] ?? initial },
+                set: { dayDates[targetTab] = $0 }
+            ),
             data: data,
             entries: entries,
             originDate: initial,
@@ -315,11 +380,6 @@ struct JournalView: View {
             addMeasurement: { sheet = .measurement($0) },
             deleteMeasurement: { deletion = .measurement($0) }
         )
-        .onAppear {
-            if !calendar.isDate(activeDayDate, inSameDayAs: initial) {
-                activeDayDate = initial
-            }
-        }
     }
 
     @ViewBuilder

@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+import FeelingJournal
+
+struct PeriodComparisonTests {
+    let calendar: Calendar = {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = TimeZone(secondsFromGMT: 0)!
+        return value
+    }()
+
+    func day(_ month: Int, _ day: Int, _ year: Int = 2024) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day))!
+    }
+
+    func reading(_ metric: HealthMetric, _ date: Date, _ value: Double) -> HealthReading {
+        HealthReading(id: UUID().uuidString, metric: metric, date: date, value: value, source: "测试")
+    }
+
+    @Test func testMonthlyStepsExcludeTodayButKeepZeroAndLeapDay() {
+        let now = day(3, 4)
+        let index = PeriodComparisonIndex(health: HealthReview(readings: [
+            reading(.steps, day(2, 29), 100), reading(.steps, day(3, 1), 0),
+            reading(.steps, day(3, 2), 200), reading(.steps, day(3, 2), 100), reading(.steps, now, 55)
+        ]), entries: [], now: now, calendar: calendar)
+        let result = index.comparison(.steps, period: .month, containing: now)
+        #expect(index.value(.steps, on: now) == 55)
+        #expect(index.value(.steps, on: day(3, 3)) == nil)
+        #expect(result.current.validDays == 2)
+        #expect(result.current.totalDays == 3)
+        #expect(result.previous.reference.days == day(2, 1)..<day(3, 1))
+        #expect(result.previous.percent == 50)
+        #expect(result.secondary.reference.validDays == 3)
+        #expect(result.secondary.reference.days == day(1, 1)..<now)
+    }
+
+    @Test func dailyRepresentativesAreIndependent() {
+        let date = day(3, 1)
+        let later = date.addingTimeInterval(3600)
+        let health = HealthReview(sleep: [
+            SleepSample(id: UUID(), start: date.addingTimeInterval(-3600), end: later, phase: .deep, source: "测试")
+        ], readings: [
+            reading(.weight, later, 75), reading(.weight, date, 70), reading(.weight, day(2, 1), 72),
+            reading(.hrv, date, 10), reading(.hrv, later, 30), reading(.hrv, day(3, 2), 40)
+        ])
+        let entries = [Feeling.happy, .lowMood, .pressureHigh].map {
+            FeelingEntry(feeling: $0, occurredAt: $0 == .happy ? date : later, recordedAt: later,
+                         note: "", allDay: $0 == .happy)
+        }
+        let index = PeriodComparisonIndex(health: health, entries: entries, now: day(3, 2), calendar: calendar)
+        let weight = index.comparison(.weight, period: .month, containing: date)
+        #expect(weight.previous.difference == -2)
+        #expect(weight.previous.isImprovement == nil)
+        #expect(index.comparison(.hrv, period: .month, containing: date).current.average == 30)
+        #expect(index.value(.sleep, on: date) == 7200)
+        #expect(index.value(.goodMood, on: date) == 100)
+        #expect(index.value(.highPressure, on: date) == 100)
+    }
+
+    @Test func periodsUseTheirOwnReferenceWindows() {
+        let now = day(2, 29)
+        let index = PeriodComparisonIndex(health: HealthReview(readings: [
+            reading(.steps, day(12, 28, 2023), 0), reading(.steps, day(1, 2), 100),
+            reading(.steps, now, 60), reading(.hrv, day(3, 1, 2023), 10)
+        ]), entries: [], now: now, calendar: calendar)
+        let week = index.comparison(.steps, period: .week, containing: day(1, 3))
+        #expect(week.previous.reference.days == day(12, 25, 2023)..<day(1, 1))
+        #expect(week.previous.percent == nil)
+        #expect(index.comparison(.steps, period: .week, containing: day(1, 3), minimumDays: 2).previous.difference == nil)
+        let quarter = index.comparison(.steps, period: .quarter, containing: now)
+        #expect(quarter.current.totalDays == 90)
+        #expect(quarter.previous.reference.totalDays == 90)
+        #expect(quarter.previous.reference.days.upperBound == quarter.current.days.lowerBound)
+        #expect(quarter.secondary.reference.days == day(1, 1)..<day(2, 1))
+        let year = index.comparison(.hrv, period: .year, containing: now)
+        #expect(year.previous.reference.days == day(1, 1, 2023)..<day(3, 1, 2023))
+        #expect(year.previous.reference.validDays == 0)
+        #expect(year.current.totalDays == 60)
+        #expect(index.comparison(.steps, period: .year, containing: now).current.totalDays == 59)
+    }
+
+    @Test func leapDayStepsCompareThroughFebruary28AndOnlyTodayIsNotHistory() {
+        let now = day(2, 29)
+        let index = PeriodComparisonIndex(health: HealthReview(readings: [
+            reading(.steps, day(2, 28, 2023), 150), reading(.steps, now, 900)
+        ]), entries: [], now: now, calendar: calendar)
+        let result = index.comparison(.steps, period: .year, containing: now)
+        #expect(result.previous.reference.average == 150)
+        #expect(result.current.validDays == 0)
+        #expect(result.previous.difference == nil)
+        for period in ComparisonPeriod.allCases {
+            let result = index.comparison(.steps, period: period, containing: now)
+            #expect(result.current.average == nil)
+            #expect(result.secondary.percent == nil)
+        }
+    }
+    @Test func yearToDateMapsLastIncludedDay() {
+        for year in [2024, 2025] {
+            let now = day(2, 28, year)
+            let index = PeriodComparisonIndex(health: HealthReview(), entries: [], now: now, calendar: calendar)
+            let result = index.comparison(.hrv, period: .year, containing: now)
+            #expect(result.previous.reference.totalDays == 59)
+            let past = index.comparison(.hrv, period: .year, containing: day(1, 1, year - 1))
+            #expect(past.previous.reference.days.upperBound == day(1, 1, year - 1))
+        }
+        let first = day(1, 1)
+        let index = PeriodComparisonIndex(health: HealthReview(), entries: [], now: first, calendar: calendar)
+        #expect(index.comparison(.steps, period: .year, containing: first).previous.reference.days.isEmpty)
+    }
+
+    @Test func reportsReflectOnlyLatestCorrectionAvailableAtCutoff() {
+        let id = UUID()
+        let now = day(1, 3)
+        let entries = [1, 2, 4].map { n in
+            FeelingEntry(id: id, feeling: n == 2 ? .happy : .lowMood, occurredAt: day(1, n),
+                         recordedAt: day(1, n), note: "")
+        } + [FeelingEntry(feeling: .pressureHigh, occurredAt: day(1, 1), recordedAt: day(1, 4), note: "")]
+        let index = PeriodComparisonIndex(health: HealthReview(), entries: entries, now: now, calendar: calendar)
+        #expect(index.value(.goodMood, on: day(1, 1)) == nil)
+        #expect(index.value(.goodMood, on: day(1, 2)) == 100)
+        #expect(index.value(.highPressure, on: day(1, 1)) == nil)
+    }
+}

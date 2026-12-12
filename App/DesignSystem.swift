@@ -3,115 +3,43 @@ import SwiftUI
 import UIKit
 import FeelingJournal
 
-/// FeelGood 静谧温润视觉 Token：浅色暖雾瓷白画布 + 深色 OLED 曜石层次 + 低饱和宝石语义色。
+/// 极简琉璃：内容层无彩，颜色只承载有含义的数据。
 enum FGTheme {
-    /// 浅色暖雾瓷白 (#F6F5F2)，深色 OLED 纯黑 (#000000)。
-    static let canvas = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0, green: 0, blue: 0, alpha: 1)
-            : UIColor(red: 0.965, green: 0.961, blue: 0.949, alpha: 1)
-    })
+    private static func adaptive(_ dark: UInt32, _ light: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        })
+    }
 
-    /// 卡片主表面：浅色纯白，深色暖曜石炭灰 (#16171A)。
-    static let surface = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.086, green: 0.090, blue: 0.102, alpha: 1)
-            : UIColor(red: 1, green: 1, blue: 1, alpha: 1)
+    static let canvas = adaptive(0x08090D, 0xE8ECF2)
+    static let surface = adaptive(0x16171C, 0xFFFFFF)
+    static let surfaceSubtle = adaptive(0x232429, 0xE2E5EB)
+    static let cardStroke = Color.primary.opacity(0.08)
+    static let cardTopHighlight = Color(uiColor: UIColor { traits in
+        UIColor(white: 1, alpha: traits.userInterfaceStyle == .dark ? 0.18 : 0.98)
     })
-
-    /// 次级凹槽与标签底色：浅色温石灰 (#F2F1EE)，深色微抬炭灰 (#202227)。
-    static let surfaceSubtle = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.125, green: 0.133, blue: 0.153, alpha: 1)
-            : UIColor(red: 0.949, green: 0.945, blue: 0.933, alpha: 1)
-    })
-
-    static let cardStroke = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(white: 1, alpha: 0.075)
-            : UIColor(red: 0.12, green: 0.11, blue: 0.09, alpha: 0.065)
-    })
-
-    /// 顶部微光高光边，为卡片赋予克制的苹果原生光影层次。
-    static let cardTopHighlight = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(white: 1, alpha: 0.145)
-            : UIColor(white: 1, alpha: 0.92)
-    })
-
-    static let brand = Color.accentColor
-    static let brandSoft = Color.accentColor.opacity(0.11)
-
-    /// 温润陶红（自觉压力偏高 / 低落情绪），浅深双模式兼顾高级感与可读对比度。
-    static let feelingCoral = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.933, green: 0.518, blue: 0.365, alpha: 1)
-            : UIColor(red: 0.769, green: 0.318, blue: 0.176, alpha: 1)
-    })
-
-    /// 温润蜂蜜琥珀（压力一般 / 欠佳情绪 / 待确认午睡）。
-    static let feelingAmber = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.918, green: 0.706, blue: 0.294, alpha: 1)
-            : UIColor(red: 0.710, green: 0.463, blue: 0.094, alpha: 1)
-    })
-
-    /// 沉静鼠尾草玉绿（愉悦 / 压力较低 / 活动）。
-    static let feelingGreen = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.322, green: 0.780, blue: 0.573, alpha: 1)
-            : UIColor(red: 0.133, green: 0.482, blue: 0.345, alpha: 1)
-    })
-
-    /// 深夜靛蓝（深度睡眠）。
-    static let sleepDeep = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.498, green: 0.525, blue: 0.933, alpha: 1)
-            : UIColor(red: 0.173, green: 0.180, blue: 0.439, alpha: 1)
-    })
-
-    /// 柔和石板蓝（核心睡眠）。
-    static let sleepCore = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.357, green: 0.573, blue: 0.898, alpha: 1)
-            : UIColor(red: 0.180, green: 0.373, blue: 0.659, alpha: 1)
-    })
-
-    /// 冰川雾青（REM 睡眠）。
-    static let sleepREM = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.400, green: 0.796, blue: 0.878, alpha: 1)
-            : UIColor(red: 0.231, green: 0.612, blue: 0.722, alpha: 1)
-    })
-
-    /// 柔和暖陶（睡眠中清醒片段）。
-    static let sleepAwake = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.933, green: 0.541, blue: 0.451, alpha: 1)
-            : UIColor(red: 0.820, green: 0.420, blue: 0.329, alpha: 1)
-    })
-
-    /// 低饱和绛玫红（HRV / 静息心率 / 日心率）。
-    static let cardiacRose = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.949, green: 0.392, blue: 0.502, alpha: 1)
-            : UIColor(red: 0.761, green: 0.231, blue: 0.345, alpha: 1)
-    })
-
-    /// 温润石板灰蓝（平静情绪 / 精力一般）。
-    static let moodCalm = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.588, green: 0.639, blue: 0.690, alpha: 1)
-            : UIColor(red: 0.431, green: 0.478, blue: 0.525, alpha: 1)
-    })
+    static let brand = adaptive(0xFFFFFF, 0x0A0C10)
+    static let onBrand = adaptive(0x090A0E, 0xFFFFFF)
+    static let brandSoft = brand.opacity(0.11)
+    static let feelingGreen = adaptive(0x22C55E, 0x16A34A)
+    static let feelingAmber = adaptive(0xEAB308, 0xCA8A04)
+    static let feelingCoral = adaptive(0xF43F5E, 0xE11D48)
+    static let moodCalm = Color.secondary
+    static let cardiacRose = brand
+    static let sleepDeep = brand
+    static let sleepCore = brand.opacity(0.62)
+    static let sleepREM = brand.opacity(0.36)
+    static let sleepAwake = feelingAmber
 
     static func color(for feeling: Feeling) -> Color {
         switch feeling {
         case .veryLowMood, .pressureHigh, .tired: return feelingCoral
         case .lowMood, .pressureMid: return feelingAmber
         case .calm, .energyMid: return moodCalm
-        case .happy, .pressureLow: return feelingGreen
-        case .veryHappy, .energetic: return brand
+        case .happy: return brand
+        case .veryHappy, .pressureLow, .energetic: return feelingGreen
         }
     }
 
@@ -149,62 +77,81 @@ enum FGMotion {
     static let drawer = Animation.spring(response: 0.34, dampingFraction: 0.88)
 }
 
-/// 连续曲率圆角内容容器：纯色稳态表面 + 顶部微光渐变描边（零离屏模糊开销）。
+/// 静态弧带只绘制一次背景层，不叠加离屏模糊。
+struct FGSatinBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
+    var body: some View {
+        ZStack {
+            FGTheme.canvas
+            if !opaque {
+                Canvas { context, size in
+                    let w = size.width, h = size.height
+                    var ribbon = Path()
+                    ribbon.move(to: CGPoint(x: 0, y: h * 0.05))
+                    ribbon.addCurve(to: CGPoint(x: w, y: h * 0.74),
+                                    control1: CGPoint(x: w * 0.88, y: h * 0.15),
+                                    control2: CGPoint(x: w * 0.20, y: h * 0.61))
+                    ribbon.addLine(to: CGPoint(x: w, y: h * 0.88))
+                    ribbon.addCurve(to: CGPoint(x: 0, y: h * 0.05),
+                                    control1: CGPoint(x: -w * 0.14, y: h * 0.59),
+                                    control2: CGPoint(x: w * 0.85, y: h * 0.19))
+                    context.fill(ribbon, with: .linearGradient(
+                        Gradient(colors: [.clear, .white.opacity(scheme == .dark ? 0.09 : 0.66), .clear]),
+                        startPoint: .zero, endPoint: CGPoint(x: w, y: h)))
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct FGCard<Content: View>: View {
     var padding: CGFloat = 18
     var cornerRadius: CGFloat = 24
     @ViewBuilder let content: () -> Content
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var opaque
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let dark = scheme == .dark
+        let rim = dark
+            ? [Color.white.opacity(0.18), .white.opacity(0.075), .white.opacity(0.03)]
+            : [Color.white.opacity(0.98), .white.opacity(0.55), .black.opacity(0.075)]
         content()
+            .monospacedDigit()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(FGTheme.surface)
-                    .shadow(
-                        color: colorScheme == .dark ? .clear : Color.black.opacity(0.032),
-                        radius: 10, x: 0, y: 4
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [FGTheme.cardTopHighlight, FGTheme.cardStroke],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.75
-                    )
-            )
+            .background {
+                if opaque {
+                    shape.fill(FGTheme.surface)
+                } else {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(dark ? Color(red: 20/255, green: 21/255, blue: 26/255).opacity(0.62)
+                                    : Color.white.opacity(0.68))
+                }
+            }
+            .overlay {
+                if opaque {
+                    shape.strokeBorder(Color.primary.opacity(0.35), lineWidth: 0.5)
+                } else {
+                    shape.strokeBorder(LinearGradient(colors: rim, startPoint: .top, endPoint: .bottom),
+                                       lineWidth: 0.5)
+                }
+            }
     }
 }
 
-/// 纯渐变顶部状态氛围光晕（无 .blur 离屏渲染，极低 GPU 能耗）。
-struct FGAtmosphereBackdrop: View {
-    let tint: Color
-    @Environment(\.colorScheme) private var colorScheme
-
+struct FGRecess: View {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     var body: some View {
-        ZStack(alignment: .top) {
-            FGTheme.canvas.ignoresSafeArea()
-            RadialGradient(
-                colors: [
-                    tint.opacity(colorScheme == .dark ? 0.16 : 0.085),
-                    tint.opacity(colorScheme == .dark ? 0.05 : 0.025),
-                    Color.clear
-                ],
-                center: .topTrailing,
-                startRadius: 20,
-                endRadius: 340
-            )
-            .frame(height: 300)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-        }
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(opaque ? FGTheme.surfaceSubtle : FGTheme.brand.opacity(0.045))
     }
 }
 
@@ -287,27 +234,19 @@ struct FGPressButtonStyle: ButtonStyle {
     }
 }
 
-/// iOS 27 Liquid Glass 悬浮控制层修饰符（仅用于导航与轻量通知胶囊；支持旧系统与降低透明度降级）。
+/// 玻璃仅用于悬浮控件；降低透明度优先于系统版本。
 struct LiquidGlassChrome<S: InsettableShape>: ViewModifier {
     let shape: S
-    var tint: Color? = nil
-
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var opaque
 
     func body(content: Content) -> some View {
-        if reduceTransparency {
-            content
-                .background(shape.fill(tint ?? FGTheme.surface))
-                .overlay(shape.strokeBorder(FGTheme.cardStroke, lineWidth: 1))
+        if opaque {
+            content.background(shape.fill(FGTheme.surface))
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.35), lineWidth: 0.5))
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26, *) {
-                if let tint {
-                    content.glassEffect(.regular.tint(tint).interactive(), in: shape)
-                } else {
-                    content.glassEffect(.regular.interactive(), in: shape)
-                }
+                content.glassEffect(.regular.interactive(), in: shape)
             } else {
                 fallbackGlass(content)
             }
@@ -317,53 +256,19 @@ struct LiquidGlassChrome<S: InsettableShape>: ViewModifier {
         }
     }
 
-    @ViewBuilder
     private func fallbackGlass(_ content: Content) -> some View {
         content
-            .background {
-                if let tint {
-                    shape.fill(tint.gradient)
-                } else {
-                    shape.fill(.ultraThinMaterial)
-                }
-            }
-            .overlay(
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(colorScheme == .dark ? 0.24 : 0.85),
-                            Color.white.opacity(colorScheme == .dark ? 0.06 : 0.12)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.75
-                )
-            )
-            .shadow(
-                color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.10),
-                radius: 14, x: 0, y: 6
-            )
+            .background(shape.fill(.ultraThinMaterial))
+            .overlay(shape.strokeBorder(
+                LinearGradient(colors: [FGTheme.cardTopHighlight, FGTheme.cardStroke],
+                               startPoint: .top, endPoint: .bottom), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.1), radius: 12, y: 5)
     }
 }
 
 extension View {
-    func fgLiquidGlass<S: InsettableShape>(in shape: S, tint: Color? = nil) -> some View {
-        modifier(LiquidGlassChrome(shape: shape, tint: tint))
-    }
-
-    /// 在支持的 iOS 26/27 系统上启用向下滚动自动微缩底部栏。
-    @ViewBuilder
-    func fgAdaptiveTabBarMinimize() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            self.tabBarMinimizeBehavior(.onScrollDown)
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
+    func fgLiquidGlass<S: InsettableShape>(in shape: S) -> some View {
+        modifier(LiquidGlassChrome(shape: shape))
     }
 }
 
@@ -462,7 +367,6 @@ struct FGSheetCloseButton: View {
 struct FGSheetPrimaryButton: View {
     let title: String
     var icon: String? = nil
-    var tint: Color = FGTheme.brand
     var isDisabled: Bool = false
     let action: () -> Void
 
@@ -475,15 +379,16 @@ struct FGSheetPrimaryButton: View {
                 }
                 Text(title)
                     .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .foregroundStyle(isDisabled ? Color.secondary : FGTheme.onBrand)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 52)
             .background(
                 RoundedRectangle(cornerRadius: 17, style: .continuous)
-                    .fill(isDisabled ? Color.secondary.opacity(0.32) : tint)
+                    .fill(isDisabled ? FGTheme.surfaceSubtle : FGTheme.brand)
             )
         }
         .buttonStyle(FGPressButtonStyle())
@@ -518,7 +423,7 @@ private struct FGSheetContentHeightKey: PreferenceKey {
     }
 }
 
-/// 全应用统一弹窗壳：静谧温润画布 + 顶栏单关闭钮 + 渐隐融合底部安全区操作栏 + 分级高度与防误关。
+/// 弹层共用右上角关闭入口与底部安全区操作栏。
 struct FGSheetContainer<Content: View, Footer: View>: View {
     let title: String
     var detentStyle: FGSheetDetentStyle = .comfortable
@@ -529,6 +434,9 @@ struct FGSheetContainer<Content: View, Footer: View>: View {
     @ViewBuilder let footer: () -> Footer
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorScheme) private var scheme
+    @State private var confirmDiscard = false
     @State private var measuredContentHeight: CGFloat = 340
     @State private var measuredFooterHeight: CGFloat = 0
 
@@ -564,7 +472,8 @@ struct FGSheetContainer<Content: View, Footer: View>: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 footerDock
             }
-            .background(FGTheme.canvas.ignoresSafeArea())
+            .background(Color.clear)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -572,6 +481,8 @@ struct FGSheetContainer<Content: View, Footer: View>: View {
                     FGSheetCloseButton(label: closeLabel) {
                         if let onClose {
                             onClose()
+                        } else if preventDismiss {
+                            confirmDiscard = true
                         } else {
                             dismiss()
                         }
@@ -588,7 +499,18 @@ struct FGSheetContainer<Content: View, Footer: View>: View {
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(30)
-        .presentationBackground(FGTheme.canvas)
+        .presentationBackground {
+            if opaque {
+                FGTheme.surface
+            } else {
+                Rectangle().fill(.ultraThinMaterial)
+                    .overlay(FGTheme.canvas.opacity(scheme == .dark ? 0.90 : 0.93))
+            }
+        }
+        .confirmationDialog("放弃未保存的修改？", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("放弃修改", role: .destructive) { dismiss() }
+            Button("继续编辑", role: .cancel) {}
+        }
     }
 
     @ViewBuilder

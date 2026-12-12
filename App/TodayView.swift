@@ -75,7 +75,6 @@ struct TodayView: View {
 
     var body: some View {
         let current = snapshot
-        let atmosphereTint: Color = current.observation.tone == .feelingAlert ? FGTheme.feelingCoral : FGTheme.brand
 
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -114,7 +113,7 @@ struct TodayView: View {
             .padding(.top, 2)
             .padding(.bottom, 36)
         }
-        .background(FGAtmosphereBackdrop(tint: atmosphereTint))
+        .background(FGSatinBackdrop())
         .navigationTitle("今天")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -358,7 +357,7 @@ struct TodayView: View {
                     Task { await authorizeHealth() }
                 }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(FGTheme.onBrand)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(Capsule().fill(FGTheme.brand))
@@ -390,7 +389,7 @@ struct TodayView: View {
                 }
             }
             .font(.caption.weight(.semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(FGTheme.onBrand)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(Capsule().fill(FGTheme.brand))
@@ -545,7 +544,7 @@ struct TodayView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
-            .foregroundStyle(emphasized ? Color.white : Color.primary)
+            .foregroundStyle(emphasized ? FGTheme.onBrand : Color.primary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 9)
             .background(

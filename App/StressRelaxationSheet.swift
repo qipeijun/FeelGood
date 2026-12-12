@@ -305,7 +305,7 @@ struct StressRelaxationSheet: View {
                     } label: {
                         Text(option.userTitle)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(active ? Color.white : Color.primary)
+                            .foregroundStyle(active ? FGTheme.onBrand : Color.primary)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 46)
                             .background(
