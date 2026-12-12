@@ -3,7 +3,7 @@ import SwiftUI
 import Charts
 import FeelingJournal
 
-/// 仅画实际心率，不把未放行的评估换算成压力档位；严格遵守 ADR-0002 固定读数槽。
+/// 仅画实际心率，不把未放行的评估换算成压力档位；大数据量自动保极值抽稀并隐藏密集圆点（ADR-0002）。
 struct StressDayChartCard: View {
     @Binding var selectedDate: Date
     let journal: StressJournal
@@ -36,6 +36,44 @@ struct StressDayChartCard: View {
             }
         }
         return points
+    }
+
+    /// 高频采样日（> 28 点）按分桶保极值抽稀绘制平滑曲线，避免锯齿与过度渲染，但交互仍可精确锁定全部原始点。
+    private func displayCurvePoints(_ points: [Reading]) -> [Reading] {
+        guard points.count > 28 else { return points }
+        var result: [Reading] = []
+        let grouped = Dictionary(grouping: points, by: \.segment)
+        let bucketSize = max(2, points.count / 24)
+        for seg in grouped.keys.sorted() {
+            guard let slice = grouped[seg], !slice.isEmpty else { continue }
+            if slice.count <= 4 {
+                result.append(contentsOf: slice)
+                continue
+            }
+            var chosenIDs = Set<UUID>()
+            func appendUnique(_ r: Reading) {
+                if chosenIDs.insert(r.id).inserted { result.append(r) }
+            }
+            appendUnique(slice.first!)
+            var idx = 0
+            while idx < slice.count {
+                let end = min(slice.count, idx + bucketSize)
+                let bucket = slice[idx..<end]
+                if let lo = bucket.min(by: { $0.sample.value < $1.sample.value }),
+                   let hi = bucket.max(by: { $0.sample.value < $1.sample.value }) {
+                    if lo.sample.measured <= hi.sample.measured {
+                        appendUnique(lo)
+                        appendUnique(hi)
+                    } else {
+                        appendUnique(hi)
+                        appendUnique(lo)
+                    }
+                }
+                idx = end
+            }
+            appendUnique(slice.last!)
+        }
+        return result.sorted { $0.sample.measured < $1.sample.measured }
     }
 
     private var canStepNextDay: Bool {
@@ -85,7 +123,7 @@ struct StressDayChartCard: View {
                     pulseChart(points, first: first.sample.measured, last: last.sample.measured, low: low, high: high)
                         .padding(.top, 14)
 
-                    Text("轻点圆点查看当时心率 · 后台 \(points.count) 次测量已自动收纳")
+                    Text("轻点或横拖查看任意时刻心率 · 共 \(points.count) 次测量")
                         .font(.system(size: 11.5))
                         .foregroundStyle(FGTheme.inkTertiary)
                         .padding(.top, 10)
@@ -176,7 +214,7 @@ struct StressDayChartCard: View {
                     Text("\(count) 次记录")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(FGTheme.feelingGreen)
-                    Text("轻点圆点查看")
+                    Text("横拖探索曲线")
                         .font(.system(size: 11))
                         .foregroundStyle(FGTheme.inkTertiary)
                 }
@@ -219,6 +257,8 @@ struct StressDayChartCard: View {
     }
 
     private func pulseChart(_ points: [Reading], first: Date, last: Date, low: Reading?, high: Reading?) -> some View {
+        let curvePoints = displayCurvePoints(points)
+        let isDense = points.count > 12
         let bottom = low?.sample.value ?? 0
         let top = high?.sample.value ?? bottom
         let padding = max(6, (top - bottom) * 0.28)
@@ -227,10 +267,21 @@ struct StressDayChartCard: View {
         let yMax = top + padding
         let selectedPoint = points.first { $0.id == selection }
         let areaGradient = LinearGradient(
-            colors: [FGTheme.brand.opacity(0.13), FGTheme.brand.opacity(0)],
+            colors: [FGTheme.brand.opacity(0.14), FGTheme.brand.opacity(0)],
             startPoint: .top,
             endPoint: .bottom
         )
+
+        // 数据密集时仅保留极值点、最新点与当前锁定点，避免满屏密密麻麻圆点。
+        let visibleDots: [Reading] = {
+            if !isDense { return points }
+            var list: [Reading] = []
+            var seen = Set<UUID>()
+            for candidate in [low, high, points.last, selectedPoint].compactMap({ $0 }) {
+                if seen.insert(candidate.id).inserted { list.append(candidate) }
+            }
+            return list
+        }()
 
         return Chart {
             if let selectedPoint {
@@ -238,7 +289,7 @@ struct StressDayChartCard: View {
                     .foregroundStyle(FGTheme.inkTertiary)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
             }
-            ForEach(points) { point in
+            ForEach(curvePoints) { point in
                 let sample = point.sample
                 AreaMark(
                     x: .value("时间", sample.measured),
@@ -257,21 +308,24 @@ struct StressDayChartCard: View {
                 .interpolationMethod(.monotone)
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
                 .foregroundStyle(FGTheme.barHigh)
-
+            }
+            ForEach(visibleDots) { point in
+                let sample = point.sample
                 let isSelected = point.id == selection
                 let isLatest = point.id == points.last?.id
-                let isExtreme = point.id == high?.id || point.id == low?.id
+                let isHigh = point.id == high?.id
+                let isLow = point.id == low?.id
                 let dotColor = isLatest ? FGTheme.feelingGreen : FGTheme.brand
-                let dotSize: CGFloat = isSelected ? 64 : (isLatest || isExtreme ? 28 : 16)
+                let dotSize: CGFloat = isSelected ? 64 : (isLatest || isHigh || isLow ? 28 : 16)
                 PointMark(x: .value("时间", sample.measured), y: .value("心率", sample.value))
                     .symbolSize(dotSize)
-                    .foregroundStyle(dotColor.opacity(selection == nil || isSelected ? 1 : 0.30))
-                    .annotation(position: point.id == high?.id ? .top : .bottom, spacing: 3) {
-                        if isExtreme {
+                    .foregroundStyle(dotColor.opacity(selection == nil || isSelected ? 1 : 0.35))
+                    .annotation(position: isHigh ? .top : .bottom, spacing: 3) {
+                        if (isHigh || isLow) && selection == nil {
                             Text("\(Int(sample.value.rounded()))")
                                 .font(.system(size: 10, weight: .semibold))
                                 .monospacedDigit()
-                                .foregroundStyle(point.id == low?.id ? FGTheme.feelingGreen : FGTheme.inkSecondary)
+                                .foregroundStyle(isLow ? FGTheme.feelingGreen : FGTheme.inkSecondary)
                         }
                     }
             }

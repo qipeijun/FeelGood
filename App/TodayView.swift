@@ -45,7 +45,13 @@ struct TodayView: View {
     }
 
     private var hasAnyHealthSample: Bool {
-        !data.allHealth.sleep.isEmpty || !data.allHealth.readings.isEmpty || !data.allHealth.workouts.isEmpty
+        !data.health.sleep.isEmpty || !data.health.readings.isEmpty || !data.health.workouts.isEmpty
+    }
+
+    private var shouldShowHealthConnect: Bool {
+        guard data.canReadHealth else { return false }
+        if data.needsHealthAuthorization || data.authorizationFailed { return true }
+        return !hasAnyHealthSample && !data.loading && data.hasCompletedInitialLoad
     }
 
     private var bentoRow: AnyLayout {
@@ -60,19 +66,17 @@ struct TodayView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                FGPageHeader(
-                    title: "今天",
-                    subtitle: referenceNow.formatted(.dateTime.month().day().weekday(.wide))
-                ) {
-                    FGOrbButton(
-                        icon: "gearshape",
-                        showDot: updates.available,
-                        accessibilityLabel: updates.available ? "设置，有新版本可下载" : "设置",
-                        action: openStressSettings
-                    )
-                }
+                Text(referenceNow.formatted(.dateTime.month().day().weekday(.wide)))
+                    .font(.system(size: 13, weight: .medium))
+                    .tracking(0.2)
+                    .foregroundStyle(FGTheme.inkSecondary)
+                    .padding(.horizontal, 4)
 
                 errorAlerts
+
+                if shouldShowHealthConnect {
+                    healthConnectBanner
+                }
 
                 summaryCard(result?.recent, loading: loading)
 
@@ -96,9 +100,6 @@ struct TodayView: View {
                 .accessibilityHidden(loading)
                 .disabled(loading)
 
-                if data.canReadHealth && !hasAnyHealthSample && !data.loading && data.hasCompletedInitialLoad {
-                    healthConnectBanner
-                }
                 if let nap = sleep.naps.first(where: { $0.status == .pending }) {
                     pendingNapBanner(nap)
                 }
@@ -109,10 +110,34 @@ struct TodayView: View {
                 quietFooter
             }
             .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 28)
+            .padding(.top, 2)
+            .padding(.bottom, 24)
         }
+        .fgSoftScrollEdges()
         .background(FGSatinBackdrop())
+        .navigationTitle("今天")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { openQuickLog(.mood) } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("记此刻")
+
+                Button(action: openStressSettings) {
+                    Image(systemName: "gearshape")
+                        .overlay(alignment: .topTrailing) {
+                            if updates.available {
+                                Circle()
+                                    .fill(FGTheme.brand)
+                                    .frame(width: 5.5, height: 5.5)
+                                    .offset(x: 2, y: -1)
+                            }
+                        }
+                }
+                .accessibilityLabel(updates.available ? "设置，有新版本可下载" : "设置")
+            }
+        }
         .task { if !updates.checked { await updates.check() } }
         .task(id: scenePhase) {
             if scenePhase == .active { await checkNotificationPermission() }
@@ -769,33 +794,42 @@ struct TodayView: View {
 
     private var healthConnectBanner: some View {
         FGCard(padding: 16, cornerRadius: 22) {
-            HStack(spacing: 12) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(FGTheme.brand)
-                    .frame(width: 34, height: 34)
-                    .background(FGRecess(cornerRadius: 11))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("连接苹果健康")
-                        .font(.subheadline.weight(.semibold))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(FGTheme.brand)
-                    Text("只读睡眠、体重、活动与心脏指标")
-                        .font(.caption)
-                        .foregroundStyle(FGTheme.inkSecondary)
+                        .frame(width: 34, height: 34)
+                        .background(FGRecess(cornerRadius: 11))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("连接苹果健康")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(FGTheme.brand)
+                        Text("直接授权读取睡眠、体重、步数与心脏数据")
+                            .font(.caption)
+                            .foregroundStyle(FGTheme.inkSecondary)
+                    }
+                    Spacer()
+                    Button {
+                        Task { await authorizeHealth() }
+                    } label: {
+                        Text(data.loading ? "读取中" : "直接授权")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(FGTheme.onBrand)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(FGTheme.brand))
+                    }
+                    .buttonStyle(FGPressButtonStyle())
+                    .disabled(data.loading)
                 }
-                Spacer()
-                Button {
-                    Task { await authorizeHealth() }
-                } label: {
-                    Text("连接")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FGTheme.onBrand)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Capsule().fill(FGTheme.brand))
+
+                if data.authorizationFailed {
+                    Text(data.authorizationError.map { "授权未完成：\($0)" } ?? "授权未完成，请点击直接授权重试。")
+                        .font(.caption2)
+                        .foregroundStyle(FGTheme.feelingAmber)
                 }
-                .buttonStyle(FGPressButtonStyle())
             }
         }
     }

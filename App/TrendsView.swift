@@ -60,7 +60,7 @@ private enum CardiacSubMetric: String, CaseIterable, Identifiable {
     var metric: ComparisonMetric { self == .hrv ? .hrv : .restingHeartRate }
 }
 
-/// 「趋势」一级页：无彩琉璃维度胶囊 + 卡内滑动周期分段 + 固定高度读数槽 + 全图表锁点交互（ADR-0002）。
+/// 「趋势」一级页：原生 iOS 27 液态玻璃维度胶囊 + 自适应密度专业图表 + 零跳变读数槽（ADR-0002）。
 struct TrendsView: View {
     @Binding var axis: TrendAxis
     @Binding var window: TrendWindow
@@ -76,6 +76,7 @@ struct TrendsView: View {
 
     @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     @State private var cardiacSub: CardiacSubMetric = .hrv
     @State private var showDateJump = false
     @State private var showAllRecords = false
@@ -94,12 +95,6 @@ struct TrendsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                FGPageHeader(title: "趋势") {
-                    FGOrbButton(icon: "calendar", accessibilityLabel: "按日历选择历史日期") {
-                        showDateJump = true
-                    }
-                }
-
                 metricChipBar
 
                 if axis == .pressure {
@@ -110,7 +105,6 @@ struct TrendsView: View {
                         openEvidence: openEvidence,
                         openDay: openDay
                     )
-                    .id(window)
                 }
 
                 if let analysis = data.analysis, analysis.trendDate == anchorDate,
@@ -128,7 +122,6 @@ struct TrendsView: View {
                                 openDay: openDay,
                                 addMeasurement: axis == .weight ? { addMeasurement(anchorDate) } : nil
                             )
-                            .id(metric).id(window).id(anchorDate)
                         }
                     }
 
@@ -142,9 +135,25 @@ struct TrendsView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, 28)
+            .padding(.bottom, 24)
         }
+        .fgSoftScrollEdges()
         .background(FGSatinBackdrop())
+        .navigationTitle("趋势")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { showDateJump = true } label: {
+                    Image(systemName: "calendar")
+                }
+                .accessibilityLabel("按日历选择历史日期")
+
+                Button(action: openQuickLog) {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("记此刻")
+            }
+        }
         .sensoryFeedback(.selection, trigger: selectionTick)
         .onChange(of: axis) { _, _ in showAllRecords = false }
         .onChange(of: window) { _, _ in selectionTick += 1; showAllRecords = false }
@@ -199,23 +208,37 @@ struct TrendsView: View {
 
     private var metricChipBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
-                ForEach(TrendAxis.allCases) { item in
-                    let isSelected = axis == item
-                    Button {
-                        guard axis != item else { return }
-                        selectionTick += 1
-                        withAnimation(reduceMotion ? nil : FGMotion.snappy) {
-                            axis = item
-                        }
-                    } label: {
-                        FGGlassPillLabel(text: item.rawValue, active: isSelected)
-                    }
-                    .buttonStyle(FGPressButtonStyle(scale: 0.95))
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+            #if compiler(>=6.2)
+            if #available(iOS 26, *), !opaque {
+                GlassEffectContainer(spacing: 8) {
+                    metricChipButtons
                 }
+                .padding(.vertical, 2)
+            } else {
+                metricChipButtons.padding(.vertical, 2)
             }
-            .padding(.vertical, 2)
+            #else
+            metricChipButtons.padding(.vertical, 2)
+            #endif
+        }
+    }
+
+    private var metricChipButtons: some View {
+        HStack(spacing: 7) {
+            ForEach(TrendAxis.allCases) { item in
+                let isSelected = axis == item
+                Button {
+                    guard axis != item else { return }
+                    selectionTick += 1
+                    withAnimation(reduceMotion ? nil : FGMotion.snappy) {
+                        axis = item
+                    }
+                } label: {
+                    FGGlassPillLabel(text: item.rawValue, active: isSelected)
+                }
+                .buttonStyle(FGPressButtonStyle(scale: 0.95))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
         }
     }
 
@@ -469,9 +492,7 @@ struct TrendScrubOverlay<ID: Hashable>: View {
                     guard abs(event.translation.width) > 1.3 * abs(event.translation.height),
                           let hit = resolve(event.location, geometry) else { return }
                     if selection != hit {
-                        withAnimation(reduceMotion ? nil : FGMotion.snappy) {
-                            selection = hit
-                        }
+                        selection = hit
                     }
                 })
         }
@@ -491,6 +512,7 @@ private struct TrendPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lock: Int?
     @State private var selectedMood: Date?
+    @State private var selectedMoodMonth: Int?
     @State private var selectedWeight: String?
 
     private var metric: ComparisonMetric { comparison.metric }
@@ -525,9 +547,20 @@ private struct TrendPanel: View {
                 }
             }
         }
+        .onChange(of: comparison.metric) { _, _ in clearAllLocks() }
+        .onChange(of: comparison.period) { _, _ in clearAllLocks() }
+        .onChange(of: analysis.trendDate) { _, _ in clearAllLocks() }
         .sensoryFeedback(.selection, trigger: lock)
         .sensoryFeedback(.selection, trigger: selectedWeight)
         .sensoryFeedback(.selection, trigger: selectedMood)
+        .sensoryFeedback(.selection, trigger: selectedMoodMonth)
+    }
+
+    private func clearAllLocks() {
+        lock = nil
+        selectedWeight = nil
+        selectedMood = nil
+        selectedMoodMonth = nil
     }
 
     private func statsFooter(low: Double, high: Double) -> some View {
@@ -638,7 +671,7 @@ private struct TrendPanel: View {
         }
     }
 
-    // MARK: - 1. 体重趋势（柔光面积 + 上月均线 + 空心单点锁点）
+    // MARK: - 1. 体重趋势（自适应散点密度 + 保极值平滑趋势）
 
     private var weightReadings: [HealthReading] {
         var readings: [HealthReading] = []
@@ -649,6 +682,29 @@ private struct TrendPanel: View {
             }
         }
         return readings.sorted { $0.date < $1.date }
+    }
+
+    private func downsampleTrendPoints(_ points: [WeightAveragePoint], limit: Int = 52) -> [WeightAveragePoint] {
+        guard points.count > limit else { return points }
+        var output: [WeightAveragePoint] = []
+        var seen = Set<Date>()
+        func add(_ p: WeightAveragePoint) {
+            if seen.insert(p.day).inserted { output.append(p) }
+        }
+        add(points.first!)
+        let bucket = max(2, points.count / (limit / 2))
+        var i = 0
+        while i < points.count {
+            let end = min(points.count, i + bucket)
+            let slice = points[i..<end]
+            if let lo = slice.min(by: { $0.average < $1.average }),
+               let hi = slice.max(by: { $0.average < $1.average }) {
+                if lo.day <= hi.day { add(lo); add(hi) } else { add(hi); add(lo) }
+            }
+            i = end
+        }
+        add(points.last!)
+        return output.sorted { $0.day < $1.day }
     }
 
     private var weightSection: some View {
@@ -665,6 +721,7 @@ private struct TrendPanel: View {
         let yMin = lower - pad
         let yMax = upper + pad
         let displayVal = selected?.value ?? current.average ?? readings.last?.value
+        let isDense = readings.count > 16
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .bottom, spacing: 10) {
@@ -714,13 +771,20 @@ private struct TrendPanel: View {
                 .padding(.top, 14)
 
             HStack(spacing: 14) {
-                HStack(spacing: 5) {
-                    Circle().strokeBorder(FGTheme.brand, lineWidth: 1.5).frame(width: 7, height: 7)
-                    Text("单次称重（轻点查看）")
-                }
-                HStack(spacing: 5) {
-                    Capsule().fill(FGTheme.barHigh).frame(width: 12, height: 2)
-                    Text("7日平滑趋势")
+                if isDense {
+                    HStack(spacing: 5) {
+                        Capsule().fill(FGTheme.barHigh).frame(width: 12, height: 2)
+                        Text("7日平滑趋势 · 轻点或横拖查看单次称重")
+                    }
+                } else {
+                    HStack(spacing: 5) {
+                        Circle().strokeBorder(FGTheme.brand, lineWidth: 1.5).frame(width: 7, height: 7)
+                        Text("单次称重（轻点查看）")
+                    }
+                    HStack(spacing: 5) {
+                        Capsule().fill(FGTheme.barHigh).frame(width: 12, height: 2)
+                        Text("7日平滑趋势")
+                    }
                 }
             }
             .font(.system(size: 11))
@@ -738,12 +802,26 @@ private struct TrendPanel: View {
         yMax: Double
     ) -> some View {
         let areaGradient = LinearGradient(
-            colors: [FGTheme.brand.opacity(0.13), FGTheme.brand.opacity(0)],
+            colors: [FGTheme.brand.opacity(0.14), FGTheme.brand.opacity(0)],
             startPoint: .top,
             endPoint: .bottom
         )
         let xStart = current.days.lowerBound.addingTimeInterval(-43200)
         let xEnd = current.days.upperBound.addingTimeInterval(43200)
+
+        // 自适应散点密度：<= 16 全显；17...36 微缩浅显；> 36 仅展示极值/最新/锁定锚点，杜绝密密麻麻。
+        let visibleReadings: [HealthReading] = {
+            if readings.count <= 36 { return readings }
+            var anchors: [HealthReading] = []
+            var seen = Set<String>()
+            let minR = readings.min { $0.value < $1.value }
+            let maxR = readings.max { $0.value < $1.value }
+            for item in [minR, maxR, readings.last, selected].compactMap({ $0 }) {
+                if seen.insert(item.id).inserted { anchors.append(item) }
+            }
+            return anchors
+        }()
+        let compactDots = readings.count > 16 && readings.count <= 36
 
         return Chart {
             if let monthAvg {
@@ -763,7 +841,8 @@ private struct TrendPanel: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
             }
             ForEach(lines, id: \.key) { segment in
-                ForEach(segment.points, id: \.day) { point in
+                let pts = downsampleTrendPoints(segment.points)
+                ForEach(pts, id: \.day) { point in
                     AreaMark(
                         x: .value("日期", point.day),
                         yStart: .value("底", yMin),
@@ -783,15 +862,23 @@ private struct TrendPanel: View {
                     .foregroundStyle(FGTheme.barHigh)
                 }
             }
-            ForEach(readings) { reading in
+            ForEach(visibleReadings) { reading in
                 let isSel = selected?.id == reading.id
+                let isLatest = reading.id == readings.last?.id
+                let dotDia: CGFloat = isSel ? 10 : (compactDots && !isLatest ? 4 : 7)
                 PointMark(x: .value("称量时间", reading.date), y: .value("kg", reading.value))
                     .symbol {
-                        Circle()
-                            .fill(isSel ? FGTheme.brand : FGTheme.canvas)
-                            .frame(width: isSel ? 10 : 7.5, height: isSel ? 10 : 7.5)
-                            .overlay(Circle().strokeBorder(FGTheme.brand, lineWidth: 1.7))
-                            .opacity(selected == nil || isSel ? 1 : 0.30)
+                        if compactDots && !isSel && !isLatest {
+                            Circle()
+                                .fill(FGTheme.brand.opacity(selected == nil ? 0.35 : 0.14))
+                                .frame(width: dotDia, height: dotDia)
+                        } else {
+                            Circle()
+                                .fill(isSel || isLatest ? FGTheme.brand : FGTheme.canvas)
+                                .frame(width: dotDia, height: dotDia)
+                                .overlay(Circle().strokeBorder(FGTheme.brand, lineWidth: 1.6))
+                                .opacity(selected == nil || isSel ? 1 : 0.30)
+                        }
                     }
             }
         }
@@ -829,12 +916,13 @@ private struct TrendPanel: View {
         .frame(height: 158)
     }
 
-    // MARK: - 2. 睡眠 & 活动柱图
+    // MARK: - 2. 睡眠 & 活动柱图（按柱数自适应圆角 + 精准锁点参考线）
 
     private var barSection: some View {
         let isSleep = metric == .sleep
         let peak = plot.points.map(\.value).max() ?? 0
         let ceiling = isSleep ? max(8.5, peak / 3600 * 1.15) : max(1, peak * 1.15)
+        let barRadius: CGFloat = plot.slots.count <= 10 ? 6 : (plot.slots.count <= 20 ? 3.5 : 2)
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .bottom, spacing: 10) {
@@ -891,6 +979,11 @@ private struct TrendPanel: View {
                                 .foregroundStyle(FGTheme.inkTertiary)
                         }
                 }
+                if let active, plot.slots.count > 12 {
+                    RuleMark(x: .value("选中", Double(active.id)))
+                        .foregroundStyle(FGTheme.inkTertiary)
+                        .lineStyle(StrokeStyle(lineWidth: 0.9, dash: [2, 3]))
+                }
                 ForEach(plot.points) { point in
                     let val = isSleep ? point.value / 3600 : point.value
                     let isSel = active?.id == point.id
@@ -904,16 +997,16 @@ private struct TrendPanel: View {
 
                     if val == 0 {
                         PointMark(x: .value("日期", Double(point.id)), y: .value("数值", 0.0))
-                            .symbolSize(16)
-                            .foregroundStyle(FGTheme.inkTertiary.opacity(dim ? 0.25 : 0.8))
+                            .symbolSize(12)
+                            .foregroundStyle(FGTheme.inkTertiary.opacity(dim ? 0.25 : 0.7))
                     } else {
                         BarMark(x: .value("日期", Double(point.id)), y: .value(isSleep ? "小时" : "步", val))
-                            .cornerRadius(6)
+                            .cornerRadius(barRadius)
                             .foregroundStyle(baseColor.opacity(dim ? 0.28 : 1))
                             .annotation(position: .overlay, spacing: 0) {
                                 if point.inProgress {
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .strokeBorder(FGTheme.inkSecondary, style: StrokeStyle(lineWidth: 1.3, dash: [3, 2]))
+                                    RoundedRectangle(cornerRadius: barRadius, style: .continuous)
+                                        .strokeBorder(FGTheme.inkSecondary, style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
                                 }
                             }
                     }
@@ -930,7 +1023,7 @@ private struct TrendPanel: View {
 
             HStack(spacing: 12) {
                 if isSleep {
-                    Text("虚线为 7 小时参考 · 轻点柱体查看当日 · 含已确认午睡")
+                    Text("虚线为 7 小时参考 · 轻点或横拖柱体查看当日 · 含已确认午睡")
                 } else {
                     HStack(spacing: 5) {
                         RoundedRectangle(cornerRadius: 2.5).fill(FGTheme.barMid).frame(width: 8, height: 8)
@@ -950,7 +1043,7 @@ private struct TrendPanel: View {
         }
     }
 
-    // MARK: - 3. 恢复力 HRV / 静息心率
+    // MARK: - 3. 恢复力 HRV / 静息心率（密集时自动隐藏中间圆点，保留平滑曲线与关键锚点）
 
     private var cardiacSection: some View {
         let isHrv = metric == .hrv
@@ -965,6 +1058,18 @@ private struct TrendPanel: View {
         let pad = max(4, (top - bottom) * 0.25)
         let lineTint = isHrv ? FGTheme.feelingGreen : FGTheme.barHigh
         let displayVal = active?.value ?? current.average
+        let isDense = plot.points.count > 14
+
+        let visibleDots: [TrendPlot.Point] = {
+            if !isDense { return plot.points }
+            var list: [TrendPlot.Point] = []
+            var seen = Set<Int>()
+            let dipPoint = (isHrv && low != nil && band.map { low!.value < $0.lower } == true) ? low : nil
+            for pt in [dipPoint, plot.points.last, active].compactMap({ $0 }) {
+                if seen.insert(pt.id).inserted { list.append(pt) }
+            }
+            return list
+        }()
 
         let verdict: (String, Color) = {
             guard let band, let val = displayVal else {
@@ -1043,10 +1148,6 @@ private struct TrendPanel: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
                 }
                 ForEach(plot.points) { point in
-                    let isSel = active?.id == point.id
-                    let isDip = isHrv && point.id == low?.id && (band.map { point.value < $0.lower } ?? false)
-                    let dotColor = isDip ? FGTheme.feelingAmber : (isHrv ? FGTheme.feelingGreen : FGTheme.brand)
-
                     LineMark(
                         x: .value("日期", Double(point.id)),
                         y: .value(metric.title, point.value),
@@ -1055,18 +1156,23 @@ private struct TrendPanel: View {
                     .interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
                     .foregroundStyle(lineTint)
+                }
+                ForEach(visibleDots) { point in
+                    let isSel = active?.id == point.id
+                    let isDip = isHrv && point.id == low?.id && (band.map { point.value < $0.lower } ?? false)
+                    let dotColor = isDip ? FGTheme.feelingAmber : (isHrv ? FGTheme.feelingGreen : FGTheme.brand)
+                    let filled = isSel || isDip || point.id == plot.points.last?.id
 
                     PointMark(x: .value("日期", Double(point.id)), y: .value(metric.title, point.value))
                         .symbol {
-                            let filled = isSel || isDip || point.id == plot.points.last?.id
                             Circle()
                                 .fill(filled ? dotColor : FGTheme.canvas)
                                 .frame(width: isSel ? 10 : 7, height: isSel ? 10 : 7)
                                 .overlay(Circle().strokeBorder(dotColor, lineWidth: 1.8))
-                                .opacity(active == nil || isSel ? 1 : 0.30)
+                                .opacity(active == nil || isSel ? 1 : 0.35)
                         }
                         .annotation(position: .bottom, spacing: 3) {
-                            if isDip {
+                            if isDip && active == nil {
                                 Text("偏低 \(Int(point.value.rounded()))")
                                     .font(.system(size: 9.5, weight: .medium))
                                     .monospacedDigit()
@@ -1091,25 +1197,64 @@ private struct TrendPanel: View {
             .padding(.top, 14)
 
             Text(isHrv
-                 ? "HRV 反映身体恢复力，数值越高通常代表越放松 · 轻点圆点查看当日"
-                 : "静坐时的基础心跳，越低越稳通常越轻松 · 轻点圆点查看当日")
+                 ? "HRV 反映身体恢复力，数值越高通常代表越放松 · 轻点或横拖查看当日"
+                 : "静坐时的基础心跳，越低越稳通常越轻松 · 轻点或横拖查看当日")
                 .font(.system(size: 11.5))
                 .foregroundStyle(FGTheme.inkTertiary)
                 .padding(.top, 12)
         }
     }
 
-    // MARK: - 4. 情绪矢量微表情日历（7 列玻璃日历格 / 12 列季年微圆点矩阵）
+    // MARK: - 4. 情绪矢量微表情日历（周/月 7 列格 · 季 14 列微点 · 年 12 个月聚合卡片格）
+
+    private struct MonthMoodSummary: Identifiable {
+        let month: Int
+        let representativeDate: Date?
+        let dominant: Feeling?
+        let totalDays: Int
+        let goodPercent: Int
+        var id: Int { month }
+    }
+
+    private func yearlyMoodMonths(index: PeriodComparisonIndex) -> [MonthMoodSummary] {
+        var buckets: [Int: [(Date, Feeling)]] = [:]
+        for day in plot.days {
+            if let mood = index.mood(on: day) {
+                let m = calendar.component(.month, from: day)
+                buckets[m, default: []].append((day, mood))
+            }
+        }
+        return (1...12).map { m in
+            let items = buckets[m] ?? []
+            guard !items.isEmpty else {
+                return MonthMoodSummary(month: m, representativeDate: nil, dominant: nil, totalDays: 0, goodPercent: 0)
+            }
+            var counts: [Feeling: Int] = [:]
+            for (_, f) in items { counts[f, default: 0] += 1 }
+            let dominant = counts.max { $0.value < $1.value }?.key
+            let good = items.filter { $0.1 == .veryHappy || $0.1 == .happy }.count
+            let pct = Int((Double(good) / Double(items.count) * 100).rounded())
+            return MonthMoodSummary(
+                month: m,
+                representativeDate: items.last?.0,
+                dominant: dominant,
+                totalDays: items.count,
+                goodPercent: pct
+            )
+        }
+    }
 
     @ViewBuilder
     private var moodCalendar: some View {
         let index = analysis.index
-        let compact = plot.granularity != .day
-        let columns = compact ? 12 : 7
+        let isYear = plot.days.count > 100
+        let isQuarter = !isYear && plot.granularity != .day
         let first = plot.days.first ?? analysis.trendDate
-        let offset = compact ? 0 : (calendar.component(.weekday, from: first) + 5) % 7
+        let offset = (isYear || isQuarter) ? 0 : (calendar.component(.weekday, from: first) + 5) % 7
         let moods: [Feeling] = [.veryHappy, .happy, .calm, .lowMood, .veryLowMood]
         let selected = selectedMood.flatMap { index.mood(on: $0) == nil ? nil : $0 }
+        let yearMonths = isYear ? yearlyMoodMonths(index: index) : []
+        let lockedMonth = selectedMoodMonth.flatMap { m in yearMonths.first { $0.month == m && $0.dominant != nil } }
         let allMoods = plot.days.compactMap { index.mood(on: $0) }
         let goodDays = allMoods.filter { $0 == .veryHappy || $0 == .happy }.count
         let calmDays = allMoods.filter { $0 == .calm }.count
@@ -1120,20 +1265,27 @@ private struct TrendPanel: View {
         } else {
             HStack(alignment: .bottom, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(selected.map {
-                        "\($0.formatted(.dateTime.month().day())) · \(index.mood(on: $0)?.descriptor.title ?? "")"
-                    } ?? "好心情占比 \(comparison.valueText)")
-                        .font(.system(size: 21, weight: .bold))
-                        .tracking(-0.5)
-                        .foregroundStyle(FGTheme.brand)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    Text(selected == nil ? "轻点日期格查看当天心情" : "轻点其他日期格可切换查看")
+                    Text(
+                        lockedMonth.map { "\($0.month)月 · 好心情 \($0.goodPercent)%（\($0.totalDays)天）" }
+                        ?? selected.map { "\($0.formatted(.dateTime.month().day())) · \(index.mood(on: $0)?.descriptor.title ?? "")" }
+                        ?? "好心情占比 \(comparison.valueText)"
+                    )
+                    .font(.system(size: 21, weight: .bold))
+                    .tracking(-0.5)
+                    .foregroundStyle(FGTheme.brand)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+
+                    Text(isYear
+                         ? (lockedMonth == nil ? "轻点月份查看该月主导情绪与好心情占比" : "轻点其他月份切换或查看该月记录")
+                         : (selected == nil ? "轻点日期格查看当天心情" : "轻点其他日期格可切换查看"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(FGTheme.inkTertiary)
                 }
                 Spacer(minLength: 4)
-                if let selected {
+                if let lockedMonth, let targetDate = lockedMonth.representativeDate {
+                    lockedActionPill(date: targetDate) { selectedMoodMonth = nil }
+                } else if let selected {
                     lockedActionPill(date: selected) { selectedMood = nil }
                 }
             }
@@ -1143,7 +1295,59 @@ private struct TrendPanel: View {
             comparisonDeltaStrip
                 .padding(.top, 8)
 
-            if !compact {
+            if isYear {
+                // 全年 12 个月聚合卡片格（4×3），彻底避免 365 个密点刷屏。
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                    ForEach(yearMonths) { item in
+                        let isSel = selectedMoodMonth == item.month
+                        let isGreat = item.dominant == .veryHappy
+                        Button {
+                            guard item.dominant != nil else { return }
+                            withAnimation(reduceMotion ? nil : FGMotion.snappy) {
+                                selectedMoodMonth = isSel ? nil : item.month
+                            }
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text("\(item.month)月")
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundStyle(FGTheme.inkTertiary)
+                                if let feeling = item.dominant {
+                                    FGMoodGlyph(feeling: feeling).frame(width: 20, height: 20)
+                                    Text("\(item.goodPercent)%")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(FGTheme.inkSecondary)
+                                } else {
+                                    Text("—")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(FGTheme.inkTertiary)
+                                        .frame(height: 34)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .fill(isGreat ? FGTheme.feelingGreen.opacity(0.12) : (item.dominant != nil ? FGTheme.pillFill : FGTheme.recessFill))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(isSel ? FGTheme.brand : FGTheme.hairline, lineWidth: isSel ? 1.5 : 0.6)
+                            )
+                        }
+                        .buttonStyle(FGPressButtonStyle(scale: 0.96))
+                    }
+                }
+                .padding(.top, 14)
+            } else if isQuarter {
+                // 季度 14 列柔和微点矩阵（约 7 行，一屏尽览）。
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 14), spacing: 6) {
+                    ForEach(plot.days, id: \.self) { day in
+                        moodCell(day: day, feeling: index.mood(on: day), compact: true, isSelected: selected == day)
+                    }
+                }
+                .padding(.top, 14)
+            } else {
                 HStack(spacing: 6) {
                     ForEach(Array("一二三四五六日"), id: \.self) { label in
                         Text(String(label))
@@ -1154,20 +1358,16 @@ private struct TrendPanel: View {
                 }
                 .padding(.top, 16)
                 .padding(.bottom, 6)
-            }
 
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns),
-                spacing: 6
-            ) {
-                ForEach(0..<offset, id: \.self) { _ in
-                    Color.clear.frame(height: compact ? 22 : 50)
-                }
-                ForEach(plot.days, id: \.self) { day in
-                    moodCell(day: day, feeling: index.mood(on: day), compact: compact, isSelected: selected == day)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
+                    ForEach(0..<offset, id: \.self) { _ in
+                        Color.clear.frame(height: 50)
+                    }
+                    ForEach(plot.days, id: \.self) { day in
+                        moodCell(day: day, feeling: index.mood(on: day), compact: false, isSelected: selected == day)
+                    }
                 }
             }
-            .padding(.top, compact ? 14 : 0)
 
             HStack(spacing: 0) {
                 ForEach(moods) { mood in
@@ -1202,14 +1402,11 @@ private struct TrendPanel: View {
             }
         } label: {
             if compact {
-                let dotColor: Color = {
-                    guard let feeling else { return FGTheme.recessFill }
-                    return FGTheme.color(for: feeling)
-                }()
+                let dotColor: Color = feeling.map { FGTheme.color(for: $0) } ?? FGTheme.recessFill
                 ZStack {
                     Circle()
                         .fill(dotColor)
-                        .frame(width: feeling == nil ? 8 : 10, height: feeling == nil ? 8 : 10)
+                        .frame(width: feeling == nil ? 7 : 9, height: feeling == nil ? 7 : 9)
                         .overlay {
                             if feeling == nil {
                                 Circle().strokeBorder(FGTheme.hairline, lineWidth: 0.6)
@@ -1218,14 +1415,13 @@ private struct TrendPanel: View {
                         .overlay {
                             if isSelected {
                                 Circle()
-                                    .strokeBorder(FGTheme.brand, lineWidth: 1.6)
-                                    .frame(width: 14, height: 14)
+                                    .strokeBorder(FGTheme.brand, lineWidth: 1.5)
+                                    .frame(width: 13, height: 13)
                             }
                         }
-                        .scaleEffect(isSelected ? 1.18 : 1.0)
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: 22)
+                .frame(height: 18)
                 .contentShape(Rectangle())
             } else {
                 let isGreat = feeling == .veryHappy
@@ -1257,7 +1453,7 @@ private struct TrendPanel: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(borderColor, lineWidth: isSelected ? 1.6 : 0.6)
                 )
-                .scaleEffect(isSelected && !reduceMotion ? 1.05 : 1.0)
+                .scaleEffect(isSelected && !reduceMotion ? 1.04 : 1.0)
             }
         }
         .buttonStyle(.plain)

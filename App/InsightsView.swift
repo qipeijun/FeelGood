@@ -59,17 +59,6 @@ struct InsightsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                FGPageHeader(title: "洞察") {
-                    FGOrbButton(
-                        icon: "square.and.arrow.up",
-                        accessibilityLabel: "生成状态分享卡片"
-                    ) {
-                        sharing = true
-                    }
-                    .disabled(!canSharePoster)
-                    .opacity(canSharePoster ? 1 : 0.45)
-                }
-
                 FGSegmentedControl(
                     items: InsightPeriod.allCases,
                     selection: $period,
@@ -131,9 +120,26 @@ struct InsightsView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, 28)
+            .padding(.bottom, 24)
         }
+        .fgSoftScrollEdges()
         .background(FGSatinBackdrop())
+        .navigationTitle("洞察")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { sharing = true } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .disabled(!canSharePoster)
+                .accessibilityLabel("生成状态分享卡片")
+
+                Button(action: openQuickLog) {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("记此刻")
+            }
+        }
         .sheet(isPresented: $sharing) {
             StateSharePosterSheet(
                 data: data,

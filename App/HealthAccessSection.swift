@@ -22,7 +22,9 @@ struct HealthAccessSection: View {
                         .font(.subheadline)
                     if data.canReadHealth {
                         actions
-                        Text("调整权限：打开“健康”，轻点头像，在“App 和服务”中选择“好状态”。")
+                        Text(data.needsHealthAuthorization
+                             ? "尚未向苹果健康发起授权，轻点上方「连接苹果健康」可直接弹出系统授权页。"
+                             : "已完成授权请求；如需调整单项权限，可打开“健康”→ 轻点头像 → App 和服务 → 好状态。")
                         Text(backgroundStatus)
                     } else {
                         Text("此设备的苹果健康不可用。仍可手填或查阅已有记录。")
@@ -62,7 +64,8 @@ struct HealthAccessSection: View {
             }
         }
         if data.authorizationFailed {
-            Text("授权请求未完成，请重新连接。").foregroundStyle(FGTheme.feelingAmber)
+            Text(data.authorizationError.map { "授权请求未完成：\($0)" } ?? "授权请求未完成，请重新连接。")
+                .foregroundStyle(FGTheme.feelingAmber)
         }
         if !data.quality.failed.isEmpty {
             Text("有 \(data.quality.failed.count) 项读取失败。相应项目仅保留此前的记录。")

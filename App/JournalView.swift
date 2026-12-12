@@ -2,7 +2,7 @@
 import SwiftUI
 import FeelingJournal
 
-/// 三个独立导航栈共用悬浮导航、快记入口和数据同步。
+/// 三个独立导航栈采用 iOS 原生 TabView：在 iOS 26/27 上自动呈现原厂悬浮液态玻璃胶囊底栏、原生底部安全区适配与离屏冻结零卡顿切换。
 struct JournalView: View {
     let journal: FeelingJournal
     let data: ReviewData
@@ -13,23 +13,11 @@ struct JournalView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(PhoneSetupService.self) private var phone
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorScheme) private var scheme
 
-    @Namespace private var dockNamespace
     @State private var tab: Tab = .today
-    @State private var tabTick = 0
     @State private var todayPath = NavigationPath()
     @State private var trendsPath = NavigationPath()
     @State private var insightsPath = NavigationPath()
-
-    private var isAtRoot: Bool {
-        switch tab {
-        case .today: todayPath.isEmpty
-        case .trends: trendsPath.isEmpty
-        case .insights: insightsPath.isEmpty
-        }
-    }
 
     @State private var trendAxis: TrendAxis = .weight
     @State private var trendWindow: TrendWindow = .month
@@ -74,22 +62,22 @@ struct JournalView: View {
     private enum Tab: Hashable {
         case today    // 今天的焦点观察与五维摘要
         case trends   // 五维趋势图表与情绪月历
-        case insights // 日报、周报与月报
+        case insights // 日报、周报、月报与年度总结
     }
 
     private enum InsightTopic: Hashable {
         case stressReport // 独立压力报告专题页
-        case calibration  // 独立两周校准专题页
+        case calibration  // 独立习惯校准计划专题页
     }
 
     private enum Editor: Identifiable {
         case feeling(Date, FeelingKind, FeelingEntry?) // 新记或更正感受
         case nap(Date)                                 // 手工补记午睡
         case measurement(Date)                         // 手工补记体重或体脂
-        case evidence(StressAssessment)                // 生理判断依据与情境纠正
+        case evidence(StressAssessment)                // 生理判断依据与情境补充
         case relaxation(Relaxation.Kind)               // 专业呼吸与趣味放松
         case stressMeasurement                         // 主动测压
-        case stressSettings                            // 压力提醒与校准设置
+        case stressSettings                            // 设置、健康授权与版本更新
 
         var id: String {
             switch self {
@@ -119,9 +107,116 @@ struct JournalView: View {
     }
 
     var body: some View {
-        ZStack {
-            FGSatinBackdrop()
+        nativeTabView
+            .tint(FGTheme.brand)
+            .overlay(alignment: .top) {
+                if let toast {
+                    FGToastBanner(message: toast.message, icon: toast.icon)
+                        .padding(.top, 8)
+                        .padding(.horizontal, 20)
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .task(id: toast?.id) {
+                guard toast != nil else { return }
+                try? await Task.sleep(for: .seconds(2.2))
+                if !Task.isCancelled {
+                    withAnimation(reduceMotion ? nil : FGMotion.standard) {
+                        toast = nil
+                    }
+                }
+            }
+            .sheet(item: $sheet, onDismiss: openPendingCalibration, content: editor)
+            .alert("删除这条记录？", isPresented: Binding(
+                get: { deletion != nil },
+                set: { if !$0 { deletion = nil } }
+            ), presenting: deletion) { item in
+                Button("删除", role: .destructive) { delete(item) }
+                Button("取消", role: .cancel) {}
+            } message: { _ in
+                Text("删除会同时更新单日回顾与周期报告。")
+            }
+            .alert("未能保存更改", isPresented: $saveFailed) {
+                Button("好", role: .cancel) {}
+            }
+            .alert("习惯校准计划", isPresented: Binding(
+                get: { scenePhase == .active && sheet == nil && !calibrationNotice.isEmpty },
+                set: { if !$0 { calibrationNotice = "" } }
+            )) {
+                Button("知道了", role: .cancel) {}
+            } message: {
+                Text(calibrationNotice)
+            }
+            .task {
+                await handleLaunchTask()
+            }
+            .onChange(of: phone.pendingCalibration, initial: true) { _, _ in openPendingCalibration() }
+            .task(id: AnalysisInput(entries: entries, assessments: watch.stress.journal.history,
+                                    calendar: calendar, today: currentDayAnchor,
+                                    revision: data.revision, trendDate: trendAnchorDate, reportDate: reportDate)) {
+                await data.analyze(entries: entries, assessments: watch.stress.journal.history,
+                                   calendar: calendar, trendDate: trendAnchorDate, reportDate: reportDate)
+            }
+            .task(id: trendAnchorDate) { await data.refresh(around: trendAnchorDate, calendar: calendar, force: false) }
+            .task(id: reportDate) { await data.refresh(around: reportDate, calendar: calendar, force: false) }
+            .task(id: activeDayDate) { await data.refresh(around: activeDayDate, calendar: calendar, force: false) }
+            .task(id: revisionInput) {
+                reportRevision = nil
+                guard let input = revisionInput else { return }
+                await updateRevision(input)
+            }
+            .onChange(of: watch.revision) { _, _ in reloadJournal() }
+            .onChange(of: watchTotal) { _, _ in publishSleep() }
+            .onChange(of: scenePhase) { _, phase in
+                handleScenePhaseChange(phase)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+                handleCalendarDayChanged()
+            }
+    }
 
+    private func handleLaunchTask() async {
+        reloadJournal()
+        watch.activate()
+        await phone.refresh()
+        await data.checkAuthorizationStatus()
+        if let setup = phone.setup, !journalFailed, !data.storageFailed, sheet == nil,
+           !openedInvitation, phone.pendingCalibration == nil,
+           setup.showIntroduction(existingRecords: !entries.isEmpty || !data.naps.isEmpty ||
+                !data.manual.isEmpty || data.hasLocalSnapshot || watch.stress.journal.calibration != nil) {
+            introducing = true
+            sheet = .stressSettings
+        }
+        await reloadHealth(force: false)
+    }
+
+    private func handleScenePhaseChange(_ phase: ScenePhase) {
+        guard phase == .active else { return }
+        let nowDay = calendar.startOfDay(for: Date())
+        if nowDay != currentDayAnchor {
+            currentDayAnchor = nowDay
+            trendAnchorDate = Date()
+            reportDate = Date()
+        }
+        watch.retry()
+        reloadJournal()
+        Task {
+            await phone.refresh()
+            await data.checkAuthorizationStatus()
+            await reloadHealth(force: true)
+        }
+    }
+
+    private func handleCalendarDayChanged() {
+        currentDayAnchor = calendar.startOfDay(for: Date())
+        trendAnchorDate = Date()
+        reportDate = Date()
+        Task { await reloadHealth(force: true) }
+    }
+
+    @ViewBuilder
+    private var nativeTabView: some View {
+        let base = TabView(selection: $tab) {
             NavigationStack(path: $todayPath) {
                 TodayView(
                     today: currentDayAnchor,
@@ -136,10 +231,8 @@ struct JournalView: View {
                     confirmNap: confirmNap,
                     openDay: { pushDay($0, on: .today) },
                     openTrend: { axis in
-                        withAnimation(reduceMotion ? nil : FGMotion.tabSlide) {
-                            trendAxis = axis
-                            tab = .trends
-                        }
+                        trendAxis = axis
+                        tab = .trends
                     },
                     openQuickLog: { kind in sheet = .feeling(Date(), kind, nil) },
                     openStressSettings: { introducing = false; sheet = .stressSettings },
@@ -148,22 +241,17 @@ struct JournalView: View {
                     openMeasurement: { sheet = .stressMeasurement },
                     openCalibration: { openInsightTopic(.calibration) },
                     openWeeklyInsights: {
-                        withAnimation(reduceMotion ? nil : FGMotion.tabSlide) {
-                            reportPeriod = .week
-                            reportDate = Date()
-                            tab = .insights
-                        }
+                        reportPeriod = .week
+                        reportDate = Date()
+                        tab = .insights
                     }
                 )
-                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .today)
                 }
             }
-            .opacity(tab == .today ? 1 : 0)
-            .allowsHitTesting(tab == .today)
-            .accessibilityHidden(tab != .today)
-            .zIndex(tab == .today ? 1 : 0)
+            .tabItem { Label("今天", systemImage: "sun.max") }
+            .tag(Tab.today)
 
             NavigationStack(path: $trendsPath) {
                 TrendsView(
@@ -177,17 +265,14 @@ struct JournalView: View {
                     openDay: { pushDay($0, on: .trends) },
                     openEvidence: { sheet = .evidence($0) },
                     addMeasurement: { sheet = .measurement($0) },
-                    openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
+                    openQuickLog: { sheet = .feeling(Date(), .mood, nil) }
                 )
-                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .trends)
                 }
             }
-            .opacity(tab == .trends ? 1 : 0)
-            .allowsHitTesting(tab == .trends)
-            .accessibilityHidden(tab != .trends)
-            .zIndex(tab == .trends ? 1 : 0)
+            .tabItem { Label("趋势", systemImage: "chart.line.uptrend.xyaxis") }
+            .tag(Tab.trends)
 
             NavigationStack(path: $insightsPath) {
                 InsightsView(
@@ -210,9 +295,8 @@ struct JournalView: View {
                     deleteNap: { deletion = .nap($0) },
                     addMeasurement: { sheet = .measurement($0) },
                     deleteMeasurement: { deletion = .measurement($0) },
-                    openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
+                    openQuickLog: { sheet = .feeling(Date(), .mood, nil) }
                 )
-                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .insights)
                 }
@@ -220,232 +304,19 @@ struct JournalView: View {
                     insightTopicDestination(topic)
                 }
             }
-            .opacity(tab == .insights ? 1 : 0)
-            .allowsHitTesting(tab == .insights)
-            .accessibilityHidden(tab != .insights)
-            .zIndex(tab == .insights ? 1 : 0)
+            .tabItem { Label("洞察", systemImage: "lightbulb") }
+            .tag(Tab.insights)
         }
-        .tint(FGTheme.brand)
-        .overlay(alignment: .top) {
-            if isAtRoot {
-                topStatusFadeOverlay
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if isAtRoot {
-                bottomFadeOverlay
-                    .transition(.opacity)
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if isAtRoot {
-                navigationDock
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(reduceMotion ? nil : FGMotion.standard, value: isAtRoot)
-        .sensoryFeedback(.selection, trigger: tabTick)
-        .overlay(alignment: .top) {
-            if let toast {
-                FGToastBanner(message: toast.message, icon: toast.icon)
-                    .padding(.top, 8)
-                    .padding(.horizontal, 20)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .task(id: toast?.id) {
-            guard toast != nil else { return }
-            try? await Task.sleep(for: .seconds(2.2))
-            if !Task.isCancelled {
-                withAnimation(reduceMotion ? nil : FGMotion.standard) {
-                    toast = nil
-                }
-            }
-        }
-        .sheet(item: $sheet, onDismiss: openPendingCalibration, content: editor)
-        .alert("删除这条记录？", isPresented: Binding(
-            get: { deletion != nil },
-            set: { if !$0 { deletion = nil } }
-        ), presenting: deletion) { item in
-            Button("删除", role: .destructive) { delete(item) }
-            Button("取消", role: .cancel) {}
-        } message: { _ in
-            Text("删除会同时更新单日回顾与周期报告。")
-        }
-        .alert("未能保存更改", isPresented: $saveFailed) {
-            Button("好", role: .cancel) {}
-        }
-        .alert("习惯校准计划", isPresented: Binding(
-            get: { scenePhase == .active && sheet == nil && !calibrationNotice.isEmpty },
-            set: { if !$0 { calibrationNotice = "" } }
-        )) {
-            Button("知道了", role: .cancel) {}
-        } message: {
-            Text(calibrationNotice)
-        }
-        .task {
-            reloadJournal()
-            watch.activate()
-            await phone.refresh()
-            if let setup = phone.setup, !journalFailed, !data.storageFailed, sheet == nil,
-               !openedInvitation, phone.pendingCalibration == nil,
-               setup.showIntroduction(existingRecords: !entries.isEmpty || !data.naps.isEmpty ||
-                    !data.manual.isEmpty || data.hasLocalSnapshot || watch.stress.journal.calibration != nil) {
-                introducing = true
-                sheet = .stressSettings
-            }
-            await reloadHealth(force: false)
-        }
-        .onChange(of: phone.pendingCalibration, initial: true) { _, _ in openPendingCalibration() }
-        .task(id: AnalysisInput(entries: entries, assessments: watch.stress.journal.history,
-                                calendar: calendar, today: currentDayAnchor,
-                                revision: data.revision, trendDate: trendAnchorDate, reportDate: reportDate)) {
-            await data.analyze(entries: entries, assessments: watch.stress.journal.history,
-                               calendar: calendar, trendDate: trendAnchorDate, reportDate: reportDate)
-        }
-        .task(id: trendAnchorDate) { await data.refresh(around: trendAnchorDate, calendar: calendar, force: false) }
-        .task(id: reportDate) { await data.refresh(around: reportDate, calendar: calendar, force: false) }
-        .task(id: activeDayDate) { await data.refresh(around: activeDayDate, calendar: calendar, force: false) }
-        .task(id: revisionInput) {
-            reportRevision = nil
-            guard let input = revisionInput else { return }
-            await updateRevision(input)
-        }
-        .onChange(of: watch.revision) { _, _ in reloadJournal() }
-        .onChange(of: watchTotal) { _, _ in publishSleep() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                let nowDay = calendar.startOfDay(for: Date())
-                if nowDay != currentDayAnchor {
-                    currentDayAnchor = nowDay
-                    trendAnchorDate = Date()
-                    reportDate = Date()
-                }
-                watch.retry()
-                reloadJournal()
-                Task {
-                    await phone.refresh()
-                    await reloadHealth(force: true)
-                }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            currentDayAnchor = calendar.startOfDay(for: Date())
-            trendAnchorDate = Date()
-            reportDate = Date()
-            Task { await reloadHealth(force: true) }
-        }
-    }
 
-    private var topStatusFadeOverlay: some View {
-        GeometryReader { proxy in
-            let top = proxy.safeAreaInsets.top
-            LinearGradient(
-                stops: [
-                    .init(color: FGTheme.canvas.opacity(0.92), location: 0),
-                    .init(color: FGTheme.canvas.opacity(0.62), location: 0.68),
-                    .init(color: FGTheme.canvas.opacity(0), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: top + 14)
-            .ignoresSafeArea(edges: .top)
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            base.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            base
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private var bottomFadeOverlay: some View {
-        GeometryReader { proxy in
-            let bottom = proxy.safeAreaInsets.bottom
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                LinearGradient(
-                    stops: [
-                        .init(color: FGTheme.canvas.opacity(0), location: 0),
-                        .init(color: FGTheme.canvas.opacity(0.80), location: 0.46),
-                        .init(color: FGTheme.canvas.opacity(0.96), location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: bottom + 96)
-                .ignoresSafeArea(edges: .bottom)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private var navigationDock: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 0) {
-                tabButton(.today, "今天", icon: "sun.max")
-                tabButton(.trends, "趋势", icon: "chart.line.uptrend.xyaxis")
-                tabButton(.insights, "洞察", icon: "lightbulb")
-            }
-            .padding(4)
-            .fgLiquidGlass(in: Capsule())
-
-            Button {
-                tabTick += 1
-                sheet = .feeling(Date(), .mood, nil)
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(FGTheme.brand)
-                    .frame(width: 58, height: 58)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(FGPressButtonStyle(scale: 0.92))
-            .fgLiquidGlass(in: Circle())
-            .accessibilityLabel("记此刻")
-        }
-        .frame(maxWidth: 480)
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 6)
-    }
-
-    private func tabButton(_ destination: Tab, _ title: String, icon: String) -> some View {
-        let selected = tab == destination
-        return Button {
-            guard tab != destination else { return }
-            tabTick += 1
-            withAnimation(reduceMotion ? nil : FGMotion.tabSlide) {
-                tab = destination
-            }
-        } label: {
-            VStack(spacing: 2.5) {
-                Image(systemName: icon)
-                    .font(.system(size: 18.5, weight: selected ? .semibold : .regular))
-                    .symbolEffect(.bounce, value: selected ? tabTick : 0)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-            .foregroundStyle(selected ? FGTheme.brand : FGTheme.inkSecondary)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background {
-                if selected {
-                    Capsule()
-                        .fill(opaque ? FGTheme.surfaceSubtle : FGTheme.pillActiveFill)
-                        .overlay(
-                            Capsule().strokeBorder(
-                                scheme == .dark ? FGTheme.cardTopHighlight.opacity(0.45) : FGTheme.hairline,
-                                lineWidth: 0.5
-                            )
-                        )
-                        .matchedGeometryEffect(id: "dock-pill", in: dockNamespace)
-                }
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        #else
+        base
+        #endif
     }
 
     private func pushDay(_ date: Date, on targetTab: Tab) {
@@ -481,8 +352,10 @@ struct JournalView: View {
                 entries: entries,
                 openDay: { pushDay($0, on: .insights) }
             )
+            .toolbar(.hidden, for: .tabBar)
         case .calibration:
             StressCalibrationView(calibration: watch.stress.journal.calibration)
+                .toolbar(.hidden, for: .tabBar)
         }
     }
 
@@ -506,6 +379,7 @@ struct JournalView: View {
             addMeasurement: { sheet = .measurement($0) },
             deleteMeasurement: { deletion = .measurement($0) }
         )
+        .toolbar(.hidden, for: .tabBar)
     }
 
     @ViewBuilder

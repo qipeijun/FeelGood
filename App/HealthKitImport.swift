@@ -21,6 +21,15 @@ final class HealthKitImport: @unchecked Sendable {
         try await store.requestAuthorization(toShare: [], read: Set(types.map { $0 as HKObjectType }))
     }
 
+    /// 检查系统是否仍需向用户弹出苹果健康授权页（`.shouldRequest` 表示尚未完成授权，健康 App 列表里也不会出现本应用）。
+    func authorizationRequestStatus() async -> HKAuthorizationRequestStatus {
+        await withCheckedContinuation { continuation in
+            store.getRequestStatusForAuthorization(toShare: [], read: Set(types.map { $0 as HKObjectType })) { status, _ in
+                continuation.resume(returning: status)
+            }
+        }
+    }
+
     /// HealthKit 的完成块只转交一次，由主线程在本轮更新结束后调用。
     struct Delivery: @unchecked Sendable {
         let finish: () -> Void

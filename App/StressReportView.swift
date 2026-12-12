@@ -77,6 +77,7 @@ struct StressReportView: View {
             .padding(.top, 8)
             .padding(.bottom, 36)
         }
+        .fgSoftScrollEdges()
         .background(FGSatinBackdrop())
         .toolbar(.visible, for: .navigationBar)
         .navigationTitle("压力报告")

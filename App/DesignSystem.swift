@@ -34,41 +34,41 @@ enum FGTheme {
         })
     }
 
-    static let canvas = adaptive(0x08090D, 0xEBEEF4)
+    static let canvas = adaptive(0x07090F, 0xE7ECF4)
     static let surface = adaptive(0x16171C, 0xFFFFFF)
     static let surfaceSubtle = adaptive(0x1D1E24, 0xE2E6EE)
 
-    /// 凹槽背景：深色为内凹熏黑透明层，浅色为极淡冷灰，彻底避免深色发白。
+    /// 凹槽背景：深色为内凹熏黑透明层，浅色为极淡冷灰。
     static let recessFill = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0, green: 0, blue: 0, alpha: 0.32)
-            : UIColor(red: 9/255, green: 11/255, blue: 16/255, alpha: 0.042)
+            ? UIColor(red: 0, green: 0, blue: 0, alpha: 0.28)
+            : UIColor(red: 9/255, green: 11/255, blue: 16/255, alpha: 0.045)
     })
 
-    /// 轻玻璃胶囊常规底色与激活态底色。
+    /// 轻玻璃胶囊常规底色与激活态底色（iOS 17–25 降级态使用）。
     static let pillFill = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(white: 1, alpha: 0.065)
-            : UIColor(white: 1, alpha: 0.62)
+            ? UIColor(white: 1, alpha: 0.07)
+            : UIColor(white: 1, alpha: 0.58)
     })
     static let pillActiveFill = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(white: 1, alpha: 0.16)
-            : UIColor(white: 1, alpha: 0.96)
+            ? UIColor(white: 1, alpha: 0.18)
+            : UIColor(white: 1, alpha: 0.94)
     })
 
     /// 极细分割线与较强分割线。
-    static let hairline = adaptiveAlpha(1, 0.08, 0.04, 0.075)
-    static let hairlineStrong = adaptiveAlpha(1, 0.15, 0.04, 0.14)
+    static let hairline = adaptiveAlpha(1, 0.09, 0.04, 0.08)
+    static let hairlineStrong = adaptiveAlpha(1, 0.16, 0.04, 0.15)
 
     static let cardStroke = hairline
-    static let cardTopHighlight = adaptiveAlpha(1, 0.18, 1, 0.98)
-    static let cardMidHighlight = adaptiveAlpha(1, 0.075, 1, 0.55)
-    static let cardBottomHighlight = adaptiveAlpha(1, 0.03, 0.04, 0.075)
+    static let cardTopHighlight = adaptiveAlpha(1, 0.22, 1, 0.98)
+    static let cardMidHighlight = adaptiveAlpha(1, 0.08, 1, 0.55)
+    static let cardBottomHighlight = adaptiveAlpha(1, 0.03, 0.04, 0.08)
 
     /// 文字三阶层次。
-    static let inkSecondary = adaptiveAlpha(1, 0.58, 0.04, 0.56)
-    static let inkTertiary = adaptiveAlpha(1, 0.34, 0.04, 0.34)
+    static let inkSecondary = adaptiveAlpha(1, 0.60, 0.04, 0.56)
+    static let inkTertiary = adaptiveAlpha(1, 0.36, 0.04, 0.35)
 
     /// 高对比度主色（深色纯白 / 浅色纯黑）及反色。
     static let brand = adaptive(0xFFFFFF, 0x0A0C10)
@@ -76,9 +76,9 @@ enum FGTheme {
     static let brandSoft = adaptiveAlpha(1, 0.11, 0.04, 0.075)
 
     /// 无彩柱图三阶灰阶。
-    static let barLow = adaptiveAlpha(1, 0.20, 0.04, 0.14)
-    static let barMid = adaptiveAlpha(1, 0.46, 0.04, 0.34)
-    static let barHigh = adaptiveAlpha(1, 0.90, 0.04, 0.84)
+    static let barLow = adaptiveAlpha(1, 0.22, 0.04, 0.14)
+    static let barMid = adaptiveAlpha(1, 0.48, 0.04, 0.34)
+    static let barHigh = adaptiveAlpha(1, 0.92, 0.04, 0.84)
 
     /// 克制的语义数据色（仅 10% 手术刀式点缀）。
     static let feelingGreen = adaptive(0x22C55E, 0x16A34A)
@@ -130,13 +130,13 @@ enum FGTheme {
 
 /// 苹果物理动效参数：流畅自然、无多余回弹。
 enum FGMotion {
-    static let standard = Animation.spring(response: 0.30, dampingFraction: 0.94)
-    static let snappy = Animation.spring(response: 0.24, dampingFraction: 0.90)
-    static let tabSlide = Animation.spring(response: 0.28, dampingFraction: 0.86)
-    static let drawer = Animation.spring(response: 0.34, dampingFraction: 0.88)
+    static let standard = Animation.spring(response: 0.28, dampingFraction: 0.94)
+    static let snappy = Animation.spring(response: 0.22, dampingFraction: 0.90)
+    static let tabSlide = Animation.spring(response: 0.26, dampingFraction: 0.88)
+    static let drawer = Animation.spring(response: 0.32, dampingFraction: 0.88)
 }
 
-/// 1:1 复刻评审原型的立体丝绸流光画布：纯矢量渐变绘制，严禁大半径离屏 blur，确保 120Hz 零掉帧。
+/// 立体丝绸流光画布：为上层 iOS 26/27 原生 Liquid Glass 提供柔和可折射的光影纹理；纯矢量绘制，120Hz 零掉帧。
 struct FGSatinBackdrop: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -164,84 +164,83 @@ struct FGSatinBackdrop: View {
     }
 
     private func drawDarkSatin(_ context: inout GraphicsContext, w: CGFloat, h: CGFloat, sx: CGFloat, sy: CGFloat) {
-        let base = Color(red: 8/255, green: 9/255, blue: 13/255)
+        let base = Color(red: 7/255, green: 9/255, blue: 15/255)
         let topGlow = Gradient(colors: [
-            Color(red: 39/255, green: 42/255, blue: 62/255).opacity(0.72),
+            Color(red: 52/255, green: 58/255, blue: 92/255).opacity(0.82),
             base.opacity(0)
         ])
         context.fill(
             Path(CGRect(origin: .zero, size: CGSize(width: w, height: h))),
-            with: .radialGradient(topGlow, center: CGPoint(x: w * 0.12, y: h * 0.18), startRadius: 0, endRadius: max(w, h) * 0.68)
+            with: .radialGradient(topGlow, center: CGPoint(x: w * 0.14, y: h * 0.16), startRadius: 0, endRadius: max(w, h) * 0.65)
         )
 
         let bottomGlow = Gradient(colors: [
-            Color(red: 35/255, green: 37/255, blue: 56/255).opacity(0.65),
+            Color(red: 44/255, green: 50/255, blue: 80/255).opacity(0.75),
             base.opacity(0)
         ])
         context.fill(
             Path(CGRect(origin: .zero, size: CGSize(width: w, height: h))),
-            with: .radialGradient(bottomGlow, center: CGPoint(x: w * 0.92, y: h * 0.76), startRadius: 0, endRadius: max(w, h) * 0.62)
+            with: .radialGradient(bottomGlow, center: CGPoint(x: w * 0.88, y: h * 0.78), startRadius: 0, endRadius: max(w, h) * 0.60)
         )
 
         let foldGradient = Gradient(stops: [
             .init(color: .white.opacity(0), location: 0),
-            .init(color: Color(red: 214/255, green: 220/255, blue: 237/255).opacity(0.20), location: 0.48),
-            .init(color: Color(red: 139/255, green: 146/255, blue: 173/255).opacity(0.08), location: 0.56),
+            .init(color: Color(red: 222/255, green: 230/255, blue: 250/255).opacity(0.28), location: 0.48),
+            .init(color: Color(red: 148/255, green: 158/255, blue: 192/255).opacity(0.11), location: 0.58),
             .init(color: base.opacity(0), location: 1)
         ])
         let edgeGradient = Gradient(stops: [
             .init(color: .white.opacity(0), location: 0),
-            .init(color: .white.opacity(0.30), location: 0.52),
+            .init(color: .white.opacity(0.38), location: 0.50),
             .init(color: .white.opacity(0), location: 1)
         ])
 
         var band1 = Path()
-        band1.move(to: CGPoint(x: -90 * sx, y: 250 * sy))
-        band1.addCurve(to: CGPoint(x: 480 * sx, y: 150 * sy),
-                       control1: CGPoint(x: 50 * sx, y: 120 * sy),
-                       control2: CGPoint(x: 210 * sx, y: 340 * sy))
-        band1.addLine(to: CGPoint(x: 480 * sx, y: 280 * sy))
-        band1.addCurve(to: CGPoint(x: -90 * sx, y: 380 * sy),
-                       control1: CGPoint(x: 210 * sx, y: 470 * sy),
-                       control2: CGPoint(x: 50 * sx, y: 250 * sy))
+        band1.move(to: CGPoint(x: -90 * sx, y: 245 * sy))
+        band1.addCurve(to: CGPoint(x: 480 * sx, y: 145 * sy),
+                       control1: CGPoint(x: 50 * sx, y: 115 * sy),
+                       control2: CGPoint(x: 210 * sx, y: 335 * sy))
+        band1.addLine(to: CGPoint(x: 480 * sx, y: 285 * sy))
+        band1.addCurve(to: CGPoint(x: -90 * sx, y: 385 * sy),
+                       control1: CGPoint(x: 210 * sx, y: 475 * sy),
+                       control2: CGPoint(x: 50 * sx, y: 255 * sy))
         band1.closeSubpath()
         context.fill(band1, with: .linearGradient(foldGradient, startPoint: .zero, endPoint: CGPoint(x: w, y: h * 0.55)))
 
         var edge1 = Path()
-        edge1.move(to: CGPoint(x: -90 * sx, y: 250 * sy))
-        edge1.addCurve(to: CGPoint(x: 480 * sx, y: 150 * sy),
-                       control1: CGPoint(x: 50 * sx, y: 120 * sy),
-                       control2: CGPoint(x: 210 * sx, y: 340 * sy))
-        context.stroke(edge1, with: .linearGradient(edgeGradient, startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 0.9)
+        edge1.move(to: CGPoint(x: -90 * sx, y: 245 * sy))
+        edge1.addCurve(to: CGPoint(x: 480 * sx, y: 145 * sy),
+                       control1: CGPoint(x: 50 * sx, y: 115 * sy),
+                       control2: CGPoint(x: 210 * sx, y: 335 * sy))
+        context.stroke(edge1, with: .linearGradient(edgeGradient, startPoint: .zero, endPoint: CGPoint(x: w, y: 0)), lineWidth: 1.0)
 
         var band2 = Path()
-        band2.move(to: CGPoint(x: -100 * sx, y: 680 * sy))
-        band2.addCurve(to: CGPoint(x: 490 * sx, y: 510 * sy),
-                       control1: CGPoint(x: 90 * sx, y: 540 * sy),
-                       control2: CGPoint(x: 250 * sx, y: 720 * sy))
-        band2.addLine(to: CGPoint(x: 490 * sx, y: 660 * sy))
-        band2.addCurve(to: CGPoint(x: -100 * sx, y: 820 * sy),
-                       control1: CGPoint(x: 250 * sx, y: 860 * sy),
-                       control2: CGPoint(x: 90 * sx, y: 680 * sy))
+        band2.move(to: CGPoint(x: -100 * sx, y: 675 * sy))
+        band2.addCurve(to: CGPoint(x: 490 * sx, y: 505 * sy),
+                       control1: CGPoint(x: 90 * sx, y: 535 * sy),
+                       control2: CGPoint(x: 250 * sx, y: 715 * sy))
+        band2.addLine(to: CGPoint(x: 490 * sx, y: 665 * sy))
+        band2.addCurve(to: CGPoint(x: -100 * sx, y: 825 * sy),
+                       control1: CGPoint(x: 250 * sx, y: 865 * sy),
+                       control2: CGPoint(x: 90 * sx, y: 685 * sy))
         band2.closeSubpath()
         context.fill(band2, with: .linearGradient(foldGradient, startPoint: CGPoint(x: 0, y: h * 0.5), endPoint: CGPoint(x: w, y: h)))
-
-        var edge2 = Path()
-        edge2.move(to: CGPoint(x: -100 * sx, y: 680 * sy))
-        edge2.addCurve(to: CGPoint(x: 490 * sx, y: 510 * sy),
-                       control1: CGPoint(x: 90 * sx, y: 540 * sy),
-                       control2: CGPoint(x: 250 * sx, y: 720 * sy))
-        context.stroke(edge2, with: .linearGradient(edgeGradient, startPoint: CGPoint(x: 0, y: h * 0.55), endPoint: CGPoint(x: w, y: h * 0.55)), lineWidth: 0.8)
-
-        let arc = Path(ellipseIn: CGRect(x: (26 - 128) * sx, y: (430 - 200) * sy, width: 256 * sx, height: 400 * sy))
-        context.stroke(arc, with: .color(Color(red: 220/255, green: 226/255, blue: 245/255).opacity(0.11)), lineWidth: 0.9)
     }
 
     private func drawLightSatin(_ context: inout GraphicsContext, w: CGFloat, h: CGFloat, sx: CGFloat, sy: CGFloat) {
+        let topGlow = Gradient(colors: [
+            Color(red: 206/255, green: 218/255, blue: 238/255).opacity(0.65),
+            Color.white.opacity(0)
+        ])
+        context.fill(
+            Path(CGRect(origin: .zero, size: CGSize(width: w, height: h))),
+            with: .radialGradient(topGlow, center: CGPoint(x: w * 0.16, y: h * 0.18), startRadius: 0, endRadius: max(w, h) * 0.65)
+        )
+
         let foldGradient = Gradient(stops: [
-            .init(color: .white.opacity(0.10), location: 0),
-            .init(color: .white.opacity(0.92), location: 0.50),
-            .init(color: Color(red: 203/255, green: 213/255, blue: 225/255).opacity(0.20), location: 1)
+            .init(color: .white.opacity(0.12), location: 0),
+            .init(color: .white.opacity(0.95), location: 0.48),
+            .init(color: Color(red: 186/255, green: 200/255, blue: 222/255).opacity(0.32), location: 1)
         ])
 
         var band1 = Path()
@@ -270,7 +269,7 @@ struct FGSatinBackdrop: View {
     }
 }
 
-/// 主琉璃 Bento 面板：统一 24pt 连续圆角、150° 迎光折射高光边与柔和景深投影。
+/// 主琉璃 Bento 面板：iOS 26/27 原生 Liquid Glass 折射表面（硬件加速、零重阴影掉帧），iOS 17–25 优雅降级。
 struct FGCard<Content: View>: View {
     var padding: CGFloat = 20
     var cornerRadius: CGFloat = 24
@@ -282,43 +281,56 @@ struct FGCard<Content: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let dark = scheme == .dark
-        let rim = [FGTheme.cardTopHighlight, FGTheme.cardMidHighlight, FGTheme.cardBottomHighlight]
-        content()
+        let base = content()
             .monospacedDigit()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if opaque {
-                    shape.fill(FGTheme.surface)
-                } else {
-                    shape.fill(.ultraThinMaterial)
-                    shape.fill(dark
-                               ? Color(red: 20/255, green: 21/255, blue: 26/255).opacity(0.62)
-                               : Color.white.opacity(0.68))
-                }
-            }
-            .overlay {
-                if opaque {
-                    shape.strokeBorder(Color.primary.opacity(0.32), lineWidth: 0.6)
-                } else {
-                    shape.strokeBorder(
-                        LinearGradient(
-                            stops: [
-                                .init(color: rim[0], location: 0),
-                                .init(color: rim[1], location: 0.36),
-                                .init(color: rim[2], location: 1)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.65
+
+        if opaque {
+            base
+                .background(shape.fill(FGTheme.surface))
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.32), lineWidth: 0.6))
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                base
+                    .glassEffect(
+                        .regular.tint(dark
+                                      ? Color(red: 14/255, green: 16/255, blue: 22/255).opacity(0.28)
+                                      : Color.white.opacity(0.30)),
+                        in: shape
                     )
-                }
+            } else {
+                fallbackCard(base, shape: shape, dark: dark)
             }
-            .shadow(
-                color: dark ? Color.black.opacity(0.38) : Color(red: 15/255, green: 23/255, blue: 42/255).opacity(0.06),
-                radius: dark ? 18 : 14,
-                y: dark ? 10 : 6
+            #else
+            fallbackCard(base, shape: shape, dark: dark)
+            #endif
+        }
+    }
+
+    private func fallbackCard<V: View>(_ base: V, shape: RoundedRectangle, dark: Bool) -> some View {
+        let rim = [FGTheme.cardTopHighlight, FGTheme.cardMidHighlight, FGTheme.cardBottomHighlight]
+        return base
+            .background {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(dark
+                           ? Color(red: 20/255, green: 21/255, blue: 26/255).opacity(0.42)
+                           : Color.white.opacity(0.50))
+            }
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        stops: [
+                            .init(color: rim[0], location: 0),
+                            .init(color: rim[1], location: 0.36),
+                            .init(color: rim[2], location: 1)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.65
+                )
             )
     }
 }
@@ -336,7 +348,7 @@ struct FGRecess: View {
     }
 }
 
-/// 顶栏 36pt 圆形琉璃功能球（支持右上角可选更新微点）。
+/// 顶栏 36pt 圆形液态玻璃球（支持右上角更新微点）。
 struct FGOrbButton: View {
     let icon: String
     var showDot: Bool = false
@@ -348,36 +360,48 @@ struct FGOrbButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon)
+            let label = Image(systemName: icon)
                 .font(.system(size: size * 0.45, weight: .medium))
                 .foregroundStyle(FGTheme.brand)
                 .frame(width: size, height: size)
-                .background {
-                    if opaque {
-                        Circle().fill(FGTheme.surface)
-                    } else {
-                        Circle().fill(.ultraThinMaterial)
-                        Circle().fill(FGTheme.pillFill)
-                    }
-                }
-                .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
                 .overlay(alignment: .topTrailing) {
                     if showDot {
                         Circle()
-                            .fill(FGTheme.brand.opacity(0.88))
-                            .frame(width: 5, height: 5)
+                            .fill(FGTheme.brand.opacity(0.90))
+                            .frame(width: 5.5, height: 5.5)
                             .offset(x: -7, y: 7)
                     }
                 }
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Circle())
+            Group {
+                if opaque {
+                    label
+                        .background(Circle().fill(FGTheme.surface))
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.32), lineWidth: 0.6))
+                } else {
+                    #if compiler(>=6.2)
+                    if #available(iOS 26, *) {
+                        label.glassEffect(.regular.interactive(), in: Circle())
+                    } else {
+                        label
+                            .background(Circle().fill(.ultraThinMaterial))
+                            .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
+                    }
+                    #else
+                    label
+                        .background(Circle().fill(.ultraThinMaterial))
+                        .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
+                    #endif
+                }
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Circle())
         }
         .buttonStyle(FGPressButtonStyle(scale: 0.93))
         .accessibilityLabel(accessibilityLabel)
     }
 }
 
-/// 页面顶部 Swiss / Apple 大标题头（32pt Bold 紧字距 + 可选副标 + 右侧单个琉璃圆球）。
+/// 页面顶部 Swiss / Apple 大标题头（用于不需要系统大标题的嵌入式场景）。
 struct FGPageHeader<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
@@ -414,7 +438,7 @@ extension FGPageHeader where Trailing == EmptyView {
     }
 }
 
-/// 极简琉璃胶囊分段器：带 matchedGeometryEffect 物理滑块，取代生硬的系统方形分段控件。
+/// 极简液态玻璃胶囊分段器：iOS 26/27 启用 GlassEffectContainer + glassEffectID 液态形变滑块，旧版流畅降级。
 struct FGSegmentedControl<Item: Hashable>: View {
     let items: [Item]
     @Binding var selection: Item
@@ -428,6 +452,38 @@ struct FGSegmentedControl<Item: Hashable>: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *), !opaque {
+            GlassEffectContainer(spacing: 2) {
+                rowContent(useLiquidGlass: true)
+            }
+            .padding(3)
+            .background(
+                Capsule()
+                    .fill(FGTheme.recessFill)
+                    .overlay(Capsule().strokeBorder(FGTheme.hairline, lineWidth: 0.5))
+            )
+        } else {
+            rowContent(useLiquidGlass: false)
+                .padding(2.5)
+                .background(
+                    Capsule()
+                        .fill(opaque ? FGTheme.surfaceSubtle : FGTheme.recessFill)
+                        .overlay(Capsule().strokeBorder(FGTheme.hairline, lineWidth: 0.5))
+                )
+        }
+        #else
+        rowContent(useLiquidGlass: false)
+            .padding(2.5)
+            .background(
+                Capsule()
+                    .fill(opaque ? FGTheme.surfaceSubtle : FGTheme.recessFill)
+                    .overlay(Capsule().strokeBorder(FGTheme.hairline, lineWidth: 0.5))
+            )
+        #endif
+    }
+
+    private func rowContent(useLiquidGlass: Bool) -> some View {
         HStack(spacing: 0) {
             ForEach(items, id: \.self) { item in
                 let isSelected = selection == item
@@ -447,16 +503,7 @@ struct FGSegmentedControl<Item: Hashable>: View {
                         .frame(maxWidth: fullWidth ? .infinity : nil)
                         .background {
                             if isSelected {
-                                Capsule()
-                                    .fill(opaque ? FGTheme.surface : FGTheme.pillActiveFill)
-                                    .overlay(
-                                        Capsule().strokeBorder(
-                                            scheme == .dark ? FGTheme.cardTopHighlight.opacity(0.6) : FGTheme.hairline,
-                                            lineWidth: 0.5
-                                        )
-                                    )
-                                    .shadow(color: Color.black.opacity(scheme == .dark ? 0.20 : 0.06), radius: 4, y: 1)
-                                    .matchedGeometryEffect(id: "segment-pill", in: indicatorNamespace)
+                                activeIndicator(useLiquidGlass: useLiquidGlass)
                             }
                         }
                         .contentShape(Capsule())
@@ -465,16 +512,38 @@ struct FGSegmentedControl<Item: Hashable>: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(2.5)
-        .background(
+    }
+
+    @ViewBuilder
+    private func activeIndicator(useLiquidGlass: Bool) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *), useLiquidGlass {
             Capsule()
-                .fill(opaque ? FGTheme.surfaceSubtle : FGTheme.recessFill)
-                .overlay(Capsule().strokeBorder(FGTheme.hairline, lineWidth: 0.5))
-        )
+                .fill(Color.clear)
+                .glassEffect(.regular.tint(FGTheme.brand.opacity(scheme == .dark ? 0.14 : 0.06)).interactive(), in: Capsule())
+                .glassEffectID("segment-liquid-pill", in: indicatorNamespace)
+        } else {
+            fallbackIndicator
+        }
+        #else
+        fallbackIndicator
+        #endif
+    }
+
+    private var fallbackIndicator: some View {
+        Capsule()
+            .fill(opaque ? FGTheme.surface : FGTheme.pillActiveFill)
+            .overlay(
+                Capsule().strokeBorder(
+                    scheme == .dark ? FGTheme.cardTopHighlight.opacity(0.55) : FGTheme.hairline,
+                    lineWidth: 0.5
+                )
+            )
+            .matchedGeometryEffect(id: "segment-pill", in: indicatorNamespace)
     }
 }
 
-/// 轻巧琉璃胶囊按钮（用于维度切换、看当日、1分钟呼吸等）。
+/// 轻巧液态玻璃胶囊标签（iOS 26/27 原生 .glassEffect(.regular.interactive(), in: .capsule)）。
 struct FGGlassPillLabel: View {
     let text: String
     var icon: String? = nil
@@ -482,9 +551,10 @@ struct FGGlassPillLabel: View {
     var compact: Bool = false
 
     @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        HStack(spacing: 5) {
+        let label = HStack(spacing: 5) {
             if let icon {
                 Image(systemName: icon)
                     .font(.system(size: compact ? 11 : 12, weight: .semibold))
@@ -497,17 +567,39 @@ struct FGGlassPillLabel: View {
         .foregroundStyle(active ? FGTheme.brand : FGTheme.inkSecondary)
         .padding(.horizontal, compact ? 11 : 14)
         .padding(.vertical, compact ? 5.5 : 7.5)
-        .background {
-            if opaque {
-                Capsule().fill(active ? FGTheme.surfaceSubtle : FGTheme.surface)
+
+        if opaque {
+            label
+                .background(Capsule().fill(active ? FGTheme.surfaceSubtle : FGTheme.surface))
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(active ? 0.45 : 0.25), lineWidth: 0.6))
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                label
+                    .glassEffect(
+                        active
+                            ? .regular.tint(FGTheme.brand.opacity(scheme == .dark ? 0.20 : 0.10)).interactive()
+                            : .regular.interactive(),
+                        in: Capsule()
+                    )
             } else {
+                fallbackPill(label)
+            }
+            #else
+            fallbackPill(label)
+            #endif
+        }
+    }
+
+    private func fallbackPill<V: View>(_ label: V) -> some View {
+        label
+            .background {
                 Capsule().fill(.ultraThinMaterial)
                 Capsule().fill(active ? FGTheme.pillActiveFill : FGTheme.pillFill)
             }
-        }
-        .overlay(
-            Capsule().strokeBorder(active ? FGTheme.cardTopHighlight : FGTheme.cardMidHighlight, lineWidth: 0.65)
-        )
+            .overlay(
+                Capsule().strokeBorder(active ? FGTheme.cardTopHighlight : FGTheme.cardMidHighlight, lineWidth: 0.65)
+            )
     }
 }
 
@@ -680,7 +772,7 @@ struct FGBentoDeltaRow: View {
     }
 }
 
-/// Swiss 报刊级无套壳多列细线统计底栏（顶部细横线 + 列间细竖线，彻底取代死灰套壳块）。
+/// Swiss 报刊级无套壳多列细线统计底栏（顶部细横线 + 列间细竖线）。
 struct FGStatFooterGrid: View {
     struct Cell: Identifiable {
         let id: String
@@ -770,7 +862,7 @@ struct FGSkeletonBlock: View {
     }
 }
 
-/// 双轨时间刻度轴节点：空心环代表客观测量（支持虚线代表折叠后台心率），纯实心点代表本人主观记录。
+/// 双轨时间刻度轴节点：空心环代表客观测量（虚线代表折叠后台心率），纯实心点代表本人主观记录。
 struct DualTrackNode: View {
     let track: TimelineTrack
     var accent: Color = FGTheme.inkSecondary
@@ -832,8 +924,8 @@ struct FGPressButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
-            .opacity(configuration.isPressed ? 0.90 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: configuration.isPressed)
     }
 }
 
@@ -867,8 +959,8 @@ struct LiquidGlassChrome<S: InsettableShape>: ViewModifier {
             .background {
                 shape.fill(.ultraThinMaterial)
                 shape.fill(dark
-                           ? Color(red: 22/255, green: 23/255, blue: 28/255).opacity(0.72)
-                           : Color.white.opacity(0.78))
+                           ? Color(red: 22/255, green: 23/255, blue: 28/255).opacity(0.65)
+                           : Color.white.opacity(0.72))
             }
             .overlay(
                 shape.strokeBorder(
@@ -880,13 +972,31 @@ struct LiquidGlassChrome<S: InsettableShape>: ViewModifier {
                     lineWidth: 0.65
                 )
             )
-            .shadow(color: .black.opacity(dark ? 0.36 : 0.12), radius: 18, y: 8)
+    }
+}
+
+/// iOS 26/27 滚动边缘柔化修饰符（滚动内容滑入顶部灵动岛和底部液态玻璃导航栏时自然羽化）。
+struct FGSoftScrollEdgeModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.soft, for: .all)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
 
 extension View {
     func fgLiquidGlass<S: InsettableShape>(in shape: S) -> some View {
         modifier(LiquidGlassChrome(shape: shape))
+    }
+
+    func fgSoftScrollEdges() -> some View {
+        modifier(FGSoftScrollEdgeModifier())
     }
 }
 
@@ -957,7 +1067,7 @@ enum FGSheetDetentStyle {
     case comfortable  // 舒适编辑/浏览型：默认 76% 高度，支持上拉至 .large
 }
 
-/// 顶栏右上角统一的圆形琉璃关闭钮（44pt 触控热区，视觉 30pt）。
+/// 顶栏右上角统一的圆形关闭钮（iOS 26/27 原生 Liquid Glass 按钮，44pt 触控热区）。
 struct FGSheetCloseButton: View {
     var label: String = "关闭"
     let action: () -> Void
@@ -966,14 +1076,33 @@ struct FGSheetCloseButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 12.5, weight: .bold))
+            let icon = Image(systemName: "xmark")
+                .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(FGTheme.inkSecondary)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(opaque ? FGTheme.surfaceSubtle : FGTheme.pillFill))
-                .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
+                .frame(width: 32, height: 32)
+            Group {
+                if opaque {
+                    icon
+                        .background(Circle().fill(FGTheme.surfaceSubtle))
+                        .overlay(Circle().strokeBorder(FGTheme.cardStroke, lineWidth: 0.6))
+                } else {
+                    #if compiler(>=6.2)
+                    if #available(iOS 26, *) {
+                        icon.glassEffect(.regular.interactive(), in: Circle())
+                    } else {
+                        icon
+                            .background(Circle().fill(FGTheme.pillFill))
+                            .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
+                    }
+                    #else
+                    icon
+                        .background(Circle().fill(FGTheme.pillFill))
+                        .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
+                    #endif
+                }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
         }
         .buttonStyle(FGPressButtonStyle(scale: 0.92))
         .accessibilityLabel(label)
@@ -1063,12 +1192,11 @@ struct FGSheetContainer<Content: View, Footer: View>: View {
 
     private var sheetTint: Color {
         scheme == .dark
-            ? Color(red: 18/255, green: 19/255, blue: 24/255)
-            : Color(red: 248/255, green: 249/255, blue: 252/255)
+            ? Color(red: 16/255, green: 17/255, blue: 22/255)
+            : Color(red: 246/255, green: 248/255, blue: 252/255)
     }
 
     private var compactDetentHeight: CGFloat {
-        // 顶栏（56pt）+ 内容高度 + 底部操作栏 + Home Indicator 安全区与呼吸留白（56pt），避免窄屏或刘海屏裁切主按钮。
         let estimated = 56 + measuredContentHeight + measuredFooterHeight + 56
         return min(max(320, estimated), 640)
     }
@@ -1095,12 +1223,12 @@ struct FGSheetContainer<Content: View, Footer: View>: View {
                         }
                     )
             }
+            .fgSoftScrollEdges()
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 footerDock
             }
             .background(Color.clear)
-            .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1133,7 +1261,7 @@ struct FGSheetContainer<Content: View, Footer: View>: View {
             } else {
                 Rectangle()
                     .fill(.ultraThinMaterial)
-                    .overlay(sheetTint.opacity(scheme == .dark ? 0.88 : 0.92))
+                    .overlay(sheetTint.opacity(scheme == .dark ? 0.72 : 0.76))
             }
         }
         .confirmationDialog("放弃未保存的修改？", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -1156,8 +1284,8 @@ struct FGSheetContainer<Content: View, Footer: View>: View {
                 LinearGradient(
                     stops: [
                         .init(color: sheetTint.opacity(0), location: 0),
-                        .init(color: sheetTint.opacity(0.86), location: 0.28),
-                        .init(color: sheetTint.opacity(0.96), location: 0.55),
+                        .init(color: sheetTint.opacity(0.84), location: 0.30),
+                        .init(color: sheetTint.opacity(0.96), location: 0.60),
                         .init(color: sheetTint, location: 1.0)
                     ],
                     startPoint: .top,

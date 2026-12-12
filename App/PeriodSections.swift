@@ -693,9 +693,11 @@ private struct AnnualCurve: View {
 
                 let isSel = locked == i
                 let isEnd = i == lastValid
-                PointMark(x: .value("月", Double(i)), y: .value("数值", value))
-                    .symbolSize(isSel ? 54 : (isEnd ? 32 : 12))
-                    .foregroundStyle(accentColor.opacity(locked == nil || isSel ? 1 : 0.32))
+                if isSel || (locked == nil && isEnd) {
+                    PointMark(x: .value("月", Double(i)), y: .value("数值", value))
+                        .symbolSize(isSel ? 54 : 34)
+                        .foregroundStyle(accentColor)
+                }
             }
         }
     }

@@ -13,6 +13,8 @@ final class ReviewData {
     private let snapshotFile: LocalFile<HealthDataQuality>
     private(set) var quality = HealthDataQuality()
     private(set) var authorizationFailed = false
+    private(set) var authorizationError: String?
+    private(set) var needsHealthAuthorization = false
     private(set) var backgroundRegistration: [String: Bool] = [:]
     @ObservationIgnored var onStressChange: (@MainActor () async -> Void)?
     private var pendingObserver = false
@@ -107,6 +109,7 @@ final class ReviewData {
             hasCompletedInitialLoad = true
             return
         }
+        await checkAuthorizationStatus()
         let requiredStart = HealthReview.requiredStart(for: date, calendar: calendar)
 
         let coversRequiredRange = loadedStart.map { $0 <= requiredStart } ?? false
@@ -187,14 +190,26 @@ final class ReviewData {
         } while pendingStart != nil
     }
 
+    func checkAuthorizationStatus() async {
+        guard canReadHealth else {
+            needsHealthAuthorization = false
+            return
+        }
+        let status = await healthKit.authorizationRequestStatus()
+        needsHealthAuthorization = (status == .shouldRequest)
+    }
+
     func authorize(calendar: Calendar) async {
+        authorizationError = nil
         do {
             try await healthKit.requestReadAccess()
             authorizationFailed = false
+            await checkAuthorizationStatus()
             observe(calendar: calendar)
             await refresh(around: Date(), calendar: calendar, force: true)
         } catch {
             authorizationFailed = true
+            authorizationError = error.localizedDescription
             Diagnostics.failure("健康读取授权请求失败", batch: UUID(), error: error)
             healthFailed = true
         }

@@ -60,6 +60,7 @@ struct StressCalibrationView: View {
                 .padding(.bottom, 36)
             }
             .refreshable { await phone.refresh() }
+            .fgSoftScrollEdges()
         }
         .background(FGSatinBackdrop())
         .toolbar(.visible, for: .navigationBar)
