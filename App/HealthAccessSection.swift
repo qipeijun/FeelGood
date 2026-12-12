@@ -161,7 +161,7 @@ struct HealthAccessSection: View {
     private func latest(_ metric: HealthMetric) -> [HealthReading] {
         var rows = data.manual.filter { $0.metric == metric }
         if metric == .heartRate || metric == .steps {
-            if let sample = data.quality.latestSamples[metric] { rows.append(sample) }
+            rows += data.quality.latestBySource[metric] ?? []
         } else {
             rows += data.health.readings.filter { $0.metric == metric }
         }

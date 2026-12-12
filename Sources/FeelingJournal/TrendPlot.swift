@@ -54,7 +54,7 @@ public struct TrendPlot: Sendable {
         let complete = (0..<sample.totalDays).compactMap {
             calendar.date(byAdding: .day, value: $0, to: sample.days.lowerBound)
         }
-        let values = complete.compactMap { index.value(metric, on: $0) }
+        let values = complete.compactMap { index.value(metric, on: $0, weightSource: sample.weightSource) }
         minimum = values.min()
         maximum = values.max()
         let grouped = Dictionary(grouping: complete) { day in
@@ -69,7 +69,7 @@ public struct TrendPlot: Sendable {
         var segment = 0
         for (id, date) in dates.enumerated() {
             let valid = (grouped[date] ?? []).compactMap { day in
-                index.value(metric, on: day).map { (day, $0) }
+                index.value(metric, on: day, weightSource: sample.weightSource).map { (day, $0) }
             }
             guard let last = valid.last else { segment += 1; continue }
             let average = valid.reduce(0) { $0 + $1.1 } / Double(valid.count)

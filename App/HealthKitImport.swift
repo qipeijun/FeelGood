@@ -90,11 +90,12 @@ final class HealthKitImport: @unchecked Sendable {
             try await self.quantitySamples(.hrv, start: sampleStart, end: end)
         }
 
+        let recentStart = calendar.date(byAdding: .day, value: -27, to: calendar.startOfDay(for: end)) ?? start
         async let lastSteps = resilient(batch: batch, label: "最近步数") {
-            try await self.quantitySamples(.steps, start: start, end: end, latestOnly: true)
+            try await self.latestBySource(.steps, start: recentStart, end: end)
         }
         async let lastHeart = resilient(batch: batch, label: "最近心率") {
-            try await self.quantitySamples(.heartRate, start: start, end: end, latestOnly: true)
+            try await self.latestBySource(.heartRate, start: recentStart, end: end)
         }
         let results = await (
             sleepTask, workoutsTask, stepsTask, heartRateTask,
@@ -151,19 +152,44 @@ final class HealthKitImport: @unchecked Sendable {
         }
     }
 
-    private func quantitySamples(_ metric: HealthMetric, start: Date, end: Date,
-                                 latestOnly: Bool = false) async throws -> [HealthReading] {
+    /// 仅枚举近期有记录的来源，每个来源限取一条，不拉取整段心率明细。
+    private func latestBySource(_ metric: HealthMetric, start: Date, end: Date) async throws -> [HealthReading] {
         let type = HKQuantityType(metric.identifier)
-        return try await samples(type, start: start, end: end, latestOnly: latestOnly) { samples in
+        let interval = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let sources: Set<HKSource> = try await withCheckedThrowingContinuation { continuation in
+            let query = HKSourceQuery(sampleType: type, samplePredicate: interval) { _, sources, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: sources ?? []) }
+            }
+            store.execute(query)
+        }
+        var latest: [HealthReading] = []
+        for source in sources {
+            latest += try await quantitySamples(metric, start: start, end: end, source: source)
+        }
+        return latest
+    }
+
+    private func quantitySamples(_ metric: HealthMetric, start: Date, end: Date,
+                                 source: HKSource? = nil) async throws -> [HealthReading] {
+        let type = HKQuantityType(metric.identifier)
+        return try await samples(type, start: start, end: end, source: source) { samples in
             samples.compactMap { ($0 as? HKQuantitySample)?.reading(metric) }
         }
     }
 
     private func samples<T: Sendable>(
-        _ type: HKSampleType, start: Date, end: Date, latestOnly: Bool = false,
+        _ type: HKSampleType, start: Date, end: Date, source: HKSource? = nil,
         map: @escaping @Sendable ([HKSample]) -> T
     ) async throws -> T {
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
+        let latestOnly = source != nil
+        let interval = HKQuery.predicateForSamples(withStart: start, end: end, options: latestOnly ? .strictStartDate : [])
+        let predicate: NSPredicate
+        if let source {
+            predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [interval, HKQuery.predicateForObjects(from: source)])
+        } else {
+            predicate = interval
+        }
         return try await withCheckedThrowingContinuation { continuation in
             let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: latestOnly ? 1 : HKObjectQueryNoLimit,

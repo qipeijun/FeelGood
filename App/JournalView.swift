@@ -43,6 +43,7 @@ struct JournalView: View {
     @State private var sheet: Editor?
     @State private var introducing = false
     @State private var openedInvitation = false
+    @AppStorage(PhoneCalibrationNotifications.noticeKey) private var calibrationNotice = ""
     @State private var deletion: Deletion?
     @State private var entries: [FeelingEntry] = []
     @State private var journalFailed = false
@@ -222,6 +223,14 @@ struct JournalView: View {
         }
         .alert("未能保存更改", isPresented: $saveFailed) {
             Button("好", role: .cancel) {}
+        }
+        .alert("习惯校准计划", isPresented: Binding(
+            get: { scenePhase == .active && sheet == nil && !calibrationNotice.isEmpty },
+            set: { if !$0 { calibrationNotice = "" } }
+        )) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text(calibrationNotice)
         }
         .task {
             reloadJournal()
@@ -573,7 +582,14 @@ struct JournalView: View {
         case .month: prior = [-1, -2].compactMap {
             calendar.date(byAdding: .month, value: $0, to: reportDate)
         }.flatMap { dates(.month, containing: $0) }
-        case .year: prior = previousDay.map { dates(.year, containing: $0) } ?? []
+        case .year:
+            if let first = selection.first, let last = selection.last {
+                let end = calendar.date(byAdding: .day, value: 1, to: min(last, calendar.startOfDay(for: Date())))!
+                let window = PeriodComparisonIndex.previousYear(for: first..<max(first, end), calendar: calendar)
+                prior = previousDay.map { dates(.year, containing: $0).filter(window.contains) } ?? []
+            } else {
+                prior = []
+            }
         }
         let relevantDays = Set(prior + selection).sorted()
         let relevant = Set(relevantDays)

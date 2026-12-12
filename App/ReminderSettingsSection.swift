@@ -260,6 +260,12 @@ private struct ReminderTimeRow: View {
     @Binding var minute: Int?
     @State private var editing = false
     @State private var selection = Date()
+    @State private var initialMinute = 0
+
+    private var selectedMinute: Int {
+        let calendar = Calendar.current
+        return calendar.component(.hour, from: selection) * 60 + calendar.component(.minute, from: selection)
+    }
 
     var body: some View {
         LabeledContent(title) {
@@ -267,7 +273,10 @@ private struct ReminderTimeRow: View {
                 if let minute {
                     selection = Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60,
                                                       second: 0, of: Date()) ?? Date()
+                } else {
+                    selection = Date()
                 }
+                initialMinute = selectedMinute
                 editing = true
             }
             .frame(minHeight: 44)
@@ -275,14 +284,14 @@ private struct ReminderTimeRow: View {
             .accessibilityValue(minute.map { String(format: "%02d:%02d", $0 / 60, $0 % 60) } ?? "未设置")
         }
         .sheet(isPresented: $editing) {
-            FGSheetContainer(title: "安静时段\(title)", detentStyle: .compact) {
+            FGSheetContainer(title: "安静时段\(title)", detentStyle: .compact,
+                             preventDismiss: selectedMinute != initialMinute) {
                 DatePicker(title, selection: $selection, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
             } footer: {
                 VStack {
                     FGSheetPrimaryButton(title: "确定") {
-                        let calendar = Calendar.current
-                        minute = calendar.component(.hour, from: selection) * 60 + calendar.component(.minute, from: selection)
+                        minute = selectedMinute
                         editing = false
                     }
                     if minute != nil {

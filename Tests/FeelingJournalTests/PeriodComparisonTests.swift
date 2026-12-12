@@ -34,6 +34,33 @@ struct PeriodComparisonTests {
         #expect(result.secondary.reference.days == day(1, 1)..<now)
     }
 
+    @Test func historicalScaleSurvivesSwitchAndComparisonsStayOnOneScale() {
+        let index = PeriodComparisonIndex(health: HealthReview(readings: [
+            HealthReading(id: "a", metric: .weight, date: day(1, 1), value: 70, source: "A"),
+            HealthReading(id: "b", metric: .weight, date: day(2, 1), value: 71, source: "A"),
+            HealthReading(id: "c", metric: .weight, date: day(3, 1), value: 66, source: "B")
+        ]), entries: [], now: day(3, 2), calendar: calendar)
+        let past = index.comparison(.weight, period: .month, containing: day(2, 1))
+        #expect(past.previous.difference == 1)
+        #expect(TrendPlot(index: index, comparison: past).points.first?.value == 71)
+        #expect(index.value(.weight, on: day(2, 1)) == 71)
+        #expect(index.comparison(.weight, period: .month, containing: day(3, 1)).previous.difference == nil)
+        #expect(index.comparison(.weight, period: .year, containing: day(3, 1)).current.average == 66)
+    }
+
+    @Test func improvementMatchesDisplayedPrecision() {
+        let sleep = [1, 2].map { month in
+            let end = day(month, 2)
+            return SleepSample(id: UUID(), start: end.addingTimeInterval(month == 1 ? -25000 : -25010),
+                               end: end, phase: .deep, source: "测试")
+        }
+        let index = PeriodComparisonIndex(health: HealthReview(sleep: sleep), entries: [], now: day(2, 3), calendar: calendar)
+        let summary = MonthlySummary(index: index, containing: day(2, 3))
+        let result = index.comparison(.sleep, period: .month, containing: day(2, 3))
+        #expect(result.changeText(result.previous) == "持平")
+        #expect(summary.improvedCount == 0)
+    }
+
     @Test func weightComparisonUsesTheLatestScaleAcrossBothMonths() {
         let now = day(3, 3)
         let health = HealthReview(readings: [

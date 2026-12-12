@@ -68,9 +68,20 @@ final class ReviewData {
 
     private func restore(calendar: Calendar) {
         waitingForProtectedData = false
+        storageFailed = false
         do {
             naps = try napFile.load() ?? []
+        } catch {
+            storageFailed = true
+            Diagnostics.failure("午睡记录读取失败", batch: UUID(), error: error)
+        }
+        do {
             manual = try readingFile.load() ?? []
+        } catch {
+            storageFailed = true
+            Diagnostics.failure("手填测量读取失败", batch: UUID(), error: error)
+        }
+        do {
             if quality.cache.loadedStart == nil, let stored = try snapshotFile.load() {
                 quality = stored
                 health = stored.cache.review
@@ -79,12 +90,11 @@ final class ReviewData {
                 healthFailed = !stored.failed.isEmpty
                 hasLocalSnapshot = !health.sleep.isEmpty || !health.readings.isEmpty || !health.workouts.isEmpty
             }
-            storageFailed = false
         } catch {
             storageFailed = true
-            // 锁屏时不能将未读出的历史当成空快照覆盖；损坏的缓存仍可由健康数据重建。
-            waitingForProtectedData = (error as? CocoaError)?.code == .fileReadNoPermission
-            Diagnostics.failure("本地回顾资料读取失败", batch: UUID(), error: error)
+            // 只有确认快照格式损坏时才允许重建；暂时无法读文件时禁止覆盖。
+            waitingForProtectedData = !(error is DecodingError)
+            Diagnostics.failure("健康快照读取失败", batch: UUID(), error: error)
         }
         rebuildLocalIndexes(calendar: calendar)
     }

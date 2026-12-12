@@ -4,6 +4,8 @@ import FeelingJournal
 
 @MainActor
 final class PhoneCalibrationNotifications: NSObject, UNUserNotificationCenterDelegate {
+    // 快捷操作可能在后台结束进程前完成，只保留提示，不保存答案或通知标识。
+    static let noticeKey = "calibration.notificationNotice"
     private let watch: WatchLink
     private let center = UNUserNotificationCenter.current()
     private let category = "feelgood.calibration"
@@ -139,10 +141,14 @@ final class PhoneCalibrationNotifications: NSObject, UNUserNotificationCenterDel
     }
 
     private func receive(_ id: UUID, sent: Date, action: String, now: Date) {
+        let expired = "校准邀请已失效或已处理，本次操作未计入。"
         do {
             try watch.loadStressIfNeeded()
             guard var period = watch.stress.journal.calibration, period.weekdays != nil,
-                  period.isActive(at: now), period.invitations.contains(where: { $0.id == id }) else { return }
+                  period.isActive(at: now), period.invitations.contains(where: { $0.id == id }) else {
+                UserDefaults.standard.set(expired, forKey: Self.noticeKey)
+                return
+            }
             period.deliver(id, at: sent, permitted: true)
             let value: Feeling?
             switch action {
@@ -153,12 +159,21 @@ final class PhoneCalibrationNotifications: NSObject, UNUserNotificationCenterDel
             default:
                 // 普通打开只能确认触达，不等同于略过。
                 try watch.updateStress { $0.calibration = period }
-                if action == UNNotificationDefaultActionIdentifier { onOpen?(id) }
+                if action == UNNotificationDefaultActionIdentifier {
+                    if period.invitations.contains(where: { $0.id == id && $0.expires > now && $0.respondedAt == nil }) {
+                        onOpen?(id)
+                    } else {
+                        UserDefaults.standard.set(expired, forKey: Self.noticeKey)
+                    }
+                }
                 return
             }
-            period.answer(id, value: value, at: now, records: watch.stress.journal.history, window: period.pairingWindow)
+            let accepted = period.answer(id, value: value, at: now, records: watch.stress.journal.history,
+                                         window: period.pairingWindow)
             try watch.updateStress { $0.calibration = period }
+            if !accepted { UserDefaults.standard.set(expired, forKey: Self.noticeKey) }
         } catch {
+            UserDefaults.standard.set("校准操作未保存，请在习惯校准计划中查看邀请状态。", forKey: Self.noticeKey)
             Diagnostics.failure("校准回执保存失败", batch: UUID(), error: error)
         }
     }

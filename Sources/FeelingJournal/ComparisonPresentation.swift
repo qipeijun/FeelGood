@@ -1,6 +1,12 @@
 import Foundation
 
 public extension ComparisonMetric {
+    internal func displayChange(_ difference: Double) -> Double {
+        let precision = self == .weight ? 10.0 : 1.0
+        let value = self == .sleep ? difference / 60 : difference
+        return (value * precision).rounded() / precision
+    }
+
     var title: String {
         switch self {
         case .weight: "体重"
@@ -26,11 +32,11 @@ public extension PeriodComparison {
 
     /// 周报比较两周的实际高压日数；与全年对比时分母不同，只比较占比。
     func changeText(_ change: ComparisonChange) -> String {
-        guard var delta = change.difference else { return "暂无对比" }
+        guard let difference = change.difference else { return "暂无对比" }
+        let delta = metric.displayChange(difference)
         var suffix = metric.unit
         switch metric {
         case .sleep:
-            delta /= 60
             suffix = "分"
         case .goodMood, .highPressure:
             suffix = "个百分点"
@@ -39,8 +45,7 @@ public extension PeriodComparison {
             }
         default: break
         }
-        let precision = metric == .weight ? 10.0 : 1.0
-        guard (delta * precision).rounded() != 0 else { return "持平" }
+        guard delta != 0 else { return "持平" }
         let number = String(format: metric == .weight ? "%.1f" : "%.0f", abs(delta))
         return (delta > 0 ? "↑ " : "↓ ") + number + " " + suffix
     }

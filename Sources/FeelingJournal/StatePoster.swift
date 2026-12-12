@@ -22,22 +22,23 @@ public extension ReviewAnalysis {
         let metrics: [ComparisonMetric]
         switch period {
         case .week: metrics = [.sleep, .hrv, .highPressure, .steps]
-        case .month: metrics = [.goodMood, .sleep, .weight, .steps]
+        case .month: metrics = monthly.cards.map { $0.comparison.metric }
         case .year: metrics = [.goodMood, .weight, .steps, .sleep]
         case .quarter: return nil
         }
         let rows = metrics.compactMap { comparisons[$0] }
-        guard rows.contains(where: { $0.current.validDays > 0 }) else { return nil }
+        let facts = period == .month ? [monthly.goodMood] + rows : rows
+        guard facts.contains(where: { $0.current.validDays > 0 }) else { return nil }
         let tiles = rows.map { row in
             let hidden = row.metric == .weight && hideWeight
             let detail = hidden ? "已隐藏体重" : row.valueText
             return StatePoster.Tile(metric: row.metric, change: row.changeText(row.previous), detail: detail)
         }
         let headline: String
-        if let row = rows.first(where: { $0.previous.difference != nil }) {
+        if let row = facts.first(where: { $0.previous.difference != nil }) {
             headline = "\(row.metric.title)\(row.previous.label) \(row.changeText(row.previous))"
         } else {
-            headline = "有 \(rows.filter { $0.current.validDays > 0 }.count) 项记录，暂无上期对比"
+            headline = "有 \(facts.filter { $0.current.validDays > 0 }.count) 项记录，暂无上期对比"
         }
         let calendar = index.calendar
         let count = calendar.dateComponents([.day], from: window.lowerBound, to: window.upperBound).day ?? 0
@@ -56,8 +57,8 @@ public extension ReviewAnalysis {
                 points = annual.cards.first { $0.comparison.metric == metric }?.months.map(\.current.average) ?? []
                 legend = "\(metric.title) · 按月"
             } else {
-                points = (0..<count).map { offset -> Double? in
-                    guard let day = calendar.date(byAdding: .day, value: offset, to: window.lowerBound) else { return nil }
+                points = (0..<row.current.totalDays).map { offset -> Double? in
+                    guard let day = calendar.date(byAdding: .day, value: offset, to: row.current.days.lowerBound) else { return nil }
                     return index.value(metric, on: day)
                 }
                 legend = "\(metric.title) · 按日"

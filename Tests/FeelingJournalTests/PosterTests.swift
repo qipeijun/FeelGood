@@ -33,11 +33,22 @@ struct PosterTests {
 
     @Test func weeklyPosterIncludesCompletedStepsAndMatchesReport() throws {
         let steps = HealthReading(id: "a", metric: .steps, date: date(8), value: 4000, source: "测试")
-        let snapshot = ReviewAnalysis(health: HealthReview(readings: [steps]), naps: [], entries: [],
+        let today = HealthReading(id: "b", metric: .steps, date: date(12), value: 120, source: "测试")
+        let snapshot = ReviewAnalysis(health: HealthReview(readings: [steps, today]), naps: [], entries: [],
                                       calendar: calendar, now: date(12), trendDate: date(12), reportDate: date(12))
         let week = try #require(snapshot.poster(.week))
         #expect(week.tiles.map { $0.metric } == [.sleep, .hrv, .highPressure, .steps])
         #expect(week.tiles.last?.detail == "4000 步")
+        #expect(week.points == [nil, 4000, nil, nil, nil])
+    }
+
+    @Test func monthPosterUsesReportCardsEvenWithOnlyHRV() throws {
+        let hrv = HealthReading(id: "a", metric: .hrv, date: date(8), value: 42, source: "测试")
+        let snapshot = ReviewAnalysis(health: HealthReview(readings: [hrv]), naps: [], entries: [],
+                                      calendar: calendar, now: date(12), trendDate: date(12), reportDate: date(12))
+        let month = try #require(snapshot.poster(.month))
+        #expect(month.tiles.map { $0.metric } == snapshot.monthly.cards.map { $0.comparison.metric })
+        #expect(month.tiles.first { $0.metric == .hrv }?.detail == "42 ms")
     }
 
     @Test func pressureDaysAreNotPercentages() {

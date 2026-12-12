@@ -44,6 +44,18 @@ struct PhoneCalibrationTests {
         #expect(restored.phoneRequests(at: first.date, enabled: true, isQuiet: { _ in false }).isEmpty)
     }
 
+    @Test func expiredQuickReplyDoesNotCountAsAnAnswer() throws {
+        var period = try #require(StressCalibration(consented: true, start: start, calendar: calendar,
+                                                   weekdays: [1], minutes: 600..<630))
+        let invite = try #require(period.invitations.first)
+        period.deliver(invite.id, at: invite.date, permitted: true)
+        let accepted = period.answer(invite.id, value: .pressureHigh, at: invite.expires,
+                                     records: [], window: period.pairingWindow)
+        #expect(!accepted)
+        #expect(period.report(at: invite.expires).ignored == 1)
+        #expect(period.report.answered == 0)
+    }
+
     @Test func selectedDaysAndMinutesRequireConsent() throws {
         let days: Set<Int> = [1, 3, 7]
         let minutes = 555..<650

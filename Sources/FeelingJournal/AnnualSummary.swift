@@ -17,7 +17,8 @@ public struct MonthlySummary: Sendable {
             let comparison = index.comparison(metric, period: .month, containing: date)
             let previous = comparison.previous.reference
             let start = index.calendar.date(byAdding: .month, value: -1, to: previous.days.lowerBound)!
-            let first = index.sample(metric, days: start..<previous.days.lowerBound)
+            let first = index.sample(metric, days: start..<previous.days.lowerBound,
+                                     weightSource: comparison.current.weightSource ?? previous.weightSource)
             return Card(comparison: comparison, months: [first, previous, comparison.current])
         }
         goodMood = index.comparison(.goodMood, period: .month, containing: date)
@@ -61,7 +62,8 @@ public struct AnnualSummary: Sendable {
                     let start = calendar.date(byAdding: .month, value: offset, to: year.lowerBound)!
                     let end = calendar.date(byAdding: .month, value: 1, to: start)!
                     // 两条曲线均止于年度对照的截止日，后续月份保留空槽。
-                    return index.sample(metric, days: start..<max(start, min(end, year.upperBound)))
+                    return index.sample(metric, days: start..<max(start, min(end, year.upperBound)),
+                                        weightSource: comparison.current.weightSource ?? comparison.previous.reference.weightSource)
                 }
             }
             let current = months(in: comparison.current.days)
@@ -76,7 +78,7 @@ public struct AnnualSummary: Sendable {
             guard sample.validDays > 0 else { continue }
             for offset in 0..<sample.totalDays {
                 let day = calendar.date(byAdding: .day, value: offset, to: sample.days.lowerBound)!
-                guard let value = index.value(card.comparison.metric, on: day) else { continue }
+                guard let value = index.value(card.comparison.metric, on: day, weightSource: sample.weightSource) else { continue }
                 recorded.insert(day)
                 guard card.comparison.metric == .steps, value > 0 else { continue }
                 let maximum = leaders.first?.steps ?? 0

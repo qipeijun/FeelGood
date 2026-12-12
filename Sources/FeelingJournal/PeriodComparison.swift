@@ -29,6 +29,7 @@ public enum ComparisonPeriod: CaseIterable, Hashable, Sendable {
 }
 
 public struct ComparisonSample: Equatable, Sendable {
+    public let weightSource: String?
     public let days: Range<Date>
     public let totalDays: Int
     public let validDays: Int
@@ -56,6 +57,8 @@ public struct PeriodComparisonIndex: Sendable {
     public let now: Date
     public let calendar: Calendar
     public let latestWeight: HealthReading?
+    private let weights: [HealthReading]
+    private var weightValues: [String: [Date: Double]] = [:]
     private var values: [ComparisonMetric: [Date: Double]] = [:]
     private(set) var nights: [Date: TimeInterval] = [:]
     private var moods: [Date: Feeling] = [:]
@@ -67,13 +70,14 @@ public struct PeriodComparisonIndex: Sendable {
     public init(health: HealthReview, entries: [FeelingEntry], naps: [Nap] = [], now: Date, calendar: Calendar) {
         self.now = now
         self.calendar = calendar
-        // 与最近测量卡使用同一来源，避免把换秤造成的差异计为涨跌。
-        let weight = health.readings.lazy.filter { $0.metric == .weight && $0.date <= now }
-            .max { ($0.date, $0.id) < ($1.date, $1.id) }
-        latestWeight = weight
-        let daily = Dictionary(grouping: health.readings.filter {
-            $0.date <= now && ($0.metric != .weight || $0.sourceKey == weight?.sourceKey)
-        }) {
+        weights = health.readings.filter { $0.metric == .weight && $0.date <= now }
+            .sorted { ($0.date, $0.id) > ($1.date, $1.id) }
+        latestWeight = weights.first
+        // 倒序覆盖为同秤当天首次称重，原始日期列表则保留所有来源。
+        for reading in weights {
+            weightValues[reading.sourceKey, default: [:]][calendar.startOfDay(for: reading.date)] = reading.value
+        }
+        let daily = Dictionary(grouping: health.readings.filter { $0.date <= now }) {
             calendar.startOfDay(for: $0.date)
         }
         for (day, readings) in daily {
@@ -137,21 +141,34 @@ public struct PeriodComparisonIndex: Sendable {
     }
 
     /// 图表原始日值保留当天进行中的步数。
-    public func value(_ metric: ComparisonMetric, on day: Date) -> Double? {
-        values[metric]?[calendar.startOfDay(for: day)]
+    public func value(_ metric: ComparisonMetric, on day: Date, weightSource: String? = nil) -> Double? {
+        let start = calendar.startOfDay(for: day)
+        if metric == .weight, let weightSource { return weightValues[weightSource]?[start] }
+        return values[metric]?[start]
     }
 
-    func sample(_ metric: ComparisonMetric, days: Range<Date>) -> ComparisonSample {
+    func sample(_ metric: ComparisonMetric, days: Range<Date>, weightSource: String? = nil) -> ComparisonSample {
         let today = calendar.startOfDay(for: now)
         let stop = metric == .steps ? today : calendar.date(byAdding: .day, value: 1, to: today)!
         let end = max(days.lowerBound, min(days.upperBound, stop))
         let count = calendar.dateComponents([.day], from: days.lowerBound, to: end).day!
+        // 当前周期最后一次称重决定对照来源，后续换秤不影响历史周期。
+        let source = metric == .weight ? (weightSource ?? weights.first { days.contains($0.date) }?.sourceKey) : nil
         let valid = (0..<count).compactMap { offset in
-            values[metric]?[calendar.date(byAdding: .day, value: offset, to: days.lowerBound)!]
+            value(metric, on: calendar.date(byAdding: .day, value: offset, to: days.lowerBound)!, weightSource: source)
         }
         let average = valid.isEmpty ? nil : valid.reduce(0, +) / Double(valid.count)
-        return ComparisonSample(days: days.lowerBound..<end, totalDays: count,
+        return ComparisonSample(weightSource: source, days: days.lowerBound..<end, totalDays: count,
                                 validDays: valid.count, average: average)
+    }
+
+    /// 年报与修订记录对齐最后纳入日，避免闰年 2 月 28 日的下一天回推后改变覆盖。
+    public static func previousYear(for days: Range<Date>, calendar: Calendar) -> Range<Date> {
+        let start = calendar.date(byAdding: .year, value: -1, to: days.lowerBound)!
+        guard !days.isEmpty else { return start..<start }
+        let last = calendar.date(byAdding: .day, value: -1, to: days.upperBound)!
+        let priorLast = calendar.date(byAdding: .year, value: -1, to: last)!
+        return start..<calendar.date(byAdding: .day, value: 1, to: priorLast)!
     }
 
     public func comparison(_ metric: ComparisonMetric, period: ComparisonPeriod,
@@ -185,16 +202,12 @@ public struct PeriodComparisonIndex: Sendable {
             label = "较前90天"
         case .year:
             current = sample(metric, days: year.start..<year.end)
-            // 对齐最后纳入日，避免闰年 2 月 28 日的下一天回推后改变覆盖。
-            let start = offset(year.start, .year, -1)
-            let last = offset(current.days.upperBound, .day, -1)
-            let end = current.days.isEmpty ? start : offset(offset(last, .year, -1), .day, 1)
-            prior = start..<end
+            prior = Self.previousYear(for: current.days, calendar: calendar)
             label = "较去年同期"
         }
 
         func change(_ label: String, _ range: Range<Date>) -> ComparisonChange {
-            let reference = sample(metric, days: range)
+            let reference = sample(metric, days: range, weightSource: current.weightSource)
             guard current.validDays >= minimumDays, reference.validDays >= minimumDays,
                   let value = current.average, let base = reference.average else {
                 return ComparisonChange(label: label, reference: reference, difference: nil,
@@ -213,7 +226,7 @@ public struct PeriodComparisonIndex: Sendable {
             }
             return ComparisonChange(label: label, reference: reference, difference: difference,
                                     percent: percent?.isFinite == true ? percent : nil,
-                                    isImprovement: difference == 0 ? nil : improvement)
+                                    isImprovement: metric.displayChange(difference) == 0 ? nil : improvement)
         }
         let secondary: ComparisonChange
         if period == .week || period == .month {

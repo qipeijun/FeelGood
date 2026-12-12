@@ -181,8 +181,22 @@ private struct ObservationSheet: View {
                                  consecutive: windows, recovery: Double(rest) * 60)
     }
 
+    private var hasDraft: Bool {
+        journal.observation == nil && (consent || !version.isEmpty || !freshness.isEmpty ||
+            !cooldown.isEmpty || !consecutive.isEmpty || !recovery.isEmpty)
+    }
+
+    private func clearDraft() {
+        version = ""
+        freshness = ""
+        cooldown = ""
+        consecutive = ""
+        recovery = ""
+        consent = false
+    }
+
     var body: some View {
-        FGSheetContainer(title: "本机静默观察", preventDismiss: working) {
+        FGSheetContainer(title: "本机静默观察", preventDismiss: working || hasDraft) {
             VStack(alignment: .leading, spacing: 14) {
                 if let study = journal.observation {
                     Text("方案 \(study.policy.version) · \(study.modelVersion)").font(.headline)
@@ -232,15 +246,17 @@ private struct ObservationSheet: View {
                     message = nil
                     Task {
                         defer { working = false }
-                        do { try await phone.startObservation(consented: consent, policy: policy) }
-                        catch { message = "未能完成首次读取，请检查健康访问后重新读取。" }
+                        do {
+                            try await phone.startObservation(consented: consent, policy: policy)
+                            clearDraft()
+                        } catch { message = "未能完成首次读取，请检查健康访问后重新读取。" }
                     }
                 }
             }
         }
         .confirmationDialog("退出并清除本轮观察统计？", isPresented: $confirm, titleVisibility: .visible) {
             Button("退出并清除", role: .destructive) {
-                do { try phone.withdrawObservation(); message = nil; consent = false }
+                do { try phone.withdrawObservation(); message = nil; clearDraft() }
                 catch { message = "未能退出，请重试。" }
             }
         }

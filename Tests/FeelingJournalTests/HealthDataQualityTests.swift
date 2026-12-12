@@ -5,6 +5,30 @@ import FeelingJournal
 struct HealthDataQualityTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
+    @Test func migratesSingleSourceAndKeepsEachWatchOnPartialFailure() throws {
+        let first = HealthReading(id: "1", metric: .heartRate, date: now, value: 70, source: "手表", sourceKey: "A")
+        let second = HealthReading(id: "2", metric: .heartRate, date: now.addingTimeInterval(5),
+                                   value: 75, source: "手表", sourceKey: "B")
+        let older = HealthReading(id: "3", metric: .heartRate, date: now.addingTimeInterval(-20),
+                                  value: 65, source: "手表", sourceKey: "A")
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        let cache = HealthSnapshotCache(review: HealthReview(), loadedStart: now, savedAt: now)
+        var object = try #require(JSONSerialization.jsonObject(with: encoder.encode(cache)) as? [String: Any])
+        object["latestSamples"] = try JSONSerialization.jsonObject(with: encoder.encode([HealthMetric.heartRate: first]))
+        let legacy = try decoder.decode(HealthDataQuality.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(legacy.latestBySource[.heartRate] == [first])
+        let updated = legacy.refreshing(HealthReview(), failed: [], start: now, at: now.addingTimeInterval(10),
+                                        observer: true, samples: [older, second, first])
+        let restored = try decoder.decode(HealthDataQuality.self, from: encoder.encode(updated))
+        let partial = restored.refreshing(HealthReview(), failed: [.metric(.heartRate)], start: now,
+                                          at: now.addingTimeInterval(20), observer: false)
+        #expect(partial.latestBySource[.heartRate] == [second, first])
+        #expect(partial.receipts[first.id]?.observer == true)
+        #expect(partial.receipts[second.id]?.observer == true)
+        #expect(partial.receipts[older.id] == nil)
+    }
+
     @Test func repeatedImportKeepsFirstReceiptAndDistinctDays() throws {
         let old = now.addingTimeInterval(-86400 * 3)
         let zero = HealthReading(id: "1", metric: .steps, date: old, value: 0, source: "手机")
