@@ -9,6 +9,7 @@ final class PhoneCalibrationNotifications: NSObject, UNUserNotificationCenterDel
     private let category = "feelgood.calibration"
     private var scheduling: Task<Void, Error>?
     private var canNotify: (Date) -> Bool = { _ in false }
+    var onOpen: ((UUID) -> Void)?
 
     init(watch: WatchLink) {
         self.watch = watch
@@ -152,6 +153,7 @@ final class PhoneCalibrationNotifications: NSObject, UNUserNotificationCenterDel
             default:
                 // 普通打开只能确认触达，不等同于略过。
                 try watch.updateStress { $0.calibration = period }
+                if action == UNNotificationDefaultActionIdentifier { onOpen?(id) }
                 return
             }
             period.answer(id, value: value, at: now, records: watch.stress.journal.history, window: period.pairingWindow)

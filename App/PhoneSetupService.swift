@@ -10,6 +10,7 @@ final class PhoneSetupService {
         case incomplete // 未同意或缺少有效校准配置
         case activePlan // 已有进行中的校准
         case notificationsUnavailable // 未获得完整通知授权
+        case expired // 邀请已失效或已经处理
     }
     private let file: LocalFile<PhoneSetup>
     private let center = UNUserNotificationCenter.current()
@@ -20,11 +21,13 @@ final class PhoneSetupService {
     private(set) var testing = false
     private(set) var testSubmitted: Date?
     private(set) var refreshFailed = false
+    var pendingCalibration: UUID?
 
     init(directory: URL, watch: WatchLink) {
         self.watch = watch
         file = LocalFile(directory.appending(path: "phone-setup.json"), protected: true)
         invitations = PhoneCalibrationNotifications(watch: watch)
+        invitations.onOpen = { [weak self] id in self?.pendingCalibration = id }
         invitations.install()
     }
 
@@ -55,7 +58,13 @@ final class PhoneSetupService {
         guard setup != nil else { throw CocoaError(.fileReadNoPermission) }
         try file.save(value)
         setup = value
-        try await reconcile()
+        do {
+            try await reconcile()
+            refreshFailed = false
+        } catch {
+            refreshFailed = true
+            throw error
+        }
     }
 
     private func reconcile() async throws {
@@ -127,6 +136,15 @@ final class PhoneSetupService {
         try watch.loadStressIfNeeded()
         guard try await requestPermission().fullyAllowed else { throw SetupError.notificationsUnavailable }
         guard watch.stress.journal.calibration?.isActive(at: Date()) != true else { throw SetupError.activePlan }
+        try watch.updateStress { $0.calibration = plan }
+        try await reconcile()
+    }
+
+    func answerCalibration(_ id: UUID, value: Feeling?) async throws {
+        try watch.loadStressIfNeeded()
+        guard var plan = watch.stress.journal.calibration, plan.weekdays != nil,
+              plan.answer(id, value: value, at: Date(), records: watch.stress.journal.history,
+                          window: plan.pairingWindow) else { throw SetupError.expired }
         try watch.updateStress { $0.calibration = plan }
         try await reconcile()
     }

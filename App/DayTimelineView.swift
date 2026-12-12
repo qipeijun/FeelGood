@@ -42,13 +42,16 @@ struct DayTimelineView: View {
         let day: Date
         let calendar: Calendar
         let revision: Int
+        let analysisTime: Date?
         let entries: [FeelingEntry]
         let history: [StressAssessment]
         let corrections: [Date: String]
         let relaxations: [UUID: Relaxation]
     }
 
-    @State private var loadedDay: Date?
+    @State private var loadedInput: TimelineInput?
+    @State private var explanation: [String] = []
+    @State private var hrv: HealthReading?
     @State private var rows: [PulseTimelineRow] = []
     @State private var feelingDays: Set<Date> = []
 
@@ -56,6 +59,7 @@ struct DayTimelineView: View {
         let sleep = sleepDay
         let health = data.allHealth
         let index = data.dayIndex
+        let narrative = data.analysis?.narrative
         let snapshot = await Task.detached(priority: .userInitiated) {
             let events = TimelineEvent.buildDay(
                 input.day, sleep: sleep, health: health, entries: input.entries, calendar: input.calendar,
@@ -63,12 +67,18 @@ struct DayTimelineView: View {
                 relaxations: Array(input.relaxations.values)
             )
             let days = Set(input.entries.map { input.calendar.startOfDay(for: $0.occurredAt) })
-            return (PulseTimelineRow.build(events, calendar: input.calendar), days)
+            let facts = narrative?.day(input.day)
+            // 健康快照可能晚于当前日记更新，期间不得展示已删除或更正的原话。
+            let current = facts?.entries.allSatisfy { input.entries.contains($0) } == true
+            return (PulseTimelineRow.build(events, calendar: input.calendar), days,
+                    current ? facts?.explanation ?? [] : [], facts?.readings.last { $0.metric == .hrv })
         }.value
         guard !Task.isCancelled, calendar.isDate(selectedDate, inSameDayAs: input.day) else { return }
         rows = snapshot.0
         feelingDays = snapshot.1
-        loadedDay = input.day
+        explanation = snapshot.2
+        hrv = snapshot.3
+        loadedInput = input
     }
 
     private var weekDays: [Date] {
@@ -116,21 +126,43 @@ struct DayTimelineView: View {
     private var timelineBody: some View {
         let input = TimelineInput(
             day: calendar.startOfDay(for: selectedDate), calendar: calendar, revision: data.revision,
+            analysisTime: data.analysis?.index.now,
             entries: entries, history: stressJournal.history, corrections: stressJournal.corrections,
             relaxations: stressJournal.relaxations
         )
         return VStack(alignment: .leading, spacing: 14) {
             weekStripCard
 
-            if let steps = todayStepsSummary {
-                dayOverviewRibbon(steps: steps)
-            }
-
-            if loadedDay != input.day || (rows.isEmpty && data.loading) {
+            if loadedInput != input || (rows.isEmpty && data.loading) {
                 ProgressView().frame(maxWidth: .infinity)
             } else if rows.isEmpty && todayStepsSummary == nil {
                 emptyDayCard
             } else {
+                if !explanation.isEmpty {
+                    FGCard(padding: 14) {
+                        DisclosureGroup("当日解读") {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(explanation.indices, id: \.self) { index in
+                                    Text(explanation[index])
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                if let hrv {
+                                    Divider()
+                                    Text("HRV · \(hrv.date.formatted(.dateTime.year().month().day().hour().minute())) · \(hrv.source)")
+                                    Text("个人区间只描述过去的读数，偏离区间不能单独判断危险或压力高低。")
+                                }
+                            }
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 8)
+                        }
+                        .font(.headline)
+                        .id(input.day)
+                    }
+                }
+                if let steps = todayStepsSummary {
+                    dayOverviewRibbon(steps: steps)
+                }
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
                         if let summary = row.summary, let first = row.events.first {

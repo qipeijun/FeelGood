@@ -96,6 +96,11 @@ struct InsightsView: View {
                     } else {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 160)
                     }
+                    if period == .week || period == .month {
+                        ReportEvidenceSection(snapshot: data.analysis, date: reportDate,
+                                              period: period == .week ? .week : .month, select: openDay)
+                            .id(period)
+                    }
                 }
 
                 specialTopicsSection

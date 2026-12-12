@@ -41,6 +41,7 @@ struct JournalView: View {
     }
 
     @State private var sheet: Editor?
+    @State private var introducing = false
     @State private var deletion: Deletion?
     @State private var entries: [FeelingEntry] = []
     @State private var journalFailed = false
@@ -123,7 +124,7 @@ struct JournalView: View {
                         tab = .trends
                     },
                     openQuickLog: { kind in sheet = .feeling(Date(), kind, nil) },
-                    openStressSettings: { sheet = .stressSettings },
+                    openStressSettings: { introducing = false; sheet = .stressSettings },
                     openEvidence: { sheet = .evidence($0) },
                     openRelaxation: { sheet = .relaxation($0) },
                     openMeasurement: { sheet = .stressMeasurement },
@@ -208,7 +209,7 @@ struct JournalView: View {
                 }
             }
         }
-        .sheet(item: $sheet, content: editor)
+        .sheet(item: $sheet, onDismiss: openPendingCalibration, content: editor)
         .alert("删除这条记录？", isPresented: Binding(
             get: { deletion != nil },
             set: { if !$0 { deletion = nil } }
@@ -225,8 +226,16 @@ struct JournalView: View {
             reloadJournal()
             watch.activate()
             await phone.refresh()
+            if let setup = phone.setup, !journalFailed, !data.storageFailed, sheet == nil,
+               phone.pendingCalibration == nil,
+               setup.showIntroduction(existingRecords: !entries.isEmpty || !data.naps.isEmpty ||
+                    !data.manual.isEmpty || data.hasLocalSnapshot || watch.stress.journal.calibration != nil) {
+                introducing = true
+                sheet = .stressSettings
+            }
             await reloadHealth(force: false)
         }
+        .onChange(of: phone.pendingCalibration, initial: true) { _, _ in openPendingCalibration() }
         .task(id: AnalysisInput(entries: entries, assessments: watch.stress.journal.history,
                                 calendar: calendar, today: currentDayAnchor,
                                 revision: data.revision, trendDate: trendAnchorDate, reportDate: reportDate)) {
@@ -326,6 +335,12 @@ struct JournalView: View {
         }
     }
 
+    private func openPendingCalibration() {
+        guard phone.pendingCalibration != nil, sheet == nil else { return }
+        phone.pendingCalibration = nil
+        openInsightTopic(.calibration)
+    }
+
     private func openInsightTopic(_ topic: InsightTopic) {
         tab = .insights
         insightsPath = NavigationPath()
@@ -343,26 +358,7 @@ struct JournalView: View {
                 openDay: { pushDay($0, on: .insights) }
             )
         case .calibration:
-            StressCalibrationView(
-                calibration: watch.stress.journal.calibration,
-                onStart: { workHours in
-                    try watch.updateStress { journal in
-                        journal.calibration = StressCalibration(
-                            start: Date(),
-                            calendar: calendar,
-                            workHours: workHours
-                        )
-                    }
-                    presentToast("已开启习惯校准计划", icon: "slider.horizontal.3")
-                },
-                onExit: {
-                    try watch.updateStress { journal in
-                        journal.calibration?.exit(at: Date())
-                    }
-                    presentToast("已在本机退出习惯校准计划", icon: "checkmark.circle.fill")
-                    Task { await phone.refresh() }
-                }
-            )
+            StressCalibrationView(calibration: watch.stress.journal.calibration)
         }
     }
 
@@ -440,7 +436,10 @@ struct JournalView: View {
                 switchSheet(to: .relaxation(.breathing))
             }
         case .stressSettings:
-            StressSettingsSheet(calibration: watch.stress.journal.calibration) {
+            StressSettingsSheet(data: data, introducing: introducing,
+                                journal: watch.stress.journal,
+                                authorize: { await data.authorize(calendar: calendar); await refreshStressOnly(); publishSleep() },
+                                refresh: { await reloadHealth(force: true) }) {
                 openInsightTopic(.calibration)
             }
         }

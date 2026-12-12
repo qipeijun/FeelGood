@@ -5,66 +5,96 @@ import FeelingJournal
 /// 独立「习惯校准计划」专题页（从「洞察」推入）：严格区分未开始 / 进行中 / 已退出 / 期满报告四态。
 struct StressCalibrationView: View {
     let calibration: StressCalibration?
-    let onStart: (Range<Int>) throws -> Void
-    let onExit: () throws -> Void
-
+    @Environment(PhoneSetupService.self) private var phone
     @Environment(\.calendar) private var calendar
-    @State private var workStartHour = 9
-    @State private var workEndHour = 18
+    @Environment(\.openURL) private var openURL
+    @State private var weekdays = Set(2...6)
+    @State private var workStart = 540
+    @State private var workEnd = 1080
+    @State private var quietStart = 1320
+    @State private var quietEnd = 480
+    @State private var consented = false
     @State private var showExitConfirm = false
-    @State private var saveFailed = false
-
-    private var presentation: CalibrationPresentation {
-        CalibrationPresentation.build(calibration: calibration, now: Date(), calendar: calendar)
-    }
+    @State private var busy = false
+    @State private var failure: String?
+    private let dayOrder = [2, 3, 4, 5, 6, 7, 1]
 
     var body: some View {
-        let model = presentation
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                phaseHeroCard(model)
-
-                switch model.phase {
-                case .notStarted:
-                    startSetupCard
-                case .active:
-                    invitationStatsCard(model)
-                    coverageAndReasonsCard(model)
-                    exitActionCard
-                case .exited:
-                    invitationStatsCard(model)
-                    coverageAndReasonsCard(model)
-                    restartSetupCard
-                case .completed:
-                    invitationStatsCard(model)
-                    coverageAndReasonsCard(model)
-                    feelingDistributionCard(model)
-                    restartSetupCard
+        TimelineView(.everyMinute) { context in
+            let model = CalibrationPresentation.build(calibration: calibration, now: context.date, calendar: calendar)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if phone.refreshFailed || phone.setup == nil {
+                        Button("重新读取通知设置与校准计划") { Task { await phone.refresh() } }
+                    }
+                    if case .active = model.phase, let calibration, calibration.weekdays != nil {
+                        ForEach(calibration.invitations.filter { item in
+                            guard case .delivered = item.status else { return false }
+                            return item.expires > context.date
+                        }) { item in
+                            answerCard(item)
+                        }
+                    }
+                    phaseHeroCard(model)
+                    if model.phase != .notStarted {
+                        invitationStatsCard(model)
+                        coverageAndReasonsCard(model)
+                        if model.phase == .completed { feelingDistributionCard(model) }
+                    }
+                    if case .active = model.phase {
+                        if calibration?.weekdays != nil {
+                            permissionCard
+                        }
+                        exitActionCard
+                    } else {
+                        permissionCard
+                        startSetupCard
+                    }
                 }
+                .disabled(busy)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 36)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 36)
+            .refreshable { await phone.refresh() }
         }
         .background(FGSatinBackdrop())
         .navigationTitle("习惯校准计划")
         .navigationBarTitleDisplayMode(.large)
-        .alert("提前退出本次习惯校准计划？", isPresented: $showExitConfirm) {
+        .alert("校准操作未完成", isPresented: Binding(get: { failure != nil }, set: {
+            if !$0 { failure = nil }
+        })) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(failure ?? "")
+        }
+        .task { await phone.refresh() }
+        .onChange(of: phone.setup?.care, initial: true) { _, care in
+            if let start = care?.quietStartMinute { quietStart = start }
+            if let end = care?.quietEndMinute { quietEnd = end }
+        }
+        .alert("提前退出本次校准？", isPresented: $showExitConfirm) {
             Button("确认退出", role: .destructive) {
-                do {
-                    try onExit()
-                } catch {
-                    saveFailed = true
-                }
+                perform { try await phone.exitCalibration() }
             }
             Button("继续保留", role: .cancel) {}
         } message: {
-            Text("退出后将立即失效手表端尚未作答的旧邀请、不再发送新询问，已记录的作答汇总会保留供回看。")
+            Text("未作答的邀请将失效。已记录的统计保留至下次开启新计划。")
         }
-        .alert("未能保存校准更改", isPresented: $saveFailed) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text("请稍后重试，之前已保存的记录保持不变。")
+    }
+
+    private func perform(_ operation: @escaping @MainActor () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
+        failure = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await operation()
+            } catch {
+                failure = error.localizedDescription
+                await phone.refresh()
+            }
         }
     }
 
@@ -91,8 +121,13 @@ struct StressCalibrationView: View {
                     }
                 }
 
-                Text("工作日随机记录真实感受")
-                    .font(.title3.weight(.semibold))
+                if let days = calibration?.weekdays, let minutes = calibration?.minutes {
+                    let names = dayOrder.filter(days.contains).map { calendar.shortWeekdaySymbols[$0 - 1] }
+                    Text(names.joined(separator: "、")).font(.subheadline.weight(.semibold))
+                    Text("\(clock(minutes.lowerBound)) 至 \(clock(minutes.upperBound))").monospacedDigit()
+                } else if case .active = model.phase {
+                    Text("本期仍使用手表邀请。退出或期满后可开启手机校准。")
+                }
 
                 Text(model.sampleSufficiencyNote)
                     .font(.footnote)
@@ -106,71 +141,137 @@ struct StressCalibrationView: View {
         }
     }
 
-    private var startSetupCard: some View {
+    private func answerCard(_ invitation: StressCalibration.Invitation) -> some View {
         FGCard(padding: 18, cornerRadius: 22) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("选择工作日可用时段")
-                    .font(.subheadline.weight(.semibold))
-
-                Text("仅在所选工作日时段内随机生成 1–2 次邀请，绝不只在偏高时发问；错过或略过均不追问、不折算为低压力。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                HStack(spacing: 12) {
-                    Picker("开始时间", selection: $workStartHour) {
-                        ForEach(6..<20, id: \.self) { hour in
-                            Text(String(format: "%02d:00", hour)).tag(hour)
-                        }
+                Text("此刻你感觉压力如何？").font(.headline)
+                Text("可在 \(invitation.expires.formatted(date: .omitted, time: .shortened)) 前作答")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach([Feeling.pressureLow, .pressureMid, .pressureHigh], id: \.self) { feeling in
+                    Button {
+                        perform { try await phone.answerCalibration(invitation.id, value: feeling) }
+                    } label: {
+                        Text(feeling.descriptor.title).frame(maxWidth: .infinity, minHeight: 32)
                     }
-                    .pickerStyle(.menu)
-
-                    Text("至")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-
-                    Picker("结束时间", selection: $workEndHour) {
-                        ForEach((workStartHour + 1)...23, id: \.self) { hour in
-                            Text(String(format: "%02d:00", hour)).tag(hour)
-                        }
-                    }
-                    .pickerStyle(.menu)
+                    .buttonStyle(.bordered)
                 }
-                .onChange(of: workStartHour) { _, newStart in
-                    if workEndHour <= newStart {
-                        workEndHour = min(23, newStart + 1)
-                    }
-                }
-
-                Text("说明：当前阶段仅先生成工作日随机询问计划，不会自动发送系统推送。")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-
-                FGSheetPrimaryButton(title: "自愿开始 14 天计划") {
-                    do {
-                        try onStart(workStartHour..<workEndHour)
-                    } catch {
-                        saveFailed = true
-                    }
+                Button("这次略过") {
+                    perform { try await phone.answerCalibration(invitation.id, value: nil) }
                 }
             }
         }
     }
 
-    private var restartSetupCard: some View {
+    private var permissionCard: some View {
         FGCard(padding: 18, cornerRadius: 22) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("开始新的 14 天校准周期")
-                    .font(.subheadline.weight(.semibold))
-                Text("重新开始将创建独立的新周期与全新计数，不会继承上一期已回答或已配对的数字。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                FGSheetPrimaryButton(title: "重新开始（\(String(format: "%02d:00–%02d:00", workStartHour, workEndHour))）") {
-                    do {
-                        try onStart(workStartHour..<workEndHour)
-                    } catch {
-                        saveFailed = true
+            VStack(alignment: .leading, spacing: 12) {
+                Label("手机校准通知", systemImage: "bell").font(.headline)
+                switch phone.permission {
+                case .unknown:
+                    Button("检查通知权限") { perform { await phone.refresh() } }
+                case .undetermined:
+                    Button("允许通知") {
+                        perform {
+                            _ = try await phone.requestPermission()
+                            await phone.refresh()
+                        }
+                    }
+                case .denied, .quiet:
+                    Text("需要允许通知和提醒，才能收到校准邀请。").font(.footnote)
+                    Button("前往系统通知设置") {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                    }
+                case .allowed:
+                    Text("系统已允许提醒").font(.footnote).foregroundStyle(.secondary)
+                }
+                if calibration?.isActive(at: Date()) == true, let setup = phone.setup {
+                    Toggle("接收校准邀请", isOn: Binding(get: {
+                        setup.care.enabled.contains(.calibration)
+                    }, set: { enabled in
+                        var setup = setup
+                        if enabled { setup.care.enabled.insert(.calibration) }
+                        else { setup.care.enabled.remove(.calibration) }
+                        perform { try await phone.save(setup) }
+                    }))
+                    .disabled(!phone.permission.fullyAllowed && !setup.care.enabled.contains(.calibration))
+                    Text("安静时段 \(clock(quietStart)) 至 \(clock(quietEnd))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func clock(_ minutes: Int) -> String {
+        String(format: "%02d:%02d", minutes / 60, minutes % 60)
+    }
+
+    private func timePicker(_ label: String, minutes: Binding<Int>) -> some View {
+        DatePicker(label, selection: Binding(get: {
+            calendar.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60,
+                          second: 0, of: Date()) ?? Date()
+        }, set: { date in
+            minutes.wrappedValue = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        }), displayedComponents: .hourAndMinute)
+    }
+
+    private var scheduleError: String? {
+        if weekdays.isEmpty { return "请至少选择一天。" }
+        if workStart >= workEnd { return "询问须在当天结束，结束时间应晚于开始时间。" }
+        if quietStart == quietEnd { return "安静时段覆盖全天，请调整起止时间。" }
+        let overlap = quietStart < quietEnd
+            ? workStart < quietEnd && workEnd > quietStart
+            : workStart < quietEnd || workEnd > quietStart
+        return overlap ? "询问与安静时段重叠，请调整时间。" : nil
+    }
+
+    private var startSetupCard: some View {
+        FGCard(padding: 18, cornerRadius: 22) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("每周询问日").font(.headline)
+                Text("所选日期随机安排 1–2 次邀请，不根据估算结果选时。")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    ForEach(dayOrder, id: \.self) { day in
+                        let selected = weekdays.contains(day)
+                        Button {
+                            if selected { weekdays.remove(day) } else { weekdays.insert(day) }
+                        } label: {
+                            Text(calendar.veryShortWeekdaySymbols[day - 1])
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(selected ? Color.white : Color.primary)
+                                .background(selected ? FGTheme.brand : FGTheme.surfaceSubtle, in: Capsule())
+                        }
+                        .accessibilityLabel(calendar.weekdaySymbols[day - 1])
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
+                timePicker("开始询问", minutes: $workStart)
+                timePicker("结束询问", minutes: $workEnd)
+                Divider()
+                Text("安静时段 · 适用于所有关怀提醒").font(.subheadline.weight(.semibold))
+                timePicker("开始安静", minutes: $quietStart)
+                timePicker("结束安静", minutes: $quietEnd)
+                if let scheduleError {
+                    Text(scheduleError).font(.footnote).foregroundStyle(FGTheme.feelingCoral)
+                }
+                if calibration != nil {
+                    Text("重新开始会替换上期报告，并从零计数。").font(.footnote).foregroundStyle(.secondary)
+                }
+                Toggle("我自愿参加并接收校准邀请", isOn: $consented)
+                FGSheetPrimaryButton(title: busy ? "处理中…" : "启用 14 天校准") {
+                    guard var setup = phone.setup, consented, scheduleError == nil else { return }
+                    setup.care.enabled.insert(.calibration)
+                    setup.care.quietStartMinute = quietStart
+                    setup.care.quietEndMinute = quietEnd
+                    perform {
+                        try await phone.save(setup)
+                        try await phone.startCalibration(consented: consented, weekdays: weekdays,
+                                                         minutes: workStart..<workEnd)
+                        consented = false
+                    }
+                }
+                .disabled(!consented || scheduleError != nil || phone.setup == nil || !phone.permission.fullyAllowed)
             }
         }
     }
@@ -180,9 +281,6 @@ struct StressCalibrationView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("随时可提前结束")
                     .font(.subheadline.weight(.semibold))
-                Text("退出后手表端未作答的邀请会立即失效，已记录的统计保留在下方。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 Button(role: .destructive) {
                     showExitConfirm = true
                 } label: {
@@ -199,7 +297,7 @@ struct StressCalibrationView: View {
     private func invitationStatsCard(_ model: CalibrationPresentation) -> some View {
         FGCard(padding: 18, cornerRadius: 22) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("邀请触达与作答统计（各自独立计数）")
+                Text("邀请与作答")
                     .font(.subheadline.weight(.semibold))
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
@@ -216,10 +314,11 @@ struct StressCalibrationView: View {
                 HStack(spacing: 10) {
                     miniStat(label: "有效配对", value: "\(model.paired)", tint: FGTheme.feelingGreen)
                     miniStat(label: "未配对作答", value: "\(model.unpaired)", tint: FGTheme.feelingAmber)
-                    miniStat(label: "待发送", value: "\(model.pending)")
+                    miniStat(label: "待确认", value: "\(model.pending)")
                 }
 
-                Text("未送达（如未授权通知或超出时段）不会算作您忽略；作答次数与同窗有效配对次数分开计算。")
+                let unknown = model.planned - model.delivered - model.undelivered - model.pending
+                Text("触达未知 \(unknown) 次。仅确认送达但过期未答的邀请算作忽略。")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -235,11 +334,6 @@ struct StressCalibrationView: View {
                 HStack(spacing: 10) {
                     miniStat(label: "心率+HRV 综合覆盖", value: "\(model.combinedCoverage) 次", tint: FGTheme.brand)
                     miniStat(label: "仅静止心率覆盖", value: "\(model.pulseOnlyCoverage) 次", tint: FGTheme.cardiacRose)
-                }
-
-                HStack(spacing: 10) {
-                    miniStat(label: "观察记录次数", value: "\(model.silentCandidates) 次")
-                    miniStat(label: "已标记不适情境", value: "\(model.reportedUnsuitable) 次")
                 }
 
                 if !model.reasons.isEmpty {

@@ -63,6 +63,109 @@ private struct MetricReading: View {
     }
 }
 
+/// 订正只展示变化日期；点开后重新读取当日记录，不保存旧版说明。
+struct ReportEvidenceSection: View {
+    let snapshot: ReviewAnalysis?
+    let date: Date
+    let period: ComparisonPeriod
+    let select: (Date) -> Void
+
+    private struct Request: Equatable {
+        let date: Date
+        let time: Date?
+    }
+
+    private struct Evidence: Sendable {
+        let weight: [HealthNarrative.Weighings]
+        let fat: [HealthNarrative.Weighings]
+        let changed: [Date]
+    }
+
+    @State private var previous: HealthNarrative?
+    @State private var loaded: Request?
+    @State private var evidence: Evidence?
+
+    var body: some View {
+        let request = Request(date: date, time: snapshot?.index.now)
+        VStack(alignment: .leading, spacing: 12) {
+            if loaded == request, let evidence {
+                if !evidence.changed.isEmpty {
+                    FGCard {
+                        DisclosureGroup("已重算 · \(evidence.changed.count) 天有变化") {
+                            ForEach(evidence.changed, id: \.self) { day in
+                                Button { select(day) } label: {
+                                    Text(day, format: .dateTime.month().day().weekday())
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                }
+                            }
+                        }
+                    }
+                }
+                FGCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("同来源称量").font(.headline)
+                        if !evidence.weight.isEmpty || !evidence.fat.isEmpty {
+                            Text("按每日首次称量，比较本期首末两天。").font(.caption).foregroundStyle(.secondary)
+                        }
+                        measurements(.weight, evidence.weight)
+                        Divider()
+                        measurements(.bodyFat, evidence.fat)
+                    }
+                }
+            }
+        }
+        .task(id: request) {
+            guard let snapshot, snapshot.reportDate == date else { return }
+            let narrative = snapshot.narrative
+            let baseline = loaded?.date == date ? previous : nil
+            let scope = period
+            let result = await Task.detached(priority: .utility) {
+                Evidence(weight: narrative.body(.weight, period: scope),
+                         fat: narrative.body(.bodyFat, period: scope),
+                         changed: baseline.map { narrative.changedDays(since: $0, period: scope) } ?? [])
+            }.value
+            guard !Task.isCancelled else { return }
+            evidence = result
+            previous = narrative
+            loaded = request
+        }
+    }
+
+    @ViewBuilder
+    private func measurements(_ metric: HealthMetric, _ groups: [HealthNarrative.Weighings]) -> some View {
+        if groups.isEmpty {
+            Text("本期暂无\(metric.title)记录").font(.subheadline).foregroundStyle(.secondary)
+        }
+        ForEach(groups, id: \.sourceKey) { group in
+            DisclosureGroup {
+                ForEach(group.points) { point in
+                    Button { select(point.date) } label: {
+                        HStack {
+                            Text(point.date, format: .dateTime.month().day())
+                            Spacer()
+                            Text("\(point.value.formatted()) \(metric.unit)")
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .font(.subheadline)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(metric.title) · \(group.validDays) 天").font(.subheadline.bold())
+                    Text(group.points.first?.source ?? group.sourceKey).font(.caption).foregroundStyle(.secondary)
+                    if let delta = group.difference {
+                        let unit = metric == .bodyFat ? "个百分点" : metric.unit
+                        Text(delta == 0 ? "首末持平" : "\(delta > 0 ? "增加" : "减少") \(abs(delta).formatted(.number.precision(.fractionLength(0...2)))) \(unit)")
+                            .font(.subheadline)
+                    } else if let point = group.points.first {
+                        Text("\(point.value.formatted()) \(metric.unit) · 暂无对照").font(.subheadline)
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct MonthlyReportSection: View {
     let snapshot: ReviewAnalysis
     let select: (Date) -> Void
