@@ -116,8 +116,11 @@ struct StressSettingsSheet: View {
             }
         }
         .task {
-            let settings = await UNUserNotificationCenter.current().notificationSettings()
-            notificationStatus = settings.authorizationStatus
+            notificationStatus = await withCheckedContinuation { continuation in
+                UNUserNotificationCenter.current().getNotificationSettings { settings in
+                    continuation.resume(returning: settings.authorizationStatus)
+                }
+            }
         }
     }
 
