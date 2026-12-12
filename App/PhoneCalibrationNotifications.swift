@@ -67,6 +67,14 @@ final class PhoneCalibrationNotifications: NSObject, UNUserNotificationCenterDel
         }
         center.removeDeliveredNotifications(withIdentifiers: remove)
         guard let period, period.weekdays != nil else { return }
+        // 先存排程意图，避免系统接收后进程退出，把不确定的送达误报为未送达。
+        if var intent = watch.stress.journal.calibration, intent.id == period.id {
+            let previous = intent.scheduledOnPhone
+            intent.updatePhoneSchedule(Set(requests.map(\.id)), at: now)
+            if previous != intent.scheduledOnPhone {
+                try watch.updateStress { $0.calibration = intent }
+            }
+        }
         var scheduled = Set<UUID>()
         var failure: Error?
         for item in requests {

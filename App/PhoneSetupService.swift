@@ -60,6 +60,16 @@ final class PhoneSetupService {
 
     private func reconcile() async throws {
         guard let care = setup?.care else { return }
+        try watch.loadStressIfNeeded()
+        if var ledger = watch.stress.journal.care {
+            let policy = CarePolicy(settings: care, at: Date(), calendar: .current,
+                                    authorized: permission.fullyAllowed, context: .unknown)
+            let cancelled = ledger.cancelInvalid(policy: policy)
+            if !cancelled.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: cancelled.map(\.uuidString))
+                try watch.updateStress { $0.care = ledger }
+            }
+        }
         let enabled = permission.fullyAllowed && care.enabled.contains(.calibration)
         try await invitations.refresh(enabled: enabled) { date in
             care.isQuiet(at: date, calendar: .current)
@@ -92,6 +102,19 @@ final class PhoneSetupService {
         try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
         testSubmitted = Date()
         return true
+    }
+
+    func startObservation(consented: Bool, policy: StressStudyPolicy) async throws {
+        guard consented else { throw SetupError.incomplete }
+        try watch.loadStressIfNeeded()
+        guard watch.stress.journal.observation == nil else { throw SetupError.activePlan }
+        try watch.updateStress { $0.startObservation(consented: true, at: Date(), policy: policy) }
+        guard watch.stress.journal.observation != nil else { throw SetupError.incomplete }
+        try await watch.refreshStress(calendar: .current, recovery: policy.recovery)
+    }
+
+    func withdrawObservation() throws {
+        try watch.updateStress { $0.withdrawObservation() }
     }
 
     func startCalibration(consented: Bool, weekdays: Set<Int>, minutes: Range<Int>) async throws {

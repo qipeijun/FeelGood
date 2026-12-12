@@ -74,7 +74,7 @@ final class ReviewData {
             if quality.cache.loadedStart == nil, let stored = try snapshotFile.load() {
                 quality = stored
                 health = stored.cache.review
-                snapshotDate = stored.cache.savedAt
+                snapshotDate = stored.lastSuccess[.metric(.steps)]
                 loadedStart = stored.cache.loadedStart
                 healthFailed = !stored.failed.isEmpty
                 hasLocalSnapshot = !health.sleep.isEmpty || !health.readings.isEmpty || !health.workouts.isEmpty
@@ -161,7 +161,7 @@ final class ReviewData {
                     rebuildLocalIndexes(calendar: calendar)
                 }
                 loadedStart = targetStart
-                snapshotDate = updated.cache.savedAt
+                snapshotDate = updated.lastSuccess[.metric(.steps)]
                 hasLocalSnapshot = !loaded.sleep.isEmpty || !loaded.readings.isEmpty || !loaded.workouts.isEmpty
             }
             // 等待原子落盘再结束观察回调，避免旧任务晚写覆盖新快照。

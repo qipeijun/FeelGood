@@ -54,7 +54,8 @@ public struct StressObservation: Codable, Sendable {
     mutating func refresh(_ rows: [StressAssessment], at now: Date) {
         guard now >= start, modelVersion == StressAssessment.researchVersion else { return }
         lastRun = now
-        let seen = Set(results.map(\.window))
+        // 同窗心率可能先于 HRV 到达。各模型独立锁定首次判断，不回写已有结论。
+        var seen = Dictionary(grouping: results, by: \.window).mapValues { Set($0.map(\.model)) }
         // 此处授权仅指参加静默研究。跟踪器无投递能力，不读取或更改系统通知权限。
         let rules = StressAlertPolicy(enabled: true, authorized: true, quiet: false,
                                       freshness: policy.freshness, cooldown: policy.cooldown,
@@ -65,18 +66,23 @@ public struct StressObservation: Codable, Sendable {
                   gap: row.unavailable, pulseRank: row.pulseReference?.rank,
                   sdnnRank: row.sdnnReference?.rank, decision: decision)
         }
-        for row in rows where row.measured >= start && !seen.contains(row.id) {
+        for row in rows where row.measured >= start {
             guard row.model != nil else {
+                guard seen[row.id] == nil else { continue }
+                seen[row.id] = [nil]
                 results.append(record(row, .unsuitable))
                 continue
             }
-            if row.model == .combined {
+            guard seen[row.id]?.contains(nil) != true else { continue }
+            if row.model == .combined, seen[row.id, default: []].insert(.combined).inserted {
                 results.append(record(row, combinedTracker.observe(row, at: now, policy: rules)))
             }
+            guard seen[row.id]?.contains(.pulseOnly) != true else { continue }
             // B 的测量和时效均只看心率，不借用同窗较晚的 HRV 延长寿命。
             let pulse = StressAssessment(id: row.id, samples: row.samples.filter { $0.metric == .pulse },
                                          pulseReference: row.pulseReference, sdnnReference: nil, unavailable: nil)
             if pulse.measured >= start {
+                seen[row.id, default: []].insert(.pulseOnly)
                 results.append(record(pulse, pulseTracker.observe(pulse, at: now, policy: rules)))
             }
         }

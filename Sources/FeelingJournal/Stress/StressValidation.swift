@@ -32,7 +32,8 @@ public extension StressObservation {
             $0.model != nil && $0.model != model && $0.decision != .stale
         }.map(\.window))
         func mean(_ delay: (Result) -> TimeInterval) -> TimeInterval? {
-            valid.isEmpty ? nil : valid.map(delay).reduce(0, +) / Double(valid.count)
+            // 迟到样本不可提醒，但仍是实际链路延迟的一部分。
+            selected.isEmpty ? nil : selected.map(delay).reduce(0, +) / Double(selected.count)
         }
         let gate = StressReleaseGate.production
         var paired = 0

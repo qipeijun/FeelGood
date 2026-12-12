@@ -37,7 +37,7 @@ struct StressObservationTests {
             journal.ingest(.init(readings: samples, received: F.at(minute), workouts: [], sleep: [],
                                  practices: [], recovery: 300),
                            interval: .init(start: F.start, end: F.at(minute)), calendar: F.calendar,
-                           clock: { F.at(minute + 1) })
+                           clock: { F.at(minute + (minute == 1441 ? 4 : 1)) })
         }
         read(3, [F.sample(1, 90), F.sample(2, 15, .sdnn)])
         read(18, [F.sample(16, 90)])
@@ -49,8 +49,8 @@ struct StressObservationTests {
         #expect(b.comparable == 1 && b.usable == 2)
         #expect(b.candidates == 1 && b.stale == 1)
         #expect(a.excluded[.exercise] == 1)
-        #expect(b.meanReceiptDelay == 120)
-        #expect(b.meanDecisionDelay == 60)
+        #expect(b.meanReceiptDelay == (2 + 2 + 1409) * 60.0 / 3)
+        #expect(b.meanDecisionDelay == 120)
         #expect(!a.displayAllowed && !b.reminderAllowed)
         #expect(study.summary(source: "S10", model: .pulseOnly).meanReceiptDelay == nil)
     }
@@ -82,7 +82,12 @@ struct StressObservationTests {
         readings.append(F.sample(31, 92))
         refresh(33)
         let study = try #require(journal.observation)
-        #expect(study.results.map(\.decision) == [.awaitingEvidence, .silentCandidate, .duplicate])
+        let pulse = study.results.filter { $0.model == .pulseOnly }
+        let combined = study.results.filter { $0.model == .combined }
+        #expect(pulse.map(\.decision) == [.awaitingEvidence, .silentCandidate, .duplicate])
+        #expect(combined.map(\.received) == [F.at(19)])
+        #expect(combined.map(\.judged) == [F.at(20)])
+        #expect(study.summary(source: "S5", model: .combined).comparable == 1)
         #expect(study.results[1].received == F.at(17))
         #expect(study.results[1].judged == F.at(18))
         #expect(study.results[1].model == .pulseOnly)

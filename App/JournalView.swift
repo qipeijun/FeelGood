@@ -224,15 +224,6 @@ struct JournalView: View {
         .task {
             reloadJournal()
             watch.activate()
-            data.onStressChange = { [weak watch] in
-                guard let watch else { return }
-                do {
-                    try await watch.refreshStress(calendar: .current, recovery: StressUIConfig.provisionalRecovery)
-                } catch {
-                    Diagnostics.failure("后台压力观察刷新失败", batch: UUID(), error: error)
-                }
-            }
-            data.observe(calendar: calendar)
             await phone.refresh()
             await reloadHealth(force: false)
         }
