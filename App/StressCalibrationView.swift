@@ -25,7 +25,10 @@ struct StressCalibrationView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if phone.refreshFailed || phone.setup == nil {
-                        Button("重新读取通知设置与校准计划") { Task { await phone.refresh() } }
+                        Button { Task { await phone.refresh() } } label: {
+                            FGGlassPillLabel(text: "重新读取通知设置与校准计划", active: true)
+                        }
+                        .buttonStyle(FGPressButtonStyle())
                     }
                     if case .active = model.phase, let calibration, calibration.weekdays != nil {
                         ForEach(calibration.invitations.filter { item in
@@ -59,6 +62,7 @@ struct StressCalibrationView: View {
             .refreshable { await phone.refresh() }
         }
         .background(FGSatinBackdrop())
+        .toolbar(.visible, for: .navigationBar)
         .navigationTitle("习惯校准计划")
         .navigationBarTitleDisplayMode(.large)
         .alert("校准操作未完成", isPresented: Binding(get: { failure != nil }, set: {
@@ -151,13 +155,20 @@ struct StressCalibrationView: View {
                     Button {
                         perform { try await phone.answerCalibration(invitation.id, value: feeling) }
                     } label: {
-                        Text(feeling.descriptor.title).frame(maxWidth: .infinity, minHeight: 32)
+                        Text(feeling.descriptor.title)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(FGTheme.brand)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(FGRecess(cornerRadius: 13))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(FGPressButtonStyle(scale: 0.97))
                 }
                 Button("这次略过") {
                     perform { try await phone.answerCalibration(invitation.id, value: nil) }
                 }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(FGTheme.inkSecondary)
+                .frame(maxWidth: .infinity, minHeight: 36)
             }
         }
     }
@@ -168,21 +179,30 @@ struct StressCalibrationView: View {
                 Label("手机校准通知", systemImage: "bell").font(.headline)
                 switch phone.permission {
                 case .unknown:
-                    Button("检查通知权限") { perform { await phone.refresh() } }
+                    Button { perform { await phone.refresh() } } label: {
+                        FGGlassPillLabel(text: "检查通知权限", active: true)
+                    }
+                    .buttonStyle(FGPressButtonStyle())
                 case .undetermined:
-                    Button("允许通知") {
+                    Button {
                         perform {
                             _ = try await phone.requestPermission()
                             await phone.refresh()
                         }
+                    } label: {
+                        FGGlassPillLabel(text: "允许通知", active: true)
                     }
+                    .buttonStyle(FGPressButtonStyle())
                 case .denied, .quiet:
-                    Text("需要允许通知和提醒，才能收到校准邀请。").font(.footnote)
-                    Button("前往系统通知设置") {
+                    Text("需要允许通知和提醒，才能收到校准邀请。").font(.footnote).foregroundStyle(FGTheme.inkSecondary)
+                    Button {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                    } label: {
+                        FGGlassPillLabel(text: "前往系统通知设置", active: true)
                     }
+                    .buttonStyle(FGPressButtonStyle())
                 case .allowed:
-                    Text("系统已允许提醒").font(.footnote).foregroundStyle(.secondary)
+                    Text("系统已允许提醒").font(.footnote).foregroundStyle(FGTheme.inkSecondary)
                 }
                 if calibration?.isActive(at: Date()) == true, let setup = phone.setup {
                     Toggle("接收校准邀请", isOn: Binding(get: {
@@ -244,9 +264,11 @@ struct StressCalibrationView: View {
                             Text(calendar.veryShortWeekdaySymbols[day - 1])
                                 .font(.subheadline.bold())
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                                .foregroundStyle(selected ? Color.white : Color.primary)
-                                .background(selected ? FGTheme.brand : FGTheme.surfaceSubtle, in: Capsule())
+                                .foregroundStyle(selected ? FGTheme.onBrand : FGTheme.brand)
+                                .background(selected ? FGTheme.brand : FGTheme.recessFill, in: Capsule())
+                                .overlay(Capsule().strokeBorder(selected ? Color.clear : FGTheme.hairline, lineWidth: 0.5))
                         }
+                        .buttonStyle(FGPressButtonStyle(scale: 0.94))
                         .accessibilityLabel(calendar.weekdaySymbols[day - 1])
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
@@ -410,7 +432,7 @@ struct StressCalibrationView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(FGTheme.surfaceSubtle))
+        .background(FGRecess(cornerRadius: 12))
     }
 }
 #endif

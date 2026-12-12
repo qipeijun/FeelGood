@@ -80,13 +80,19 @@ struct UpdateSettingsSection: View {
                         copied = false
                         Task { await check.check() }
                     } label: {
-                        HStack {
+                        HStack(spacing: 6) {
                             if check.checking { ProgressView().controlSize(.small) }
                             Text(check.checking ? "正在检查…" : check.error == nil ? "检查更新" : "重试")
+                                .font(.system(size: 12.5, weight: .semibold))
                         }
+                        .foregroundStyle(FGTheme.brand)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7.5)
+                        .background(Capsule().fill(FGTheme.pillActiveFill))
+                        .overlay(Capsule().strokeBorder(FGTheme.cardTopHighlight, lineWidth: 0.6))
                     }
+                    .buttonStyle(FGPressButtonStyle(scale: 0.95))
                     .disabled(check.checking)
-                    .buttonStyle(.bordered)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

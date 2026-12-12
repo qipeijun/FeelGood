@@ -3,13 +3,14 @@ import SwiftUI
 import OSLog
 import FeelingJournal
 
-/// 按评审原型的 24×24 坐标绘制，日历、快记和海报可各自指定尺寸。
+/// 按评审原型的 24×24 坐标绘制，支持自定义反色（用于选中态高对比度胶囊）。
 struct FGMoodGlyph: View {
     let feeling: Feeling
+    var tint: Color? = nil
 
     var body: some View {
         if feeling.descriptor.kind == .mood {
-            let tint = FGTheme.color(for: feeling)
+            let resolvedTint = tint ?? FGTheme.color(for: feeling)
             Canvas { context, size in
                 let side = min(size.width, size.height)
                 context.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
@@ -62,10 +63,10 @@ struct FGMoodGlyph: View {
                     outline.addQuadCurve(to: CGPoint(x: 15.2, y: 16), control: CGPoint(x: 12, y: 13.3))
                 default: return
                 }
-                context.fill(dots, with: .color(tint))
-                context.stroke(outline, with: .color(tint),
+                context.fill(dots, with: .color(resolvedTint))
+                context.stroke(outline, with: .color(resolvedTint),
                                style: StrokeStyle(lineWidth: 1.65, lineCap: .round, lineJoin: .round))
-                context.stroke(sparkle, with: .color(tint),
+                context.stroke(sparkle, with: .color(resolvedTint),
                                style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             .accessibilityElement(children: .ignore)
@@ -74,7 +75,7 @@ struct FGMoodGlyph: View {
     }
 }
 
-/// iPhone 快记与更正。
+/// iPhone 快记与更正弹层（ADR-0003）。
 struct FeelingEditor: View {
     let original: FeelingEntry?
     let onSave: (FeelingEntry) throws -> Void
@@ -99,7 +100,7 @@ struct FeelingEditor: View {
     init(
         initialDate: Date,
         isBackdated: Bool,
-        initialKind: FeelingKind = .pressure,
+        initialKind: FeelingKind = .mood,
         original: FeelingEntry? = nil,
         onSave: @escaping (FeelingEntry) throws -> Void
     ) {
@@ -132,17 +133,16 @@ struct FeelingEditor: View {
 
     var body: some View {
         FGSheetContainer(
-            title: original == nil ? "记录感受" : "更正记录",
+            title: original == nil ? "记下此刻" : "更正记录",
             detentStyle: .comfortable,
             preventDismiss: hasUnsavedChanges
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                Picker("感受类型", selection: $kind) {
-                    ForEach(FeelingKind.allCases) { item in
-                        Text(item.title).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
+                FGSegmentedControl(
+                    items: FeelingKind.allCases,
+                    selection: $kind,
+                    title: { $0 == .pressure ? "压力" : $0.title }
+                )
                 .onChange(of: kind) { _, newKind in
                     selectionTick += 1
                     if let current = feeling, current.descriptor.kind != newKind {
@@ -152,34 +152,36 @@ struct FeelingEditor: View {
 
                 choiceGrid
 
-                TextField("写一句当时发生的事（可选）", text: $note, axis: .vertical)
+                TextField("写一句此刻的备注（可选）", text: $note, axis: .vertical)
+                    .font(.system(size: 14))
                     .lineLimit(2...4)
-                    .padding(14)
-                    .background(FGRecess())
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(FGTheme.cardStroke, lineWidth: 0.5)
-                    )
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 13)
+                    .background(FGRecess(cornerRadius: 14))
 
-                FGCard(padding: 0, cornerRadius: 20) {
-                    VStack(spacing: 0) {
-                        if kind == .mood {
-                            Toggle("记为全天心情", isOn: $allDay)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 12)
-                            Divider().opacity(0.45).padding(.leading, 16)
-                        }
-                        Toggle("补记过去的时间", isOn: $isBackdated.animation(reduceMotion ? nil : FGMotion.snappy))
+                VStack(spacing: 0) {
+                    if kind == .mood {
+                        Toggle("记为全天心情", isOn: $allDay)
+                            .font(.system(size: 14, weight: .medium))
+                            .tint(FGTheme.feelingGreen)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
-                        if isBackdated {
-                            Divider().opacity(0.45).padding(.leading, 16)
-                            DatePicker("发生时间", selection: $occurrence, in: ...Date())
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 10)
-                        }
+                        Rectangle().fill(FGTheme.hairline).frame(height: 0.5).padding(.leading, 16)
+                    }
+                    Toggle("补记过去的时间", isOn: $isBackdated.animation(reduceMotion ? nil : FGMotion.snappy))
+                        .font(.system(size: 14, weight: .medium))
+                        .tint(FGTheme.feelingGreen)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                    if isBackdated {
+                        Rectangle().fill(FGTheme.hairline).frame(height: 0.5).padding(.leading, 16)
+                        DatePicker("发生时间", selection: $occurrence, in: ...Date())
+                            .font(.system(size: 14, weight: .medium))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
                     }
                 }
+                .background(FGRecess(cornerRadius: 16))
             }
         } footer: {
             FGSheetPrimaryButton(
@@ -200,18 +202,18 @@ struct FeelingEditor: View {
     private var primaryButtonTitle: String {
         guard let feeling else { return "先选一项此刻感受" }
         let prefix = original == nil ? "保存" : "更新"
-        return "\(prefix)\(kind.title) · \(feeling.descriptor.title)"
+        return "\(prefix)\(kind == .pressure ? "压力" : kind.title) · \(feeling.descriptor.title)"
     }
 
     private var choiceGrid: some View {
+        let spacing: CGFloat = kind == .mood ? 6 : 8
         let columns = Array(
-            repeating: GridItem(.flexible(), spacing: 8),
+            repeating: GridItem(.flexible(), spacing: spacing),
             count: typeSize.isAccessibilitySize ? 2 : options.count
         )
-        return LazyVGrid(columns: columns, spacing: 8) {
+        return LazyVGrid(columns: columns, spacing: spacing) {
             ForEach(options) { option in
                 let isSelected = feeling == option
-                let tint = FGTheme.color(for: option)
                 Button {
                     selectionTick += 1
                     withAnimation(reduceMotion ? nil : FGMotion.snappy) {
@@ -220,34 +222,28 @@ struct FeelingEditor: View {
                 } label: {
                     VStack(spacing: 6) {
                         if kind == .mood {
-                            FGMoodGlyph(feeling: option)
+                            FGMoodGlyph(feeling: option, tint: isSelected ? FGTheme.onBrand : nil)
                                 .frame(width: 22, height: 22)
                                 .accessibilityHidden(true)
                         }
                         Text(option.descriptor.title)
-                            .font(options.count == 5 ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
-                            .foregroundStyle(Color.primary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .font(.system(size: kind == .mood ? 11.5 : 13.5, weight: isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? FGTheme.onBrand : FGTheme.inkSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 62)
+                    .frame(maxWidth: .infinity, minHeight: kind == .mood ? 64 : 52)
                     .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(isSelected ? tint.opacity(0.14) : FGTheme.surface)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(isSelected ? FGTheme.brand : FGTheme.recessFill)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(isSelected ? tint : FGTheme.cardStroke, lineWidth: isSelected ? 1.6 : 0.6)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(isSelected ? Color.clear : FGTheme.hairline, lineWidth: 0.6)
                     )
-                    .overlay(alignment: .topTrailing) {
-                        if isSelected {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 10, weight: .bold))
-                                .padding(5)
-                                .accessibilityHidden(true)
-                        }
-                    }
+                    .scaleEffect(isSelected && !reduceMotion ? 1.02 : 1.0)
                 }
-                .buttonStyle(FGPressButtonStyle())
+                .buttonStyle(FGPressButtonStyle(scale: 0.96))
                 .accessibilityLabel("\(kind.title)\(option.descriptor.title)")
                 .accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }

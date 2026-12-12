@@ -184,36 +184,38 @@ struct NapEditor: View {
     var body: some View {
         FGSheetContainer(title: "补记午睡", detentStyle: .compact, preventDismiss: hasUnsavedChanges) {
             VStack(alignment: .leading, spacing: 14) {
-                FGCard(padding: 0, cornerRadius: 20) {
-                    VStack(spacing: 0) {
-                        DatePicker("开始时间", selection: $start, in: ...Date())
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                        Divider().opacity(0.45).padding(.leading, 16)
-                        DatePicker("结束时间", selection: $end, in: ...Date())
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                    }
+                VStack(spacing: 0) {
+                    DatePicker("开始时间", selection: $start, in: ...Date())
+                        .font(.system(size: 14, weight: .medium))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                    Rectangle().fill(FGTheme.hairline).frame(height: 0.5).padding(.leading, 16)
+                    DatePicker("结束时间", selection: $end, in: ...Date())
+                        .font(.system(size: 14, weight: .medium))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
                 }
+                .background(FGRecess(cornerRadius: 16))
 
-                FGCard(padding: 16, cornerRadius: 18) {
-                    HStack {
-                        Text("本次计入全天睡眠")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        if end > start {
-                            Text(DurationFormat.text(end.timeIntervalSince(start)))
-                                .font(.subheadline.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(FGTheme.brand)
-                        } else {
-                            Text("结束须晚于开始")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(FGTheme.feelingAmber)
-                        }
+                HStack {
+                    Text("本次计入全天睡眠")
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(FGTheme.inkSecondary)
+                    Spacer()
+                    if end > start {
+                        Text(DurationFormat.text(end.timeIntervalSince(start)))
+                            .font(.system(size: 14, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(FGTheme.brand)
+                    } else {
+                        Text("结束须晚于开始")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(FGTheme.feelingAmber)
                     }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .background(FGRecess(cornerRadius: 14))
             }
         } footer: {
             FGSheetPrimaryButton(title: "保存午睡", isDisabled: start >= end) {

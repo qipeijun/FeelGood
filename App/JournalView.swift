@@ -13,11 +13,23 @@ struct JournalView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(PhoneSetupService.self) private var phone
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorScheme) private var scheme
 
+    @Namespace private var dockNamespace
     @State private var tab: Tab = .today
+    @State private var tabTick = 0
     @State private var todayPath = NavigationPath()
     @State private var trendsPath = NavigationPath()
     @State private var insightsPath = NavigationPath()
+
+    private var isAtRoot: Bool {
+        switch tab {
+        case .today: todayPath.isEmpty
+        case .trends: trendsPath.isEmpty
+        case .insights: insightsPath.isEmpty
+        }
+    }
 
     @State private var trendAxis: TrendAxis = .weight
     @State private var trendWindow: TrendWindow = .month
@@ -107,7 +119,9 @@ struct JournalView: View {
     }
 
     var body: some View {
-        TabView(selection: $tab) {
+        ZStack {
+            FGSatinBackdrop()
+
             NavigationStack(path: $todayPath) {
                 TodayView(
                     today: currentDayAnchor,
@@ -122,22 +136,34 @@ struct JournalView: View {
                     confirmNap: confirmNap,
                     openDay: { pushDay($0, on: .today) },
                     openTrend: { axis in
-                        trendAxis = axis
-                        tab = .trends
+                        withAnimation(reduceMotion ? nil : FGMotion.tabSlide) {
+                            trendAxis = axis
+                            tab = .trends
+                        }
                     },
                     openQuickLog: { kind in sheet = .feeling(Date(), kind, nil) },
                     openStressSettings: { introducing = false; sheet = .stressSettings },
                     openEvidence: { sheet = .evidence($0) },
                     openRelaxation: { sheet = .relaxation($0) },
                     openMeasurement: { sheet = .stressMeasurement },
-                    openCalibration: { openInsightTopic(.calibration) }
+                    openCalibration: { openInsightTopic(.calibration) },
+                    openWeeklyInsights: {
+                        withAnimation(reduceMotion ? nil : FGMotion.tabSlide) {
+                            reportPeriod = .week
+                            reportDate = Date()
+                            tab = .insights
+                        }
+                    }
                 )
+                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .today)
                 }
             }
-            .toolbar(.hidden, for: .tabBar)
-            .tag(Tab.today)
+            .opacity(tab == .today ? 1 : 0)
+            .allowsHitTesting(tab == .today)
+            .accessibilityHidden(tab != .today)
+            .zIndex(tab == .today ? 1 : 0)
 
             NavigationStack(path: $trendsPath) {
                 TrendsView(
@@ -153,12 +179,15 @@ struct JournalView: View {
                     addMeasurement: { sheet = .measurement($0) },
                     openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
                 )
+                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .trends)
                 }
             }
-            .toolbar(.hidden, for: .tabBar)
-            .tag(Tab.trends)
+            .opacity(tab == .trends ? 1 : 0)
+            .allowsHitTesting(tab == .trends)
+            .accessibilityHidden(tab != .trends)
+            .zIndex(tab == .trends ? 1 : 0)
 
             NavigationStack(path: $insightsPath) {
                 InsightsView(
@@ -183,6 +212,7 @@ struct JournalView: View {
                     deleteMeasurement: { deletion = .measurement($0) },
                     openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
                 )
+                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .insights)
                 }
@@ -190,10 +220,31 @@ struct JournalView: View {
                     insightTopicDestination(topic)
                 }
             }
-            .toolbar(.hidden, for: .tabBar)
-            .tag(Tab.insights)
+            .opacity(tab == .insights ? 1 : 0)
+            .allowsHitTesting(tab == .insights)
+            .accessibilityHidden(tab != .insights)
+            .zIndex(tab == .insights ? 1 : 0)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { navigationDock }
+        .tint(FGTheme.brand)
+        .overlay(alignment: .top) {
+            if isAtRoot {
+                topStatusFadeOverlay
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if isAtRoot {
+                bottomFadeOverlay
+                    .transition(.opacity)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if isAtRoot {
+                navigationDock
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : FGMotion.standard, value: isAtRoot)
+        .sensoryFeedback(.selection, trigger: tabTick)
         .overlay(alignment: .top) {
             if let toast {
                 FGToastBanner(message: toast.message, icon: toast.icon)
@@ -286,6 +337,47 @@ struct JournalView: View {
         }
     }
 
+    private var topStatusFadeOverlay: some View {
+        GeometryReader { proxy in
+            let top = proxy.safeAreaInsets.top
+            LinearGradient(
+                stops: [
+                    .init(color: FGTheme.canvas.opacity(0.92), location: 0),
+                    .init(color: FGTheme.canvas.opacity(0.62), location: 0.68),
+                    .init(color: FGTheme.canvas.opacity(0), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: top + 14)
+            .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var bottomFadeOverlay: some View {
+        GeometryReader { proxy in
+            let bottom = proxy.safeAreaInsets.bottom
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    stops: [
+                        .init(color: FGTheme.canvas.opacity(0), location: 0),
+                        .init(color: FGTheme.canvas.opacity(0.80), location: 0.46),
+                        .init(color: FGTheme.canvas.opacity(0.96), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: bottom + 96)
+                .ignoresSafeArea(edges: .bottom)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     private var navigationDock: some View {
         HStack(spacing: 10) {
             HStack(spacing: 0) {
@@ -297,41 +389,62 @@ struct JournalView: View {
             .fgLiquidGlass(in: Capsule())
 
             Button {
+                tabTick += 1
                 sheet = .feeling(Date(), .mood, nil)
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(FGTheme.brand)
                     .frame(width: 58, height: 58)
                     .contentShape(Circle())
             }
+            .buttonStyle(FGPressButtonStyle(scale: 0.92))
             .fgLiquidGlass(in: Circle())
             .accessibilityLabel("记此刻")
         }
-        .buttonStyle(.plain)
         .frame(maxWidth: 480)
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 6)
     }
 
     private func tabButton(_ destination: Tab, _ title: String, icon: String) -> some View {
         let selected = tab == destination
         return Button {
-            tab = destination
+            guard tab != destination else { return }
+            tabTick += 1
+            withAnimation(reduceMotion ? nil : FGMotion.tabSlide) {
+                tab = destination
+            }
         } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 2.5) {
                 Image(systemName: icon)
-                    .font(.system(size: 19))
+                    .font(.system(size: 18.5, weight: selected ? .semibold : .regular))
+                    .symbolEffect(.bounce, value: selected ? tabTick : 0)
                     .accessibilityHidden(true)
                 Text(title)
-                    .font(.caption2.weight(selected ? .semibold : .medium))
+                    .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.75)
             }
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .foregroundStyle(selected ? FGTheme.brand : FGTheme.inkSecondary)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Color.primary.opacity(selected ? 0.11 : 0), in: Capsule())
+            .background {
+                if selected {
+                    Capsule()
+                        .fill(opaque ? FGTheme.surfaceSubtle : FGTheme.pillActiveFill)
+                        .overlay(
+                            Capsule().strokeBorder(
+                                scheme == .dark ? FGTheme.cardTopHighlight.opacity(0.45) : FGTheme.hairline,
+                                lineWidth: 0.5
+                            )
+                        )
+                        .matchedGeometryEffect(id: "dock-pill", in: dockNamespace)
+                }
+            }
             .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -428,11 +541,18 @@ struct JournalView: View {
         case .evidence(let assessment):
             StressEvidenceSheet(
                 assessment: assessment,
-                initialCorrection: watch.stress.journal.corrections[assessment.id]
-            ) { id, context in
-                try watch.updateStress { $0.correct(id, context: context) }
-                presentToast(context == nil ? "已撤销情境补充" : "已保存情境补充")
-            }
+                initialCorrection: watch.stress.journal.corrections[assessment.id],
+                onSaveCorrection: { id, context in
+                    try watch.updateStress { $0.correct(id, context: context) }
+                    presentToast(context == nil ? "已撤销情境补充" : "已保存情境补充")
+                },
+                onMeasureNow: {
+                    switchSheet(to: .stressMeasurement)
+                },
+                onQuickLogPressure: {
+                    switchSheet(to: .feeling(Date(), .pressure, nil))
+                }
+            )
         case .relaxation(let kind):
             StressRelaxationSheet(initialKind: kind, onSave: { relaxation in
                 try watch.updateStress { $0.record(relaxation) }

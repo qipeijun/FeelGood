@@ -44,68 +44,75 @@ struct StressMeasurementSheet: View {
 
     @ViewBuilder
     private var stateCard: some View {
-        FGCard(padding: 22, cornerRadius: 24) {
-            VStack(spacing: 12) {
-                switch measurement.state {
-                case .unsupported:
-                    Image(systemName: "applewatch.slash")
-                        .font(.system(size: 38))
-                        .foregroundStyle(FGTheme.moodCalm)
-                    Text("当前设备暂不支持主动测压")
-                        .font(.headline)
-                        .multilineTextAlignment(.center)
-                    Text("主动测压需要手表在发起请求后返回可归因的新有效样本，目前仍在设备独立验证中，暂不直接驱动传感器或用旧记录顶替。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+        VStack(spacing: 12) {
+            switch measurement.state {
+            case .unsupported:
+                Image(systemName: "applewatch.slash")
+                    .font(.system(size: 36, weight: .light))
+                    .foregroundStyle(FGTheme.inkSecondary)
+                Text("当前设备暂不支持主动测压")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(FGTheme.brand)
+                    .multilineTextAlignment(.center)
+                Text("主动测压需要手表在发起请求后返回可归因的新有效样本，目前仍在设备独立验证中，暂不直接驱动传感器或用旧记录顶替。")
+                    .font(.system(size: 12.5))
+                    .lineSpacing(3)
+                    .foregroundStyle(FGTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
 
-                case .waiting:
-                    ProgressView()
-                        .controlSize(.large)
-                        .padding(.vertical, 4)
-                    Text("等待新的有效样本")
-                        .font(.headline)
-                    Text("请保持手腕静止，仅接收本次发起后的新样本，不显示虚假进度百分比。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+            case .waiting:
+                ProgressView()
+                    .controlSize(.large)
+                    .padding(.vertical, 4)
+                Text("等待新的有效样本")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(FGTheme.brand)
+                Text("请保持手腕静止，仅接收本次发起后的新样本，不显示虚假进度百分比。")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(FGTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
 
-                case .success(let windowID):
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(FGTheme.feelingGreen)
-                    Text("已取得新的有效样本")
-                        .font(.headline)
-                    Text("采样窗口 \(windowID.formatted(.dateTime.hour().minute())) 已同步到今日记录。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+            case .success(let windowID):
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 38))
+                    .foregroundStyle(FGTheme.feelingGreen)
+                Text("已取得新的有效样本")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(FGTheme.brand)
+                Text("采样窗口 \(windowID.formatted(.dateTime.hour().minute())) 已同步到今日记录。")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(FGTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
 
-                case .failed:
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.system(size: 38))
-                        .foregroundStyle(FGTheme.feelingAmber)
-                    Text("未取得新的有效样本")
-                        .font(.headline)
-                    Text("仅读到旧样本或已超时，保留原有历史记录，未新增本次评估。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+            case .failed:
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 36, weight: .light))
+                    .foregroundStyle(FGTheme.feelingAmber)
+                Text("未取得新的有效样本")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(FGTheme.brand)
+                Text("仅读到旧样本或已超时，保留原有历史记录，未新增本次评估。")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(FGTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
 
-                case .cancelled:
-                    Image(systemName: "xmark.circle")
-                        .font(.system(size: 38))
-                        .foregroundStyle(.secondary)
-                    Text("已主动取消本次测量")
-                        .font(.headline)
-                    Text("未产生新的评估记录，晚到的旧采样也将被忽略。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
+            case .cancelled:
+                Image(systemName: "xmark.circle")
+                    .font(.system(size: 36, weight: .light))
+                    .foregroundStyle(FGTheme.inkSecondary)
+                Text("已主动取消本次测量")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(FGTheme.brand)
+                Text("未产生新的评估记录，晚到的旧采样也将被忽略。")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(FGTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
             }
-            .frame(maxWidth: .infinity)
         }
+        .padding(.vertical, 24)
+        .padding(.horizontal, 18)
+        .frame(maxWidth: .infinity)
+        .background(FGRecess(cornerRadius: 20))
     }
 
     @ViewBuilder

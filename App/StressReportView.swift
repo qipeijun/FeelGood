@@ -10,8 +10,17 @@ struct StressReportView: View {
     let openDay: (Date) -> Void
 
     @Environment(\.calendar) private var calendar
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var rangeDays: Int = 14
+    private enum RangeOption: Int, CaseIterable, Identifiable {
+        case week = 7
+        case twoWeeks = 14
+        case month = 28
+
+        var id: Int { rawValue }
+        var title: String { "近 \(rawValue) 天" }
+    }
+
+    @State private var rangeOption: RangeOption = .twoWeeks
+    private var rangeDays: Int { rangeOption.rawValue }
 
     private var interval: DateInterval {
         let now = Date()
@@ -52,12 +61,11 @@ struct StressReportView: View {
         let model = presentation
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Picker("观察期", selection: $rangeDays) {
-                    Text("近 7 天").tag(7)
-                    Text("近 14 天").tag(14)
-                    Text("近 28 天").tag(28)
-                }
-                .pickerStyle(.segmented)
+                FGSegmentedControl(
+                    items: RangeOption.allCases,
+                    selection: $rangeOption,
+                    title: \.title
+                )
 
                 overviewHeroCard(model)
                 tierDistributionCard(model)
@@ -66,74 +74,46 @@ struct StressReportView: View {
                 dayComparisonList(model)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 6)
+            .padding(.top, 8)
             .padding(.bottom, 36)
         }
         .background(FGSatinBackdrop())
+        .toolbar(.visible, for: .navigationBar)
         .navigationTitle("压力报告")
         .navigationBarTitleDisplayMode(.large)
     }
 
     private func overviewHeroCard(_ model: StressReportPresentation) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("近 \(rangeDays) 天日间观察")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(FGTheme.cardiacRose)
-                Spacer()
-                if let notice = model.revisionNotice {
-                    SemanticBadge(text: notice, tint: FGTheme.brand, isEmphasized: true)
-                } else {
-                    Text("\(model.validDays)/\(model.observedDays) 天有效")
-                        .font(.caption.weight(.medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+        FGCard(padding: 20, cornerRadius: 24) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("近 \(rangeDays) 天日间观察")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(FGTheme.inkSecondary)
+                    Spacer()
+                    if let notice = model.revisionNotice {
+                        SemanticBadge(text: notice, tint: FGTheme.brand, isEmphasized: true)
+                    } else {
+                        Text("\(model.validDays)/\(model.observedDays) 天有效")
+                            .font(.caption.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(FGTheme.inkTertiary)
+                    }
                 }
-            }
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(model.totalValidAssessments)")
-                    .font(.system(size: 32, weight: .semibold))
-                    .tracking(-0.6)
-                    .monospacedDigit()
-                Text("次有效日间记录")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
+                FGHeroNumber(number: "\(model.totalValidAssessments)", unit: "次有效日间记录", size: 32)
 
-            Text("按实际有效评估窗口计次，不把离散记录折算为持续高压时长，也绝不用差异暗示因果关系。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Text("按实际有效评估窗口计次，不把离散记录折算为持续高压时长，也绝不用差异暗示因果关系。")
+                    .font(.caption)
+                    .foregroundStyle(FGTheme.inkSecondary)
 
-            HStack(spacing: 10) {
-                statTile(title: "有效日期覆盖", value: "\(model.validDays)/\(model.observedDays) 天", tint: FGTheme.brand)
-                statTile(title: "完成放松", value: "\(model.completedRelaxations) 次", tint: FGTheme.feelingGreen)
+                HStack(spacing: 10) {
+                    statTile(title: "有效日期覆盖", value: "\(model.validDays)/\(model.observedDays) 天", tint: FGTheme.brand)
+                    statTile(title: "完成放松", value: "\(model.completedRelaxations) 次", tint: FGTheme.feelingGreen)
+                }
+                .padding(.top, 2)
             }
-            .padding(.top, 2)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            FGTheme.surface,
-                            FGTheme.surface,
-                            FGTheme.cardiacRose.opacity(colorScheme == .dark ? 0.12 : 0.05)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(colors: [FGTheme.cardTopHighlight, FGTheme.cardStroke], startPoint: .top, endPoint: .bottom),
-                    lineWidth: 0.75
-                )
-        )
     }
 
     private func tierDistributionCard(_ model: StressReportPresentation) -> some View {
@@ -382,7 +362,7 @@ struct StressReportView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(FGTheme.surfaceSubtle))
+        .background(FGRecess(cornerRadius: 14))
     }
 }
 #endif

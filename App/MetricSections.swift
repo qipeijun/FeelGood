@@ -18,42 +18,53 @@ struct MeasurementEditor: View {
             preventDismiss: !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                Picker("指标", selection: $metric) {
-                    ForEach([HealthMetric.weight, .bodyFat]) { item in
-                        Text(item.title).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
+                FGSegmentedControl(
+                    items: [HealthMetric.weight, .bodyFat],
+                    selection: $metric,
+                    title: \.title
+                )
 
-                FGCard(padding: 0, cornerRadius: 20) {
-                    VStack(spacing: 0) {
-                        HStack(spacing: 10) {
-                            TextField("输入\(metric.title)数值", text: $value)
+                VStack(spacing: 0) {
+                    VStack(spacing: 10) {
+                        Text("手工补记一条\(metric.title)（不会覆盖其他来源记录）")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(FGTheme.inkTertiary)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            TextField("0.0", text: $value)
                                 .keyboardType(.decimalPad)
-                                .font(.title3.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                                .font(.system(size: 34, weight: .bold, design: .rounded))
                                 .monospacedDigit()
+                                .foregroundStyle(FGTheme.brand)
+                                .frame(width: 112)
+                                .padding(.bottom, 4)
+                                .overlay(alignment: .bottom) {
+                                    Rectangle().fill(FGTheme.inkSecondary).frame(height: 1)
+                                }
                             Text(metric.unit)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(FGTheme.inkSecondary)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-
-                        Divider().opacity(0.45).padding(.leading, 16)
-
-                        HStack {
-                            Text("归属日期")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(date, format: .dateTime.year().month().day())
-                                .font(.subheadline.weight(.semibold))
-                                .monospacedDigit()
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 13)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+
+                    Rectangle().fill(FGTheme.hairline).frame(height: 0.5).padding(.leading, 16)
+
+                    HStack {
+                        Text("归属日期")
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(FGTheme.inkSecondary)
+                        Spacer()
+                        Text(date, format: .dateTime.year().month().day())
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(FGTheme.brand)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 13)
                 }
+                .background(FGRecess(cornerRadius: 16))
             }
         } footer: {
             FGSheetPrimaryButton(

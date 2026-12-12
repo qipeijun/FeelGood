@@ -22,19 +22,20 @@ struct TodayView: View {
     let openRelaxation: (Relaxation.Kind) -> Void
     let openMeasurement: () -> Void
     let openCalibration: () -> Void
+    let openWeeklyInsights: () -> Void
 
     @Environment(\.calendar) private var calendar
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var napConfirmTick = 0
     @State private var notificationsDenied = false
+
+    private let updates = VersionCheck.shared
 
     private var referenceNow: Date {
         calendar.isDateInToday(today) ? Date() : today
     }
-
-    @Environment(\.dynamicTypeSize) private var size
-    private let updates = VersionCheck.shared
 
     private var analysis: ReviewAnalysis? {
         guard let result = data.analysis,
@@ -47,30 +48,49 @@ struct TodayView: View {
         !data.allHealth.sleep.isEmpty || !data.allHealth.readings.isEmpty || !data.allHealth.workouts.isEmpty
     }
 
-    private var row: AnyLayout {
-        size >= .xxLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+    private var bentoRow: AnyLayout {
+        typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
     }
 
     var body: some View {
         let sleep = data.sleep(on: referenceNow, calendar: calendar)
+        let sleepSummary = SleepStageSummary.build(from: sleep)
         let result = analysis
         let loading = result == nil || (!data.hasLocalSnapshot && data.canReadHealth && !data.hasCompletedInitialLoad)
+
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(referenceNow, format: .dateTime.month().day().weekday(.wide))
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
+                FGPageHeader(
+                    title: "今天",
+                    subtitle: referenceNow.formatted(.dateTime.month().day().weekday(.wide))
+                ) {
+                    FGOrbButton(
+                        icon: "gearshape",
+                        showDot: updates.available,
+                        accessibilityLabel: updates.available ? "设置，有新版本可下载" : "设置",
+                        action: openStressSettings
+                    )
+                }
+
                 errorAlerts
+
                 summaryCard(result?.recent, loading: loading)
+
                 Group {
-                    if result?.recent.lastNight != nil || loading { sleepCard(result) }
-                    row {
+                    if result?.recent.lastNight != nil || loading {
+                        sleepCard(result, summary: sleepSummary)
+                    }
+
+                    bentoRow {
                         bodyCard(result)
                         weightCard(result)
                     }
+
                     stepsCard(result)
-                    if result?.recent.lastNight == nil && !loading { sleepCard(result) }
+
+                    if result?.recent.lastNight == nil && !loading {
+                        sleepCard(result, summary: sleepSummary)
+                    }
                 }
                 .redacted(reason: loading ? .placeholder : [])
                 .accessibilityHidden(loading)
@@ -82,36 +102,17 @@ struct TodayView: View {
                 if let nap = sleep.naps.first(where: { $0.status == .pending }) {
                     pendingNapBanner(nap)
                 }
-                daytimeStressCard()
-                if notificationsDenied { notificationDeniedBanner }
-                calibrationActiveBanner
-                if !loading { todayTimelinePreview(sleep) }
+                if notificationsDenied {
+                    notificationDeniedBanner
+                }
+
+                quietFooter
             }
             .padding(.horizontal, 16)
-            .padding(.top, 2)
-            .padding(.bottom, 36)
+            .padding(.top, 4)
+            .padding(.bottom, 28)
         }
         .background(FGSatinBackdrop())
-        .navigationTitle("今天")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { openQuickLog(.pressure) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("记录此刻感受")
-                Button(action: openStressSettings) {
-                    Image(systemName: "gearshape")
-                        .overlay(alignment: .topTrailing) {
-                            if updates.available {
-                                Circle().fill(.white)
-                                    .frame(width: 5, height: 5)
-                                    .overlay(Circle().stroke(FGTheme.cardStroke, lineWidth: 1))
-                                    .offset(x: 2, y: -1)
-                            }
-                        }
-                }
-                .accessibilityLabel(updates.available ? "设置，有新版本可下载" : "设置")
-            }
-        }
         .task { if !updates.checked { await updates.check() } }
         .task(id: scenePhase) {
             if scenePhase == .active { await checkNotificationPermission() }
@@ -120,159 +121,537 @@ struct TodayView: View {
         .refreshable { await reloadHealth() }
     }
 
+    // MARK: - Card 1: 近期状态 · 较上月 + 3 主观快记槽
+
     private func summaryCard(_ recent: RecentSummary?, loading: Bool) -> some View {
-        FGCard(padding: 18, cornerRadius: 26) {
-            VStack(alignment: .leading, spacing: 14) {
-                Button { openDay(referenceNow) } label: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        heading("近期状态 · 较上月")
-                        Text(recent?.headline ?? "记录还不够，暂时无法比较")
-                            .font(.title2.weight(.semibold))
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: 54, alignment: .topLeading)
-                        row {
-                            ForEach([ComparisonMetric.sleep, .hrv, .steps], id: \.self) { metric in
-                                let item = recent?.evidence.first { $0.comparison.metric == metric }
-                                stat(item?.title ?? metric.title, item?.text ?? "暂无对比")
-                            }
+        let items: [FGDeltaItem] = [ComparisonMetric.sleep, .hrv, .steps].map { metric in
+            let item = recent?.evidence.first { $0.comparison.metric == metric }
+            let tint: Color = item?.comparison.previous.difference == nil
+                ? FGTheme.inkTertiary
+                : (item?.comparison.previous.tint ?? FGTheme.brand)
+            return FGDeltaItem(
+                label: item?.title ?? metric.title,
+                value: item?.text ?? "暂无",
+                tint: tint
+            )
+        }
+
+        return FGCard(padding: 20, cornerRadius: 24) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center) {
+                    Text("近期状态 · 较上月")
+                        .font(.system(size: 12, weight: .medium))
+                        .tracking(0.2)
+                        .foregroundStyle(FGTheme.inkSecondary)
+                    Spacer()
+                    Button { openDay(referenceNow) } label: {
+                        HStack(spacing: 2) {
+                            Text("时间线")
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .semibold))
                         }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(FGTheme.inkSecondary)
                     }
+                    .buttonStyle(.plain)
+                }
+
+                Text(recent?.headline ?? "记录还不够，暂时无法比较")
+                    .font(.system(size: 22, weight: .bold))
+                    .tracking(-0.6)
+                    .lineSpacing(3)
+                    .foregroundStyle(FGTheme.brand)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 11)
                     .redacted(reason: loading ? .placeholder : [])
-                }
-                .buttonStyle(.plain)
-                .accessibilityHidden(loading)
-                .disabled(loading)
-                Divider()
-                row {
+
+                FGDeltaStrip(items: items, spread: true)
+                    .padding(.top, 11)
+                    .redacted(reason: loading ? .placeholder : [])
+
+                Rectangle()
+                    .fill(FGTheme.hairline)
+                    .frame(height: 0.5)
+                    .padding(.top, 14)
+                    .padding(.bottom, 13)
+
+                HStack(spacing: 8) {
                     ForEach(FeelingKind.allCases) { kind in
-                        let feeling = recent?.checkIns[kind]?.feeling
-                        let value = journalFailed ? "读取失败" : feeling?.descriptor.title ?? "未填写"
-                        Button { openQuickLog(kind) } label: {
-                            VStack(spacing: 5) {
-                                Text(kind == .pressure ? "压力" : kind.title)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                HStack(spacing: 3) {
-                                    if let feeling, kind == .mood, !journalFailed {
-                                        FGMoodGlyph(feeling: feeling).frame(width: 21, height: 21)
-                                    } else if feeling == nil {
-                                        Image(systemName: "plus").font(.caption)
-                                    }
-                                    Text(value).font(.subheadline.weight(.semibold))
-                                }
-                                .frame(minHeight: 22)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 62)
-                            .background(FGTheme.brandSoft, in: RoundedRectangle(cornerRadius: 14))
-                        }
-                        .buttonStyle(FGPressButtonStyle())
-                        .accessibilityLabel("\(kind.title)，\(value)，记录感受")
-                        .redacted(reason: recent == nil ? .placeholder : [])
-                        .accessibilityHidden(recent == nil)
+                        subjectiveSlot(kind: kind, entry: recent?.checkIns[kind])
+                            .redacted(reason: recent == nil ? .placeholder : [])
+                            .accessibilityHidden(recent == nil)
                     }
                 }
             }
         }
     }
 
-    private func heading(_ title: String) -> some View {
-        HStack {
-            Text(title).font(.subheadline.weight(.semibold))
-            Spacer(minLength: 2)
-            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-        }
-    }
+    private func subjectiveSlot(kind: FeelingKind, entry: FeelingEntry?) -> some View {
+        let feeling = entry?.feeling
+        let label = kind == .pressure ? "压力" : kind.title
+        let valueText = journalFailed ? "失败" : (feeling?.descriptor.title ?? "+ 记")
+        let isEmpty = feeling == nil && !journalFailed
 
-    private func stat(_ label: String, _ value: String) -> some View {
-        VStack(spacing: 5) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit()
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.72)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func comparisonBar(_ item: PeriodComparison?, sleep: Bool) -> some View {
-        VStack(spacing: 12) {
-            Divider()
-            row {
-                stat(sleep ? "本周夜均" : "本月日均", item?.valueText ?? "暂无记录")
-                stat(sleep ? "较上周" : "较上月", item.map { $0.changeText($0.previous) } ?? "暂无对比")
-                stat("较今年均", item.map { $0.changeText($0.secondary) } ?? "暂无对比")
+        return Button { openQuickLog(kind) } label: {
+            HStack(spacing: 4) {
+                Text(label)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(FGTheme.inkTertiary)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                HStack(spacing: 3) {
+                    if let feeling, kind == .mood, !journalFailed {
+                        FGMoodGlyph(feeling: feeling)
+                            .frame(width: 15, height: 15)
+                            .accessibilityHidden(true)
+                    }
+                    Text(valueText)
+                        .font(.system(size: 11.5, weight: isEmpty ? .medium : .semibold))
+                        .foregroundStyle(isEmpty ? FGTheme.inkTertiary : FGTheme.brand)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(FGRecess(cornerRadius: 12))
         }
+        .buttonStyle(FGPressButtonStyle(scale: 0.96))
+        .accessibilityLabel("\(kind.title)，\(feeling?.descriptor.title ?? "未记录")，轻点记录")
     }
 
-    private func sleepCard(_ result: ReviewAnalysis?) -> some View {
+    // MARK: - Card 2: 昨夜睡眠（有数据置顶，未戴表自然下沉）
+
+    private func sleepCard(_ result: ReviewAnalysis?, summary: SleepStageSummary?) -> some View {
         let night = result?.recent.lastNight
+        let comparison = result?.homeHealth.sleep
+
         return Button { openTrend(.sleep) } label: {
-            FGCard(padding: 16, cornerRadius: 24) {
-                VStack(alignment: .leading, spacing: 12) {
-                    heading("昨夜睡眠 · 近 7 夜")
-                    Text(night.map { DurationFormat.text($0.duration) } ?? "昨夜暂无记录")
-                        .font(.title.weight(.semibold)).monospacedDigit()
-                    Group {
-                        if let night {
-                            Text("深睡 \(night.deepPercent.map { "\($0)%" } ?? "未知") · 快速眼动 \(night.remPercent.map { "\($0)%" } ?? "未知")")
-                        } else {
-                            Text("仅统计主睡眠，不含午睡")
+            FGCard(padding: 20, cornerRadius: 24) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text("昨夜睡眠")
+                            .font(.system(size: 12, weight: .medium))
+                            .tracking(0.2)
+                            .foregroundStyle(FGTheme.inkSecondary)
+                        Spacer()
+                        if night != nil, let summary {
+                            Text("\(summary.start.formatted(.dateTime.hour().minute())) – \(summary.end.formatted(.dateTime.hour().minute()))")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(FGTheme.inkTertiary)
+                        } else if night == nil {
+                            Text("未戴表")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(FGTheme.inkTertiary)
                         }
                     }
-                    .font(.caption).foregroundStyle(.secondary)
-                    weekBars(result?.homeHealth.days ?? [], sleep: true)
-                    comparisonBar(result?.homeHealth.sleep, sleep: true)
+
+                    if let night {
+                        HStack(alignment: .bottom, spacing: 12) {
+                            FGDurationHero(duration: night.duration, size: 32)
+                            Spacer(minLength: 6)
+                            sleepStageMiniBar(deep: night.deepPercent, rem: night.remPercent)
+                        }
+                        .padding(.top, 12)
+                    } else {
+                        HStack(alignment: .bottom, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("昨夜未佩戴")
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .tracking(-0.4)
+                                    .foregroundStyle(FGTheme.inkSecondary)
+                                Text("不影响白天心率与状态记录")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(FGTheme.inkTertiary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                            Spacer(minLength: 4)
+                            compactWeekBars(result?.homeHealth.days ?? [], sleep: true, width: 118, height: 42)
+                        }
+                        .padding(.top, 12)
+                    }
+
+                    comparisonStrip(comparison, avgLabel: "本周均", prevLabel: "较上周")
                 }
             }
         }
         .buttonStyle(FGPressButtonStyle())
     }
+
+    private func sleepStageMiniBar(deep: Int?, rem: Int?) -> some View {
+        let deepVal = max(0, min(100, deep ?? 0))
+        let remVal = max(0, min(100 - deepVal, rem ?? 0))
+        let coreVal = max(0, 100 - deepVal - remVal)
+        let hasStages = deep != nil || rem != nil
+
+        return VStack(alignment: .trailing, spacing: 5) {
+            HStack(spacing: 8) {
+                Text("深睡 \(deep.map { "\($0)%" } ?? "–")")
+                Text("快速眼动 \(rem.map { "\($0)%" } ?? "–")")
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(FGTheme.inkTertiary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+
+            GeometryReader { geo in
+                let totalW = max(1, geo.size.width - 4)
+                HStack(spacing: 2) {
+                    if hasStages {
+                        if deepVal > 0 {
+                            Capsule().fill(FGTheme.sleepDeep)
+                                .frame(width: totalW * CGFloat(deepVal) / 100)
+                        }
+                        if coreVal > 0 {
+                            Capsule().fill(FGTheme.sleepCore)
+                                .frame(width: totalW * CGFloat(coreVal) / 100)
+                        }
+                        if remVal > 0 {
+                            Capsule().fill(FGTheme.sleepREM)
+                                .frame(width: totalW * CGFloat(remVal) / 100)
+                        }
+                    } else {
+                        Capsule().fill(FGTheme.barMid)
+                    }
+                }
+            }
+            .frame(height: 6)
+        }
+        .frame(width: 136)
+    }
+
+    // MARK: - Card 3: 双列对称 Bento（身体状态 + 体重）
+
+    private func bodyCard(_ result: ReviewAnalysis?) -> some View {
+        let summary = StressSummaryPresentation.build(
+            journal: stressJournal,
+            now: referenceNow,
+            calendar: calendar
+        )
+        let latestAssessment = summary.assessmentID.flatMap { id in
+            stressJournal.history.first { $0.id == id }
+        }
+        let pulse = stressJournal.history.reversed().lazy
+            .prefix { calendar.isDate($0.measured, inSameDayAs: referenceNow) }
+            .compactMap { assessment in
+                assessment.samples.last {
+                    $0.metric == .pulse && $0.context == .still &&
+                    $0.measured <= referenceNow && calendar.isDate($0.measured, inSameDayAs: referenceNow)
+                }
+            }.first
+
+        let hrv = result?.index.value(.hrv, on: referenceNow) ?? summary.hrvMS
+        let resting = result?.index.value(.restingHeartRate, on: referenceNow)
+        let displayPulse = pulse?.value ?? summary.pulseBPM
+        let displayTime = pulse?.measured ?? summary.measuredAt
+        let hrvDelta = result?.home[.hrv]?.previous
+
+        let pulseDiffText: String? = {
+            guard let bpm = displayPulse, let ref = latestAssessment?.pulseReference?.median else { return nil }
+            let diff = Int((bpm - ref).rounded())
+            if diff == 0 { return "和平时相近" }
+            return diff < 0 ? "↓ \(abs(diff)) 次/分" : "↑ \(diff) 次/分"
+        }()
+
+        let pulseDiffTint: Color = {
+            guard let bpm = displayPulse, let ref = latestAssessment?.pulseReference?.median else { return FGTheme.brand }
+            let diff = Int((bpm - ref).rounded())
+            if diff < 0 { return FGTheme.feelingGreen }
+            if diff > 4 { return FGTheme.feelingAmber }
+            return FGTheme.brand
+        }()
+
+        return FGCard(padding: 16, cornerRadius: 24) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("身体状态")
+                        .font(.system(size: 12, weight: .medium))
+                        .tracking(0.2)
+                        .foregroundStyle(FGTheme.inkSecondary)
+                    Spacer(minLength: 4)
+                    if let displayTime {
+                        Text(displayTime.formatted(.dateTime.hour().minute()))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(FGTheme.inkTertiary)
+                    }
+                }
+
+                Group {
+                    if let displayPulse {
+                        FGHeroNumber(number: String(format: "%.0f", displayPulse), unit: "次/分", size: 32)
+                    } else if let resting {
+                        FGHeroNumber(number: String(format: "%.0f", resting), unit: "次/分", size: 32)
+                    } else {
+                        Text("暂无")
+                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .foregroundStyle(FGTheme.inkSecondary)
+                    }
+                }
+                .padding(.top, 12)
+
+                VStack(spacing: 4.5) {
+                    if let pulseDiffText {
+                        FGBentoDeltaRow(label: "比平时", value: pulseDiffText, tint: pulseDiffTint)
+                    } else {
+                        FGBentoDeltaRow(
+                            label: "静息心率",
+                            value: resting.map { String(format: "%.0f 次/分", $0) } ?? "暂无",
+                            tint: resting == nil ? FGTheme.inkTertiary : FGTheme.brand
+                        )
+                    }
+                    FGBentoDeltaRow(
+                        label: "恢复力",
+                        value: hrv.map { String(format: "%.1f ms", $0) } ?? "暂无",
+                        tint: hrv == nil ? FGTheme.inkTertiary : (hrvDelta?.isImprovement == true ? FGTheme.feelingGreen : FGTheme.brand)
+                    )
+                }
+                .padding(.top, 10)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(FGTheme.hairline).frame(height: 0.5)
+                }
+                .padding(.top, 12)
+
+                Spacer(minLength: 12)
+
+                HStack {
+                    Button {
+                        openRelaxation(.breathing)
+                    } label: {
+                        FGGlassPillLabel(text: "1分钟呼吸", compact: true)
+                    }
+                    .buttonStyle(FGPressButtonStyle(scale: 0.94))
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        if let latestAssessment {
+                            openEvidence(latestAssessment)
+                        } else {
+                            openTrend(.pressure)
+                        }
+                    } label: {
+                        HStack(spacing: 2) {
+                            Text("说明")
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 9.5, weight: .semibold))
+                        }
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(FGTheme.inkTertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 162, alignment: .topLeading)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture {
+            if let latestAssessment {
+                openEvidence(latestAssessment)
+            } else {
+                openTrend(.pressure)
+            }
+        }
+    }
+
+    private func weightCard(_ result: ReviewAnalysis?) -> some View {
+        let reading = result?.recent.latestWeight
+        let item = result?.home[.weight]
+        let sparkPoints: [Double] = {
+            guard let lines = result?.weightLines[.month], let lastLine = lines.last else { return [] }
+            return lastLine.points.suffix(8).map(\.average)
+        }()
+
+        return Button { openTrend(.weight) } label: {
+            FGCard(padding: 16, cornerRadius: 24) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 4) {
+                        Text("体重")
+                            .font(.system(size: 12, weight: .medium))
+                            .tracking(0.2)
+                            .foregroundStyle(FGTheme.inkSecondary)
+                        Spacer(minLength: 2)
+                        Text(reading.map(weightSource) ?? "暂无称重")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(FGTheme.inkTertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+
+                    Group {
+                        if let reading {
+                            FGHeroNumber(number: String(format: "%.1f", reading.value), unit: "kg", size: 32)
+                        } else {
+                            Text("暂无")
+                                .font(.system(size: 26, weight: .bold, design: .rounded))
+                                .foregroundStyle(FGTheme.inkSecondary)
+                        }
+                    }
+                    .padding(.top, 12)
+
+                    VStack(spacing: 4.5) {
+                        FGBentoDeltaRow(
+                            label: "较上月",
+                            value: item.map { $0.changeText($0.previous) } ?? "暂无",
+                            tint: item?.previous.difference == nil ? FGTheme.inkTertiary : FGTheme.brand
+                        )
+                        FGBentoDeltaRow(
+                            label: "较今年",
+                            value: item.map { $0.changeText($0.secondary) } ?? "暂无",
+                            tint: item?.secondary.difference == nil ? FGTheme.inkTertiary : FGTheme.brand
+                        )
+                    }
+                    .padding(.top, 10)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(FGTheme.hairline).frame(height: 0.5)
+                    }
+                    .padding(.top, 12)
+
+                    Spacer(minLength: 12)
+
+                    weightSparkline(sparkPoints)
+                        .frame(height: 22)
+                }
+                .frame(maxWidth: .infinity, minHeight: 162, alignment: .topLeading)
+            }
+        }
+        .buttonStyle(FGPressButtonStyle())
+    }
+
+    private func weightSparkline(_ values: [Double]) -> some View {
+        Canvas { context, size in
+            guard values.count >= 2,
+                  let low = values.min(),
+                  let high = values.max() else {
+                var baseline = Path()
+                baseline.move(to: CGPoint(x: 2, y: size.height * 0.55))
+                baseline.addLine(to: CGPoint(x: size.width - 2, y: size.height * 0.55))
+                context.stroke(baseline, with: .color(FGTheme.hairlineStrong), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                return
+            }
+
+            let span = max(0.2, high - low)
+            let pts: [CGPoint] = values.enumerated().map { idx, val in
+                let x = 3 + (size.width - 8) * CGFloat(idx) / CGFloat(values.count - 1)
+                let norm = CGFloat((val - low) / span)
+                let y = 4 + (size.height - 8) * (1 - norm)
+                return CGPoint(x: x, y: y)
+            }
+
+            var path = Path()
+            path.move(to: pts[0])
+            for i in 1..<pts.count {
+                let prev = pts[i - 1]
+                let cur = pts[i]
+                let midX = (prev.x + cur.x) / 2
+                path.addCurve(to: cur, control1: CGPoint(x: midX, y: prev.y), control2: CGPoint(x: midX, y: cur.y))
+            }
+            context.stroke(path, with: .color(FGTheme.barHigh), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+
+            if let last = pts.last {
+                context.fill(Path(ellipseIn: CGRect(x: last.x - 2.8, y: last.y - 2.8, width: 5.6, height: 5.6)), with: .color(FGTheme.brand))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    // MARK: - Card 4: 今日步数 · 近 7 日
 
     private func stepsCard(_ result: ReviewAnalysis?) -> some View {
         let value = result?.homeHealth.days.last?.steps
+        let cutoffText: String = {
+            if let cutoff = data.snapshotDate, calendar.isDate(cutoff, inSameDayAs: referenceNow) {
+                return "截至 \(cutoff.formatted(.dateTime.hour().minute()))"
+            }
+            return "按完整日对照"
+        }()
+
         return Button { openTrend(.activity) } label: {
-            FGCard(padding: 16, cornerRadius: 24) {
-                VStack(alignment: .leading, spacing: 12) {
-                    heading("今日步数 · 近 7 日")
-                    Text(value.map { $0.formatted(.number.precision(.fractionLength(0))) + " 步" } ?? "暂无记录")
-                        .font(.title.weight(.semibold)).monospacedDigit()
-                    if let cutoff = data.snapshotDate, calendar.isDate(cutoff, inSameDayAs: referenceNow) {
-                        Text("截至 \(cutoff.formatted(.dateTime.hour().minute())) · 对比仅含完整日")
-                            .font(.caption).foregroundStyle(.secondary)
-                    } else {
-                        Text("对比仅含完整日").font(.caption).foregroundStyle(.secondary)
+            FGCard(padding: 20, cornerRadius: 24) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text("今日步数 · 近 7 日")
+                            .font(.system(size: 12, weight: .medium))
+                            .tracking(0.2)
+                            .foregroundStyle(FGTheme.inkSecondary)
+                        Spacer()
+                        Text(cutoffText)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(FGTheme.inkTertiary)
                     }
-                    weekBars(result?.homeHealth.days ?? [], sleep: false)
-                    comparisonBar(result?.home[.steps], sleep: false)
+
+                    HStack(alignment: .bottom, spacing: 12) {
+                        if let value {
+                            FGHeroNumber(
+                                number: value.formatted(.number.precision(.fractionLength(0))),
+                                unit: "步",
+                                size: 34
+                            )
+                        } else {
+                            Text("暂无记录")
+                                .font(.system(size: 24, weight: .bold, design: .rounded))
+                                .foregroundStyle(FGTheme.inkSecondary)
+                        }
+                        Spacer(minLength: 4)
+                        compactWeekBars(result?.homeHealth.days ?? [], sleep: false, width: 146, height: 52)
+                    }
+                    .padding(.top, 12)
+
+                    comparisonStrip(result?.home[.steps], avgLabel: "本月日均", prevLabel: "较上月")
                 }
             }
         }
         .buttonStyle(FGPressButtonStyle())
     }
 
-    private func weekBars(_ days: [HomeHealth.Day], sleep: Bool) -> some View {
+    private func compactWeekBars(_ days: [HomeHealth.Day], sleep: Bool, width: CGFloat, height: CGFloat) -> some View {
         let peak = max(1, days.compactMap { sleep ? $0.night : $0.steps }.max() ?? 0)
-        return HStack(alignment: .bottom, spacing: 6) {
+        let barAreaHeight = max(16, height - 15)
+
+        return HStack(alignment: .bottom, spacing: 5) {
             ForEach(days) { day in
                 let value = sleep ? day.night : day.steps
                 let ongoing = !sleep && calendar.isDate(day.id, inSameDayAs: referenceNow)
-                let bar = RoundedRectangle(cornerRadius: 5)
                 let weekday = ["日", "一", "二", "三", "四", "五", "六"][calendar.component(.weekday, from: day.id) - 1]
+                let ratio = value.map { max(0.14, min(1.0, CGFloat($0 / peak))) } ?? 0
+                let fill: Color = {
+                    guard let value else { return .clear }
+                    if ongoing { return .clear }
+                    let r = value / peak
+                    if r >= 0.80 { return FGTheme.barHigh }
+                    if r >= 0.45 { return FGTheme.barMid }
+                    return FGTheme.barLow
+                }()
+
                 VStack(spacing: 5) {
                     ZStack(alignment: .bottom) {
-                        bar.fill(FGTheme.brandSoft)
-                        if let value {
-                            bar.fill(FGTheme.brand.opacity(ongoing ? 0.3 : 0.72))
-                                .frame(height: max(2, 50 * CGFloat(value / peak)))
+                        Color.clear.frame(height: barAreaHeight)
+                        if value != nil {
+                            let h = max(4, barAreaHeight * ratio)
+                            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                .fill(fill)
+                                .overlay {
+                                    if ongoing {
+                                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                            .strokeBorder(FGTheme.inkSecondary, style: StrokeStyle(lineWidth: 1.2, dash: [2.5, 2]))
+                                    }
+                                }
+                                .frame(maxWidth: 12)
+                                .frame(height: h)
                         } else {
-                            Text("–").font(.caption2).foregroundStyle(.secondary)
+                            RoundedRectangle(cornerRadius: 1)
+                                .fill(FGTheme.inkTertiary)
+                                .frame(width: 7, height: 1.5)
+                                .padding(.bottom, 2)
                         }
-                        if ongoing { bar.strokeBorder(FGTheme.brand, style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
                     }
-                    .frame(width: 19, height: 50)
-                    Text(weekday).font(.caption2).foregroundStyle(.secondary)
+                    Text(weekday)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(ongoing ? FGTheme.brand : FGTheme.inkTertiary)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
@@ -280,69 +659,74 @@ struct TodayView: View {
                 .accessibilityValue(sleep ? DurationFormat.text(value) : value.map { "\(Int($0.rounded())) 步" } ?? "暂无记录")
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 70)
+        .frame(width: width, height: height)
     }
 
-    private func bodyCard(_ result: ReviewAnalysis?) -> some View {
-        let pulse = stressJournal.history.reversed().lazy
-            .prefix { calendar.isDate($0.measured, inSameDayAs: referenceNow) }
-            .compactMap { assessment in
-                assessment.samples.last { $0.metric == .pulse && $0.context == .still &&
-                    $0.measured <= referenceNow && calendar.isDate($0.measured, inSameDayAs: referenceNow) }
-            }.first
-        let hrv = result?.index.value(.hrv, on: referenceNow)
-        let resting = result?.index.value(.restingHeartRate, on: referenceNow)
-        return Button { openTrend(.pressure) } label: {
-            FGCard(padding: 14, cornerRadius: 22) {
-                VStack(alignment: .leading, spacing: 8) {
-                    heading("身体状态")
-                    Text(pulse.map { "静坐心率 · \($0.measured.formatted(.dateTime.hour().minute()))" } ?? "今日静坐心率")
-                        .font(.caption).foregroundStyle(.secondary)
-                    primaryValue(pulse.map { String(format: "%.0f 次/分", $0.value) })
-                    Divider()
-                    Text(hrv.map { String(format: "恢复力 %.1f ms", $0) } ?? "恢复力 暂无记录")
-                    Text(resting.map { String(format: "静息心率 %.0f 次/分", $0) } ?? "静息心率 暂无记录")
-                }
-                .font(.caption).monospacedDigit()
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-            }
-        }
-        .buttonStyle(FGPressButtonStyle())
-    }
+    private func comparisonStrip(_ comparison: PeriodComparison?, avgLabel: String, prevLabel: String) -> some View {
+        let avgText = FGCompactFormat.comparisonValue(comparison)
+        let prevText = comparison.map { $0.changeText($0.previous) } ?? "暂无"
+        let yearText = comparison.map { $0.changeText($0.secondary) } ?? "暂无"
 
-    private func weightCard(_ result: ReviewAnalysis?) -> some View {
-        let reading = result?.recent.latestWeight
-        let item = result?.home[.weight]
-        return Button { openTrend(.weight) } label: {
-            FGCard(padding: 14, cornerRadius: 22) {
-                VStack(alignment: .leading, spacing: 8) {
-                    heading("体重")
-                    Text(reading.map(weightSource) ?? "暂无称重")
-                        .font(.caption).foregroundStyle(.secondary)
-                    primaryValue(reading.map { String(format: "%.1f kg", $0.value) })
-                    Divider()
-                    Text("月均较上月 \(item.map { $0.changeText($0.previous) } ?? "暂无对比")")
-                    Text("较今年均 \(item.map { $0.changeText($0.secondary) } ?? "暂无对比")")
-                }
-                .font(.caption).monospacedDigit()
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-            }
-        }
-        .buttonStyle(FGPressButtonStyle())
-    }
+        let prevTint: Color = comparison?.previous.difference == nil
+            ? FGTheme.inkTertiary
+            : (comparison?.previous.tint ?? FGTheme.brand)
+        let yearTint: Color = comparison?.secondary.difference == nil
+            ? FGTheme.inkTertiary
+            : (comparison?.secondary.tint ?? FGTheme.brand)
 
-    private func primaryValue(_ text: String?) -> some View {
-        Text(text ?? "暂无记录").font(.title2.weight(.semibold))
-            .lineLimit(1).minimumScaleFactor(0.7)
+        return FGDeltaStrip(
+            items: [
+                FGDeltaItem(label: avgLabel, value: avgText, tint: comparison?.current.average == nil ? FGTheme.inkTertiary : FGTheme.brand),
+                FGDeltaItem(label: prevLabel, value: prevText, tint: prevTint),
+                FGDeltaItem(label: "较今年", value: yearText, tint: yearTint)
+            ],
+            topBordered: true,
+            spread: true
+        )
+        .padding(.top, 14)
     }
 
     private func weightSource(_ reading: HealthReading) -> String {
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: reading.date),
                                           to: calendar.startOfDay(for: referenceNow)).day ?? 0
-        let date = days == 0 ? "今天" : "\(days)天前"
+        let date = days == 0 ? "今日" : "\(days)天前"
         return reading.source.isEmpty ? date : "\(date) · \(reading.source)"
+    }
+
+    // MARK: - 静默底部导航脚与条件提示条
+
+    private var quietFooter: some View {
+        let cal = CalibrationPresentation.build(calibration: stressJournal.calibration, now: referenceNow, calendar: calendar)
+        let calText: String = {
+            if case .active(let day, let total) = cal.phase {
+                return "习惯校准 \(day)/\(total) 天"
+            }
+            return "习惯校准计划"
+        }()
+
+        return HStack(spacing: 14) {
+            Button(calText, action: openCalibration)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(FGTheme.inkTertiary)
+                .buttonStyle(.plain)
+
+            Text("·")
+                .font(.system(size: 11.5))
+                .foregroundStyle(FGTheme.inkTertiary)
+
+            Button(action: openWeeklyInsights) {
+                HStack(spacing: 2) {
+                    Text("看本周回顾")
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9.5, weight: .semibold))
+                }
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(FGTheme.inkSecondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
     }
 
     @ViewBuilder
@@ -353,7 +737,7 @@ struct TodayView: View {
             }
         }
         if stressRefreshFailed {
-            alertActionBanner(title: "日间压力记录刷新失败（已保留上次状态）", actionTitle: "重试") {
+            alertActionBanner(title: "日间心率记录刷新失败，已保留上次状态", actionTitle: "重试") {
                 Task { await reloadHealth() }
             }
         }
@@ -363,20 +747,22 @@ struct TodayView: View {
         if data.storageFailed {
             Text("部分本地资料暂时无法读取")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FGTheme.inkSecondary)
                 .padding(.horizontal, 4)
         }
     }
 
     private func alertActionBanner(title: String, actionTitle: String, action: @escaping () -> Void) -> some View {
         FGCard(padding: 14, cornerRadius: 20) {
-            HStack {
+            HStack(spacing: 10) {
                 Text(title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(FGTheme.inkSecondary)
                 Spacer()
-                Button(actionTitle, action: action)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(FGTheme.brand)
+                Button(action: action) {
+                    FGGlassPillLabel(text: actionTitle, active: true, compact: true)
+                }
+                .buttonStyle(FGPressButtonStyle())
             }
         }
     }
@@ -385,185 +771,73 @@ struct TodayView: View {
         FGCard(padding: 16, cornerRadius: 22) {
             HStack(spacing: 12) {
                 Image(systemName: "heart.fill")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(FGTheme.brand)
-                    .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(FGTheme.brandSoft))
+                    .frame(width: 34, height: 34)
+                    .background(FGRecess(cornerRadius: 11))
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("连接苹果健康")
                         .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FGTheme.brand)
                     Text("只读睡眠、体重、活动与心脏指标")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FGTheme.inkSecondary)
                 }
                 Spacer()
-                Button("连接") {
+                Button {
                     Task { await authorizeHealth() }
+                } label: {
+                    Text("连接")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FGTheme.onBrand)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(FGTheme.brand))
                 }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(FGTheme.onBrand)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(FGTheme.brand))
+                .buttonStyle(FGPressButtonStyle())
             }
         }
     }
 
     private func pendingNapBanner(_ nap: Nap) -> some View {
         let minutes = max(1, Int(nap.end.timeIntervalSince(nap.start) / 60))
-        return HStack(spacing: 12) {
-            Image(systemName: "moon.zzz.fill")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(FGTheme.feelingAmber)
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(FGTheme.feelingAmber.opacity(0.14)))
+        return FGCard(padding: 16, cornerRadius: 22) {
+            HStack(spacing: 12) {
+                Image(systemName: "moon.zzz.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(FGTheme.feelingAmber)
+                    .frame(width: 34, height: 34)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(FGTheme.feelingAmber.opacity(0.14))
+                    )
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("待确认午睡 · \(minutes) 分钟")
-                    .font(.subheadline.weight(.semibold))
-                Text("\(nap.start.formatted(.dateTime.hour().minute()))–\(nap.end.formatted(.dateTime.hour().minute())) · 确认后计入全天睡眠")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("确认") {
-                napConfirmTick += 1
-                withAnimation(reduceMotion ? nil : FGMotion.standard) {
-                    confirmNap(nap)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("待确认午睡 · \(minutes) 分钟")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FGTheme.brand)
+                    Text("\(nap.start.formatted(.dateTime.hour().minute()))–\(nap.end.formatted(.dateTime.hour().minute())) · 确认后计入全天睡眠")
+                        .font(.caption)
+                        .foregroundStyle(FGTheme.inkSecondary)
                 }
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(FGTheme.onBrand)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Capsule().fill(FGTheme.brand))
-            .buttonStyle(FGPressButtonStyle())
-        }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(FGTheme.surface))
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(FGTheme.feelingAmber.opacity(0.35), lineWidth: 0.8)
-        )
-    }
-
-    private func daytimeStressCard() -> some View {
-        let summary = StressSummaryPresentation.build(
-            journal: stressJournal,
-            now: referenceNow,
-            calendar: calendar
-        )
-        let latestAssessment = summary.assessmentID.flatMap { id in
-            stressJournal.history.first { $0.id == id }
-        }
-        let tint = FGTheme.color(for: summary.badge)
-
-        return FGCard(padding: 18, cornerRadius: 24) {
-            VStack(alignment: .leading, spacing: 12) {
-                // 上半区：生理估算 / 可核实记录 / 数据状态
+                Spacer()
                 Button {
-                    if let latestAssessment {
-                        openEvidence(latestAssessment)
-                    } else {
-                        openTrend(.pressure)
+                    napConfirmTick += 1
+                    withAnimation(reduceMotion ? nil : FGMotion.standard) {
+                        confirmNap(nap)
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
-                            Image(systemName: summary.badge.symbolName)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(tint)
-                            Text("日间压力 · 生理记录")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(tint)
-                            Spacer()
-                            if let measured = summary.measuredAt {
-                                Text(summary.isHistorical
-                                     ? "历史 · \(measured.formatted(.dateTime.month().day().hour().minute()))"
-                                     : measured.formatted(.dateTime.hour().minute()))
-                                    .font(.caption2.weight(.medium))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(summary.badge.title)
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            if let bpm = summary.pulseBPM {
-                                Text("\(Int(bpm.rounded())) 次/分")
-                                    .font(.subheadline.weight(.semibold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(FGTheme.cardiacRose)
-                            }
-                            if let hrv = summary.hrvMS {
-                                Text("HRV \(Int(hrv.rounded())) ms")
-                                    .font(.caption.weight(.medium))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(latestAssessment == nil ? "趋势 ›" : "依据 ›")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(FGTheme.brand)
-                        }
-
-                        Text(summary.badge.summary)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.leading)
-
-                        if let note = summary.correctionText, !note.isEmpty {
-                            Text("已补充情境：\(note)")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(FGTheme.brand)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    Text("确认")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FGTheme.onBrand)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(FGTheme.brand))
                 }
-                .buttonStyle(.plain)
-
-                Divider().opacity(0.45)
-
-                // 底部动作条
-                row {
-                    stressActionChip(title: "1分钟呼吸", icon: "wind", emphasized: true) {
-                        openRelaxation(.breathing)
-                    }
-                    stressActionChip(title: "主动测压", icon: "applewatch.radiowaves.left.and.right", emphasized: false) {
-                        openMeasurement()
-                    }
-                    if let latestAssessment {
-                        stressActionChip(title: "纠正情境", icon: "text.badge.plus", emphasized: false) {
-                            openEvidence(latestAssessment)
-                        }
-                    }
-                }
+                .buttonStyle(FGPressButtonStyle())
             }
         }
-    }
-
-    private func stressActionChip(title: String, icon: String, emphasized: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.caption2.weight(.semibold))
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(emphasized ? FGTheme.onBrand : Color.primary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(emphasized ? FGTheme.brand : FGTheme.surfaceSubtle)
-            )
-        }
-        .buttonStyle(FGPressButtonStyle())
     }
 
     private var notificationDeniedBanner: some View {
@@ -576,15 +850,15 @@ struct TodayView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("系统通知未开启")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text("提醒暂不可用，但不影响查看记录、快记与随时放松")
+                            .foregroundStyle(FGTheme.brand)
+                        Text("提醒暂不可用，不影响记录、回顾与随时呼吸")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(FGTheme.inkSecondary)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(FGTheme.inkTertiary)
                 }
             }
         }
@@ -595,186 +869,5 @@ struct TodayView: View {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         notificationsDenied = settings.authorizationStatus == .denied
     }
-
-    @ViewBuilder
-    private var calibrationActiveBanner: some View {
-        let cal = CalibrationPresentation.build(calibration: stressJournal.calibration, now: referenceNow, calendar: calendar)
-        if case .active(let day, let total) = cal.phase {
-            Button(action: openCalibration) {
-                FGCard(padding: 14, cornerRadius: 20) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(FGTheme.brand)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("习惯校准计划 · 第 \(day)/\(total) 天")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            Text("已作答 \(cal.answered) 次 · 有效配对 \(cal.paired) 次")
-                                .font(.caption2)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-            }
-            .buttonStyle(FGPressButtonStyle())
-        }
-    }
-
-    private func todayTimelinePreview(_ sleep: SleepDay) -> some View {
-        let events = TimelineEvent.buildDay(
-            referenceNow,
-            sleep: sleep,
-            health: data.allHealth,
-            entries: entries,
-            calendar: calendar,
-            dayIndex: data.dayIndex,
-            stressAssessments: stressJournal.history,
-            stressCorrections: stressJournal.corrections,
-            relaxations: Array(stressJournal.relaxations.values)
-        )
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("今日时间线")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("情绪趋势") { openTrend(.mood) }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(FGTheme.brand)
-                Button("全部记录 ›") { openDay(referenceNow) }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(FGTheme.brand)
-            }
-            .padding(.horizontal, 4)
-            .padding(.top, 4)
-
-            if events.isEmpty {
-                FGCard(padding: 18, cornerRadius: 22) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("今天还没有记录")
-                                .font(.subheadline.weight(.semibold))
-                            Text("写下第一条感受。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                }
-            } else {
-                Button { openDay(referenceNow) } label: {
-                    FGCard(padding: 16, cornerRadius: 22) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            ForEach(Array(events.prefix(3).enumerated()), id: \.element.id) { idx, event in
-                                HStack(alignment: .top, spacing: 11) {
-                                    Text(event.occurredAt, format: .dateTime.hour().minute())
-                                        .font(.caption.weight(.medium))
-                                        .monospacedDigit()
-                                        .foregroundStyle(.secondary)
-                                        .fixedSize()
-
-                                    DualTrackNode(track: event.track, accent: accentColor(for: event))
-                                        .padding(.top, 3)
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(previewTitle(for: event))
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.primary)
-                                        Text(previewSubtitle(for: event))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                    }
-                                    Spacer()
-                                }
-                                if idx < min(events.count, 3) - 1 {
-                                    Divider().opacity(0.45).padding(.leading, 56)
-                                }
-                            }
-                        }
-                    }
-                }
-                .buttonStyle(FGPressButtonStyle())
-            }
-        }
-    }
-
-    private func accentColor(for event: TimelineEvent) -> Color {
-        switch event.payload {
-        case .sleepSummary, .nap:
-            return FGTheme.sleepCore
-        case .feeling:
-            return FGTheme.feelingCoral
-        case .reading(let reading):
-            return (reading.metric == .hrv || reading.metric == .restingHeartRate || reading.metric == .heartRate)
-                ? FGTheme.cardiacRose : FGTheme.brand
-        case .cardiacSummary:
-            return FGTheme.cardiacRose
-        case .workout:
-            return FGTheme.feelingGreen
-        case .stressAssessment(let row, _):
-            if let tier = row.publishedTier { return FGTheme.color(for: tier) }
-            return FGTheme.moodCalm
-        case .relaxation:
-            return FGTheme.brand
-        }
-    }
-
-    private func previewTitle(for event: TimelineEvent) -> String {
-        switch event.payload {
-        case .sleepSummary(let duration, _):
-            return "昨夜睡眠 · \(DurationFormat.text(duration))"
-        case .nap(let nap):
-            return "\(nap.status == .pending ? "待确认午睡" : "午睡") · \(DurationFormat.text(nap.end.timeIntervalSince(nap.start)))"
-        case .feeling(let entry):
-            return "\(entry.allDay == true ? "全天心情" : entry.feeling.descriptor.kind.title) · \(entry.feeling.descriptor.title)"
-        case .reading(let reading):
-            return "\(reading.metric.title) · \(reading.value.formatted(.number.precision(.fractionLength(0...2)))) \(reading.metric.unit)"
-        case .cardiacSummary(let summary):
-            let minText = Int(summary.minValue.rounded())
-            let maxText = Int(summary.maxValue.rounded())
-            return "\(summary.metric.title) · \(minText)–\(maxText) \(summary.metric.unit)"
-        case .workout(let workout):
-            return "\(workout.title) · \(DurationFormat.text(workout.duration))"
-        case .stressAssessment(let row, _):
-            let ev = StressEvidencePresentation.build(assessment: row, correction: nil, now: referenceNow, calendar: calendar)
-            return "日间生理 · \(ev.badge.title)"
-        case .relaxation(let item):
-            return "\(item.kind.userTitle) · \(item.completed ? "已完成" : "中途退出")"
-        }
-    }
-
-    private func previewSubtitle(for event: TimelineEvent) -> String {
-        switch event.payload {
-        case .sleepSummary(_, let summary):
-            return summary.sourceLabel
-        case .nap(let nap):
-            return nap.source
-        case .feeling(let entry):
-            let note = entry.note.trimmingCharacters(in: .whitespacesAndNewlines)
-            return note.isEmpty ? entry.source.title : "\(entry.source.title) · \(note)"
-        case .reading(let reading):
-            return reading.source
-        case .cardiacSummary(let summary):
-            return "均值 \(Int(summary.average.rounded())) \(summary.metric.unit) · \(summary.source)"
-        case .workout(let workout):
-            return workout.source
-        case .stressAssessment(let row, let correction):
-            let ev = StressEvidencePresentation.build(assessment: row, correction: correction, now: referenceNow, calendar: calendar)
-            if let correction, !correction.isEmpty {
-                return "\(ev.pulseValueText) · \(correction)"
-            }
-            return "心率 \(ev.pulseValueText) · HRV \(ev.hrvValueText)"
-        case .relaxation(let item):
-            return item.feedback.map { "主观反馈：\($0.userTitle)" } ?? "未填写主观反馈"
-        }
-    }
 }
-
 #endif

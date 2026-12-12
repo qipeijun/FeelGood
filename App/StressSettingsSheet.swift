@@ -55,8 +55,12 @@ struct StressSettingsSheet: View {
                     UpdateSettingsSection()
                 }
                 if failed {
-                    Text("未能保存首次设置。可暂时关闭，下次再试。").font(.footnote)
+                    Text("未能保存首次设置。可暂时关闭，下次再试。")
+                        .font(.footnote)
+                        .foregroundStyle(FGTheme.feelingAmber)
                     Button("暂时关闭") { dismiss() }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FGTheme.inkSecondary)
                 }
             }
         } footer: {
@@ -134,8 +138,13 @@ struct StressSettingsSheet: View {
                     Text("尚未开启静默观察")
                 }
                 Text("压力估算和主动关怀仍在验证，不会发送高压提醒。本人自评和放松练习不受影响。")
-                    .foregroundStyle(.secondary)
-                Button("管理本机观察") { studying = true }
+                    .font(.caption)
+                    .foregroundStyle(FGTheme.inkSecondary)
+                Button { studying = true } label: {
+                    FGGlassPillLabel(text: "管理本机观察", active: true, compact: true)
+                }
+                .buttonStyle(FGPressButtonStyle(scale: 0.95))
+                .padding(.top, 2)
             }
             .font(.subheadline)
         }
