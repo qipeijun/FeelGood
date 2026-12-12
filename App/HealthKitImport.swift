@@ -21,32 +21,46 @@ final class HealthKitImport: @unchecked Sendable {
         try await store.requestAuthorization(toShare: [], read: Set(types.map { $0 as HKObjectType }))
     }
 
-    func observeChanges(_ invalidate: @escaping @Sendable (Bool) -> Void) {
-        lock.lock()
-        guard observers.isEmpty else {
-            lock.unlock()
-            return
-        }
-        let created = types.map { type in
-            let affectsStress = type == sleepType || type == workoutType ||
-                type == HKQuantityType(.heartRate) || type == HKQuantityType(.heartRateVariabilitySDNN)
-            let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
-                defer { completion() }
-                if let error {
-                    Diagnostics.failure("健康数据监听失败", batch: UUID(), error: error)
-                    return
-                }
-                invalidate(affectsStress)
-            }
-            store.execute(query)
-            return query
-        }
-        observers = created
-        lock.unlock()
+    /// HealthKit 的完成块只转交一次，由主线程在本轮更新结束后调用。
+    struct Delivery: @unchecked Sendable {
+        let finish: () -> Void
     }
 
+    func observeChanges(_ invalidate: @escaping @Sendable (Bool, Delivery) -> Void,
+                        registration: @escaping @Sendable (String, Bool) -> Void) {
+        lock.lock()
+        if observers.isEmpty {
+            observers = types.map { type in
+                let affectsStress = type == sleepType || type == workoutType ||
+                    type == HKQuantityType(.heartRate) || type == HKQuantityType(.heartRateVariabilitySDNN)
+                let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
+                    if let error {
+                        Diagnostics.failure("健康数据监听失败", batch: UUID(), error: error)
+                        registration(type.identifier, false)
+                        completion()
+                        return
+                    }
+                    invalidate(affectsStress, Delivery(finish: completion))
+                }
+                store.execute(query)
+                return query
+            }
+        }
+        lock.unlock()
+        for type in types {
+            store.enableBackgroundDelivery(for: type, frequency: .immediate) { enabled, error in
+                if let error {
+                    Diagnostics.failure("健康后台投递注册失败", batch: UUID(), error: error)
+                }
+                registration(type.identifier, enabled && error == nil)
+            }
+        }
+    }
+
+
     /// 并发在后台加载窗口内健康记录：各维度独立容错（单项失败不连坐丢弃睡眠等其他数据）；心率与步数采用系统级按日统计。
-    func load(from start: Date, to end: Date, calendar: Calendar) async throws -> HealthReview {
+    func load(from start: Date, to end: Date, calendar: Calendar,
+              previous: HealthDataQuality, observer: Bool) async -> HealthDataQuality {
         let batch = UUID()
         Diagnostics.event("健康数据读取开始", batch: batch)
         let sampleStart = calendar.date(byAdding: .day, value: -1, to: start) ?? start
@@ -76,20 +90,23 @@ final class HealthKitImport: @unchecked Sendable {
             try await self.quantitySamples(.hrv, start: sampleStart, end: end)
         }
 
+        async let lastSteps = resilient(batch: batch, label: "最近步数") {
+            try await self.quantitySamples(.steps, start: start, end: end, latestOnly: true)
+        }
+        async let lastHeart = resilient(batch: batch, label: "最近心率") {
+            try await self.quantitySamples(.heartRate, start: start, end: end, latestOnly: true)
+        }
         let results = await (
             sleepTask, workoutsTask, stepsTask, heartRateTask,
-            weightTask, bodyFatTask, restingHRTask, hrvTask
+            weightTask, bodyFatTask, restingHRTask, hrvTask, lastSteps, lastHeart
         )
-
-        let succeeded = [
-            results.0.succeeded, results.1.succeeded, results.2.succeeded, results.3.succeeded,
-            results.4.succeeded, results.5.succeeded, results.6.succeeded, results.7.succeeded
-        ].contains(true)
-
-        if !succeeded, let firstError = results.0.error ?? results.2.error ?? results.4.error {
-            Diagnostics.failure("健康数据全部读取失败", batch: batch, error: firstError)
-            throw firstError
-        }
+        let success: [HealthItem: Bool] = [
+            .sleep: results.0.succeeded, .workouts: results.1.succeeded,
+            .metric(.steps): results.2.succeeded && results.8.succeeded,
+            .metric(.heartRate): results.3.succeeded && results.9.succeeded,
+            .metric(.weight): results.4.succeeded, .metric(.bodyFat): results.5.succeeded,
+            .metric(.restingHeartRate): results.6.succeeded, .metric(.hrv): results.7.succeeded
+        ]
 
         let sleep = results.0.value
         let workouts = results.1.value
@@ -103,21 +120,24 @@ final class HealthKitImport: @unchecked Sendable {
         let review = HealthReview(sleep: sleep, readings: readings, workouts: workouts)
         Diagnostics.event("健康数据读取完成", batch: batch, count: review.sleep.count + review.readings.count + review.workouts.count)
         Diagnostics.event("健康数据排除无效或重复项", batch: batch, count: readings.count + workouts.count - review.readings.count - review.workouts.count)
-        return review
+        return previous.refreshing(review, failed: Set(success.filter { !$0.value }.keys),
+                                   start: start, at: Date(), observer: observer,
+                                   samples: results.8.value + results.9.value)
     }
 
     private func resilient<T: Sendable>(
         batch: UUID,
         label: String,
         operation: () async throws -> [T]
-    ) async -> (value: [T], succeeded: Bool, error: Error?) {
+    ) async -> (value: [T], succeeded: Bool) {
         do {
-            return (try await operation(), true, nil)
+            return (try await operation(), true)
         } catch {
             Diagnostics.failure("健康维度读取降级（\(label)）", batch: batch, error: error)
-            return ([], false, error)
+            return ([], false)
         }
     }
+
 
     private func sleepSamples(start: Date, end: Date) async throws -> [SleepSample] {
         try await samples(HKCategoryType(.sleepAnalysis), start: start, end: end) { samples in
@@ -131,19 +151,23 @@ final class HealthKitImport: @unchecked Sendable {
         }
     }
 
-    private func quantitySamples(_ metric: HealthMetric, start: Date, end: Date) async throws -> [HealthReading] {
+    private func quantitySamples(_ metric: HealthMetric, start: Date, end: Date,
+                                 latestOnly: Bool = false) async throws -> [HealthReading] {
         let type = HKQuantityType(metric.identifier)
-        return try await samples(type, start: start, end: end) { samples in
+        return try await samples(type, start: start, end: end, latestOnly: latestOnly) { samples in
             samples.compactMap { ($0 as? HKQuantitySample)?.reading(metric) }
         }
     }
 
     private func samples<T: Sendable>(
-        _ type: HKSampleType, start: Date, end: Date, map: @escaping @Sendable ([HKSample]) -> T
+        _ type: HKSampleType, start: Date, end: Date, latestOnly: Bool = false,
+        map: @escaping @Sendable ([HKSample]) -> T
     ) async throws -> T {
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
         return try await withCheckedThrowingContinuation { continuation in
-            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) {
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: latestOnly ? 1 : HKObjectQueryNoLimit,
+                                      sortDescriptors: latestOnly ? [sort] : nil) {
                 _, samples, error in
                 if let error {
                     continuation.resume(throwing: error)
@@ -259,7 +283,8 @@ private extension HKSample {
     }
 
     var reviewSourceKey: String {
-        [sourceRevision.source.bundleIdentifier, sourceRevision.productType].compactMap { $0 }.joined(separator: "|")
+        [sourceRevision.source.bundleIdentifier, sourceRevision.productType, device?.localIdentifier]
+            .compactMap { $0 }.joined(separator: "|")
     }
 }
 

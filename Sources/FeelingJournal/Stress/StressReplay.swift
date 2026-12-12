@@ -106,8 +106,22 @@ public struct StressAssessment: Identifiable, Codable, Sendable, Equatable {
         return .steady
     }
 
-    /// 正式展示须另行完成独立验证；不得用候选值填充此字段。
-    public var publishedTier: StressTier? { nil }
+    public static let researchVersion = "replay-v1"
+    // 旧日志缺少版本时保持 nil，不继承本次安装的放行资格。
+    public internal(set) var modelVersion: String? = Self.researchVersion
+
+    public var releaseScope: StressReleaseScope? {
+        guard let model, modelVersion == Self.researchVersion else { return nil }
+        return .init(source: source, model: model, context: .still, version: Self.researchVersion)
+    }
+
+    func tier(using gate: StressReleaseGate) -> StressTier? {
+        guard let releaseScope, gate.allowsDisplay(releaseScope) else { return nil }
+        return candidate
+    }
+
+    /// 每次读取重新核对组合，避免撤销后沿用缓存的档位。
+    public var publishedTier: StressTier? { tier(using: .production) }
 }
 
 private func median(_ values: [Double]) -> Double {

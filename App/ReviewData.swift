@@ -10,7 +10,14 @@ final class ReviewData {
     private let healthKit = HealthKitImport()
     private let napFile: LocalFile<[Nap]>
     private let readingFile: LocalFile<[HealthReading]>
-    private let snapshotFile: LocalFile<HealthSnapshotCache>
+    private let snapshotFile: LocalFile<HealthDataQuality>
+    private(set) var quality = HealthDataQuality()
+    private(set) var authorizationFailed = false
+    private(set) var backgroundRegistration: [String: Bool] = [:]
+    @ObservationIgnored var onStressChange: (@MainActor () async -> Void)?
+    private var pendingObserver = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var deliveries: [HealthKitImport.Delivery] = []
 
     private(set) var health = HealthReview()
     /// 缓存合并后的全量健康视图（只在数据真实变更时重建一次，绝不在 body 中重建）。
@@ -24,19 +31,21 @@ final class ReviewData {
     private(set) var hasCompletedInitialLoad = false
     private(set) var healthFailed = false
     private(set) var storageFailed = false
+    private var waitingForProtectedData = false
 
     private var pendingStart: Date?
     private(set) var revision = 0
     private(set) var analysis: ReviewAnalysis?
 
-    func analyze(entries: [FeelingEntry], calendar: Calendar, trendDate: Date, reportDate: Date) async {
+    func analyze(entries: [FeelingEntry], assessments: [StressAssessment], calendar: Calendar,
+                 trendDate: Date, reportDate: Date) async {
         let inputRevision = revision
         let health = allHealth
         let naps = self.naps
         let now = Date()
         let result = await Task.detached(priority: .userInitiated) {
             ReviewAnalysis(health: health, naps: naps, entries: entries, calendar: calendar,
-                           now: now, trendDate: trendDate, reportDate: reportDate)
+                           now: now, trendDate: trendDate, reportDate: reportDate, assessments: assessments)
         }.value
         guard !Task.isCancelled, inputRevision == revision else { return }
         analysis = result
@@ -46,7 +55,6 @@ final class ReviewData {
     private(set) var snapshotDate: Date?
     private var observerDirty = false
     private var stressDirty = false
-    private(set) var stressInvalidation = 0
     private var observerDebounceTask: Task<Void, Never>?
 
     var canReadHealth: Bool { healthKit.isAvailable }
@@ -55,26 +63,37 @@ final class ReviewData {
         napFile = LocalFile(directory.appending(path: "naps.json"))
         readingFile = LocalFile(directory.appending(path: "measurements.json"))
         snapshotFile = LocalFile(directory.appending(path: "health-snapshot-cache.json"), protected: true)
+        restore(calendar: .current)
+    }
+
+    private func restore(calendar: Calendar) {
+        waitingForProtectedData = false
         do {
             naps = try napFile.load() ?? []
             manual = try readingFile.load() ?? []
+            if quality.cache.loadedStart == nil, let stored = try snapshotFile.load() {
+                quality = stored
+                health = stored.cache.review
+                snapshotDate = stored.cache.savedAt
+                loadedStart = stored.cache.loadedStart
+                healthFailed = !stored.failed.isEmpty
+                hasLocalSnapshot = !health.sleep.isEmpty || !health.readings.isEmpty || !health.workouts.isEmpty
+            }
+            storageFailed = false
         } catch {
             storageFailed = true
+            // 锁屏时不能将未读出的历史当成空快照覆盖；损坏的缓存仍可由健康数据重建。
+            waitingForProtectedData = (error as? CocoaError)?.code == .fileReadNoPermission
             Diagnostics.failure("本地回顾资料读取失败", batch: UUID(), error: error)
         }
-        // 读取本机保护的健康聚合快照以实现零跳动冷启动；损坏时静默降级等待 HealthKit 覆盖。
-        if let cached = try? snapshotFile.load() {
-            health = cached.review
-            snapshotDate = cached.savedAt
-            loadedStart = cached.loadedStart
-            hasLocalSnapshot = !cached.sleep.isEmpty || !cached.readings.isEmpty || !cached.workouts.isEmpty
-        }
-        rebuildLocalIndexes(calendar: .current)
+        rebuildLocalIndexes(calendar: calendar)
     }
 
-    /// 按需刷新：已覆盖日期窗口且在冷却期内无 HealthKit 变更时零查询；前台切回可传 shorter cooldown 避免漏掉刚同步的手表睡眠。
-    func refresh(around date: Date, calendar: Calendar, force: Bool = false, cooldownSeconds: TimeInterval = 300) async {
-        guard canReadHealth else {
+    /// 已覆盖日期窗口且在冷却期内无变更时跳过查询；前台补查可强制刷新。
+    func refresh(around date: Date, calendar: Calendar, force: Bool = false,
+                 cooldownSeconds: TimeInterval = 300, observer: Bool = false) async {
+        if storageFailed && !loading { restore(calendar: calendar) }
+        guard canReadHealth, !waitingForProtectedData else {
             hasCompletedInitialLoad = true
             return
         }
@@ -89,12 +108,17 @@ final class ReviewData {
         var targetStart = min(loadedStart ?? requiredStart, requiredStart)
         guard !loading else {
             pendingStart = min(pendingStart ?? targetStart, targetStart)
+            pendingObserver = pendingObserver || observer
+            await withCheckedContinuation { waiters.append($0) }
             return
         }
         loading = true
+        pendingObserver = observer
         defer {
             loading = false
             hasCompletedInitialLoad = true
+            for waiter in waiters { waiter.resume() }
+            waiters.removeAll()
         }
 
         repeat {
@@ -103,9 +127,15 @@ final class ReviewData {
             observerDirty = false
             let hk = healthKit
             let cacheStore = snapshotFile
-            do {
-                let cutoff = Date()
-                let loaded = try await hk.load(from: targetStart, to: cutoff, calendar: calendar)
+            let fromObserver = pendingObserver
+            pendingObserver = false
+            let updated = await hk.load(from: targetStart, to: Date(), calendar: calendar,
+                                        previous: quality, observer: fromObserver)
+            quality = updated
+            healthFailed = !updated.failed.isEmpty
+            lastLoadedAt = healthFailed ? nil : updated.cache.savedAt
+            if updated.failed.count < HealthItem.all.count {
+                let loaded = updated.cache.review
                 let currentManual = manual
                 let currentNaps = naps
                 // 在后台线程完成合并去重、睡眠区间索引与按日哈希索引，主线程只做原子赋值。
@@ -131,18 +161,18 @@ final class ReviewData {
                     rebuildLocalIndexes(calendar: calendar)
                 }
                 loadedStart = targetStart
-                lastLoadedAt = Date()
-                snapshotDate = cutoff
+                snapshotDate = updated.cache.savedAt
                 hasLocalSnapshot = !loaded.sleep.isEmpty || !loaded.readings.isEmpty || !loaded.workouts.isEmpty
-                healthFailed = false
-
-                // 后台低优先级异步落盘最新加密快照，绝不阻塞主线程与动画帧。
-                let snapshot = HealthSnapshotCache(review: loaded, loadedStart: targetStart, savedAt: cutoff)
-                Task.detached(priority: .utility) {
-                    try? cacheStore.save(snapshot)
-                }
+            }
+            // 等待原子落盘再结束观察回调，避免旧任务晚写覆盖新快照。
+            guard updated.cache.loadedStart != nil else { continue }
+            do {
+                try await Task.detached(priority: .utility) {
+                    try cacheStore.save(updated)
+                }.value
             } catch {
-                healthFailed = true
+                storageFailed = true
+                Diagnostics.failure("健康快照保存失败", batch: UUID(), error: error)
             }
         } while pendingStart != nil
     }
@@ -150,9 +180,11 @@ final class ReviewData {
     func authorize(calendar: Calendar) async {
         do {
             try await healthKit.requestReadAccess()
+            authorizationFailed = false
             observe(calendar: calendar)
             await refresh(around: Date(), calendar: calendar, force: true)
         } catch {
+            authorizationFailed = true
             Diagnostics.failure("健康读取授权请求失败", batch: UUID(), error: error)
             healthFailed = true
         }
@@ -160,23 +192,29 @@ final class ReviewData {
 
     func observe(calendar: Calendar) {
         guard canReadHealth else { return }
-        healthKit.observeChanges { [weak self] affectsStress in
+        healthKit.observeChanges { [weak self] affectsStress, delivery in
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self else { delivery.finish(); return }
+                self.deliveries.append(delivery)
                 self.observerDirty = true
                 self.stressDirty = self.stressDirty || affectsStress
-                // 合并 2 秒内多路 HealthKit 变更通知，避免启动或同步时的并发重载风暴与耗电。
-                self.observerDebounceTask?.cancel()
-                self.observerDebounceTask = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(2))
-                    guard !Task.isCancelled, let self else { return }
-                    if self.stressDirty {
+                guard self.observerDebounceTask == nil else { return }
+                self.observerDebounceTask = Task {
+                    while !self.deliveries.isEmpty {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        let batch = self.deliveries
+                        self.deliveries.removeAll()
+                        let needsStress = self.stressDirty
                         self.stressDirty = false
-                        self.stressInvalidation += 1
+                        await self.refresh(around: Date(), calendar: calendar, force: true, observer: true)
+                        if needsStress { await self.onStressChange?() }
+                        for update in batch { update.finish() }
                     }
-                    await self.refresh(around: Date(), calendar: calendar, force: true)
+                    self.observerDebounceTask = nil
                 }
             }
+        } registration: { [weak self] identifier, enabled in
+            Task { @MainActor [weak self] in self?.backgroundRegistration[identifier] = enabled }
         }
     }
 

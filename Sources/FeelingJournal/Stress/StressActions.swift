@@ -57,7 +57,7 @@ public struct StressAlertPolicy: Sendable {
 
 /// 单一判定端按采样顺序处理。只留研究事件，不调度正式通知。
 public struct StressAlertTracker: Codable, Sendable {
-    public enum Decision: Sendable {
+    public enum Decision: String, Codable, Sendable {
         case disabled // 未授权或已关闭
         case stale // 过期或补传
         case duplicate // 重复窗口或连续事件已提醒
@@ -102,6 +102,33 @@ public struct StressAlertTracker: Codable, Sendable {
         handled = true
         lastCandidate = now
         return .silentCandidate
+    }
+}
+
+/// 创建练习时固定标识，结束重试和补充反馈沿用同一条记录。
+public struct CarePractice: Sendable {
+    public let id = UUID()
+    public let kind: Relaxation.Kind
+    public let start: Date
+
+    public init(kind: Relaxation.Kind, start: Date) {
+        self.kind = kind
+        self.start = start
+    }
+
+    public func finish(at end: Date, completed: Bool, feedback: Relaxation.Feedback? = nil) -> Relaxation {
+        Relaxation(id: id, kind: kind, start: start, end: end, completed: completed, feedback: feedback)
+    }
+}
+
+public extension StressJournal {
+    /// 持久化成功后才更新内存，失败可用原记录重试。
+    mutating func save(_ practice: Relaxation, persist: (StressJournal) throws -> Void) rethrows {
+        var updated = self
+        updated.record(practice)
+        guard updated.revision != revision else { return }
+        try persist(updated)
+        self = updated
     }
 }
 

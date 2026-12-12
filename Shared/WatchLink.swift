@@ -51,9 +51,13 @@ final class WatchLink: NSObject, WCSessionDelegate {
         }
     }
 
-    private func saveStress(_ update: (inout StressSync) -> Void) throws {
+    func loadStressIfNeeded() throws {
         restoreStress()
         guard stressReady else { throw CocoaError(.fileReadUnknown) }
+    }
+
+    private func saveStress(_ update: (inout StressSync) -> Void) throws {
+        try loadStressIfNeeded()
         var next = stress
         update(&next)
         try stressFile.save(next)
@@ -70,15 +74,16 @@ final class WatchLink: NSObject, WCSessionDelegate {
     private var stressRequest: UUID?
 
     func refreshStress(calendar: Calendar, recovery: TimeInterval) async throws {
-        restoreStress()
+        try loadStressIfNeeded()
         let request = UUID()
         stressRequest = request
         let now = Date()
         let first = calendar.date(byAdding: .day, value: -27, to: calendar.startOfDay(for: now))!
         let interval = DateInterval(start: first, end: now)
         let practices = stress.journal.relaxations.values.map { DateInterval(start: $0.start, end: $0.end) }
+        let studyRecovery = stress.journal.observation?.policy.recovery
         let input = try await StressHealthKit().read(interval: interval, calendar: calendar,
-                                                     recovery: recovery, practices: practices)
+                                                     recovery: studyRecovery ?? recovery, practices: practices)
         try Task.checkCancellation()
         guard request == stressRequest else { return }
         let computed = await Task.detached(priority: .utility) { [journal = stress.journal] in

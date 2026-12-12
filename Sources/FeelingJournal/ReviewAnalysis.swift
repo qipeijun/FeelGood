@@ -17,9 +17,16 @@ public struct ReviewAnalysis: Sendable {
     public let weekReview: WeeklyPressureReview
     public let weeklyRhythm: [WeeklyRhythmDay]
     public let annual: AnnualSummary
+    public let narrative: HealthNarrative
 
     public init(health: HealthReview, naps: [Nap], entries: [FeelingEntry], calendar: Calendar,
-         now: Date, trendDate: Date, reportDate: Date) {
+         now: Date, trendDate: Date, reportDate: Date, assessments: [StressAssessment] = []) {
+        let entries = PeriodComparisonIndex.currentEntries(entries, now: now)
+        let naps = naps.filter { $0.end <= now }
+        let health = HealthReview(sleep: health.sleep.filter { $0.end <= now },
+                                  readings: health.readings.filter { $0.date <= now || ($0.metric == .heartRate &&
+                                      $0.sourceKey == "apple-health-hr-daily" && calendar.isDate($0.date, inSameDayAs: now)) },
+                                  workouts: health.workouts.filter { $0.end <= now })
         let source = PeriodComparisonIndex(health: health, entries: entries, naps: naps, now: now, calendar: calendar)
         func comparisons(_ period: ComparisonPeriod, _ date: Date) -> Comparisons {
             Dictionary(uniqueKeysWithValues: ComparisonMetric.allCases.map {
@@ -44,13 +51,16 @@ public struct ReviewAnalysis: Sendable {
                   .year: comparisons(.year, reportDate)]
         monthly = MonthlySummary(index: source, containing: reportDate)
         let sleep = SleepReview(samples: health.sleep, naps: naps)
+        let daily = HealthDayIndex(health: health, calendar: calendar)
+        narrative = HealthNarrative(index: source, daily: daily, sleep: sleep, entries: entries,
+                                    reportDate: reportDate, assessments: assessments)
         let review = WeeklyPressureReview(containing: reportDate, calendar: calendar, entries: entries) {
             sleep.day($0, calendar: calendar).mainDuration
         }
         weekReview = review
         weeklyRhythm = WeeklyRhythmDay.buildWeek(
             days: review.days, sleepOn: { sleep.day($0, calendar: calendar) },
-            dayIndex: HealthDayIndex(health: health, calendar: calendar), entries: entries, calendar: calendar
+            dayIndex: daily, entries: entries, calendar: calendar
         )
         annual = AnnualSummary(index: source, containing: reportDate)
     }

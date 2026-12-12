@@ -2,6 +2,7 @@ import Foundation
 
 /// 仅保存本机历史及独立的人为记录，原始健康数据以系统重新查询为准。
 public struct StressJournal: Codable, Sendable {
+    public var care: CareLedger?
     public private(set) var history: [StressAssessment] = []
     public private(set) var corrections: [Date: String] = [:]
     public private(set) var relaxations: [UUID: Relaxation] = [:]
@@ -39,7 +40,19 @@ public struct StressJournal: Codable, Sendable {
         return result
     }
 
-    public mutating func ingest(_ input: StressInput, interval: DateInterval, calendar: Calendar) {
+    public private(set) var observation: StressObservation?
+
+    public mutating func startObservation(consented: Bool, at start: Date, policy: StressStudyPolicy) {
+        guard consented, observation == nil, start >= refreshed ?? .distantPast else { return }
+        observation = StressObservation(start: start, policy: policy)
+    }
+
+    public mutating func withdrawObservation() {
+        observation = nil
+    }
+
+    public mutating func ingest(_ input: StressInput, interval: DateInterval, calendar: Calendar,
+                                clock: () -> Date = { Date() }) {
         guard input.received >= refreshed ?? .distantPast else { return }
         let begin = calendar.date(byAdding: .day, value: -28, to: calendar.startOfDay(for: interval.start))!
         let earliest = calendar.date(byAdding: .day, value: -56, to: input.received)!
@@ -55,6 +68,9 @@ public struct StressJournal: Codable, Sendable {
         }
         firstSeen = seen
         replace(readings, interval: interval, now: input.received, calendar: calendar)
+        if observation?.policy.recovery == input.recovery, refreshed == input.received {
+            observation?.refresh(history, at: clock())
+        }
     }
 
     /// 完整读取成功后全量替换健康快照。输入须含此前 28 天参照，不用空数组代替查询失败。
@@ -74,6 +90,9 @@ public struct StressJournal: Codable, Sendable {
     public mutating func mergeReadings(from computed: Self) {
         guard let updatedAt = computed.refreshed, updatedAt >= (refreshed ?? .distantPast) else { return }
         firstSeen = computed.firstSeen
+        if observation?.id == computed.observation?.id {
+            observation = computed.observation
+        }
         refreshed = updatedAt
         applyHistory(computed.history, previous: Dictionary(uniqueKeysWithValues: history.map { ($0.id, $0) }))
     }

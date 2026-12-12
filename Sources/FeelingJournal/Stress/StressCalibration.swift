@@ -22,15 +22,20 @@ public struct StressCalibration: Codable, Sendable, Identifiable {
         public let date: Date
         public let expires: Date
         public fileprivate(set) var status: Status
+        public fileprivate(set) var deliveredAt: Date?
+        public fileprivate(set) var respondedAt: Date?
     }
 
     public let id: UUID
     public let start: Date
     public let end: Date
     public let pairingWindow: TimeInterval
+    public let weekdays: Set<Int>?
+    public let minutes: Range<Int>?
     private let sameAssessmentWindow: Bool?
     public private(set) var exited: Date?
     public private(set) var invitations: [Invitation] = []
+    public private(set) var scheduledOnPhone: Set<UUID>?
     public private(set) var pairs: [UUID: StressModel] = [:]
     public private(set) var reasons: [UUID: Missing] = [:]
     /// 离线答复按作答时刻裁剪，只保留核验需要的原样本与参照日期，不保存事后计算的分位。
@@ -62,6 +67,7 @@ public struct StressCalibration: Codable, Sendable, Identifiable {
         }
     }
     private var pairedEvidence: [UUID: Evidence] = [:]
+    func pairedSource(_ id: UUID) -> String? { pairedEvidence[id]?.samples.first?.source }
     fileprivate var candidates: [Date: Date] = [:]
     fileprivate var unsuitableEvents: Set<Date> = []
 
@@ -78,20 +84,40 @@ public struct StressCalibration: Codable, Sendable, Identifiable {
 
     /// 工作时段由调用端按本地日历提供；保存首次排定的随机时间，重启不重新抽取。
     public init(start: Date, calendar: Calendar, workHours: Range<Int>, pairingWindow: TimeInterval? = nil) {
+        let valid = workHours.lowerBound >= 0 && workHours.upperBound <= 24 && !workHours.isEmpty
+        self.init(start: start, calendar: calendar, weekdays: nil,
+                  minutes: valid ? workHours.lowerBound * 60..<workHours.upperBound * 60 : 0..<0,
+                  pairingWindow: pairingWindow)
+    }
+
+    /// 手机独立计划。星期沿用 Calendar.weekday（1 为周日），时段为本地当天分钟数，右端不含。
+    public init?(consented: Bool, start: Date, calendar: Calendar, weekdays: Set<Int>, minutes: Range<Int>) {
+        guard consented, !weekdays.isEmpty, weekdays.isSubset(of: 1...7),
+              !minutes.isEmpty, minutes.lowerBound >= 0, minutes.upperBound <= 1440 else { return nil }
+        self.init(start: start, calendar: calendar, weekdays: weekdays, minutes: minutes, pairingWindow: nil)
+    }
+
+    private init(start: Date, calendar: Calendar, weekdays: Set<Int>?, minutes: Range<Int>, pairingWindow: TimeInterval?) {
         id = UUID()
+        self.weekdays = weekdays
+        self.minutes = minutes
         // 未指定独立配对时限时，只在已有研究评估窗内配对。旧计划和显式 0 保持原义。
         sameAssessmentWindow = pairingWindow == nil
         self.pairingWindow = pairingWindow ?? StressReplay.seconds
         self.start = start
         let first = calendar.startOfDay(for: start)
         end = calendar.date(byAdding: .day, value: 14, to: first)!
-        guard workHours.lowerBound >= 0, workHours.upperBound <= 24, !workHours.isEmpty else { return }
+        guard !minutes.isEmpty else { return }
+        func boundary(_ minute: Int, on date: Date) -> Date? {
+            if minute == 1440 { return calendar.date(byAdding: .day, value: 1, to: date) }
+            return calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: date)
+        }
         for day in 0..<14 {
             guard let date = calendar.date(byAdding: .day, value: day, to: first),
-                  !calendar.isDateInWeekend(date),
-                  let open = calendar.date(bySettingHour: workHours.lowerBound, minute: 0, second: 0, of: date),
-                  let close = calendar.date(byAdding: .hour, value: workHours.count, to: open) else { continue }
-            let begin = max(open, start)
+                  weekdays?.contains(calendar.component(.weekday, from: date)) ?? !calendar.isDateInWeekend(date),
+                  let open = boundary(minutes.lowerBound, on: date),
+                  let close = boundary(minutes.upperBound, on: date) else { continue }
+            let begin = max(open, Date(timeIntervalSince1970: start.timeIntervalSince1970.rounded(.up)))
             let duration = Int(close.timeIntervalSince(begin))
             guard duration > 0 else { continue }
             let count = duration < 3600 ? 1 : Int.random(in: 1...2)
@@ -106,8 +132,23 @@ public struct StressCalibration: Codable, Sendable, Identifiable {
 
     public func isActive(at time: Date) -> Bool { exited == nil && time >= start && time < end }
 
+    /// 仅返回手机计划，避免为旧手表计划重复安排通知。
+    public func phoneRequests(at time: Date, enabled: Bool, isQuiet: (Date) -> Bool) -> [Invitation] {
+        guard weekdays != nil, enabled, isActive(at: time) else { return [] }
+        return invitations.filter { $0.status == .planned && $0.date > time && !isQuiet($0.date) }
+    }
+
+    /// 系统接受排程不等于触达。保留已到点的排程痕迹，避免将清空通知中心误判为未投递。
+    public mutating func updatePhoneSchedule(_ ids: Set<UUID>, at time: Date) {
+        guard weekdays != nil else { return }
+        let previous = scheduledOnPhone ?? []
+        scheduledOnPhone = Set(invitations.compactMap {
+            ids.contains($0.id) || ($0.date <= time && previous.contains($0.id)) ? $0.id : nil
+        })
+    }
+
     func prompts(at time: Date) -> [WatchStressSnapshot.Prompt] {
-        guard isActive(at: time) else { return [] }
+        guard weekdays == nil, isActive(at: time) else { return [] }
         return invitations.compactMap { invite in
             guard invite.expires > time else { return nil }
             let delivered: Date?
@@ -128,6 +169,7 @@ public struct StressCalibration: Codable, Sendable, Identifiable {
         guard isActive(at: time), let i = invitations.firstIndex(where: { $0.id == id }),
               invitations[i].status == .planned, invitations[i].date <= time else { return }
         invitations[i].status = permitted && time < invitations[i].expires ? .delivered(time) : .missed
+        if case .delivered = invitations[i].status { invitations[i].deliveredAt = time }
     }
 
     /// nil 代表主动略过；仅选作答时已经到达且有效的同窗证据。
@@ -139,6 +181,7 @@ public struct StressCalibration: Codable, Sendable, Identifiable {
               time >= sent, time < invitations[i].expires else { return false }
         guard let value else {
             invitations[i].status = .skipped
+            invitations[i].respondedAt = time
             return true
         }
         guard value.descriptor.kind == .pressure else { return false }
@@ -157,6 +200,7 @@ public struct StressCalibration: Codable, Sendable, Identifiable {
         reasons[id] = reason
         let evidence = reason == nil ? row : nil
         invitations[i].status = .replied(value, time, evidence?.id)
+        invitations[i].respondedAt = time
         pairs[id] = evidence?.model
         pairedEvidence[id] = evidence
         return true
@@ -195,13 +239,14 @@ public struct CalibrationReport: Sendable {
     public let reportedUnsuitable: Int
     public private(set) var delivered = 0
     public private(set) var undelivered = 0
+    public private(set) var unknown = 0
     public private(set) var skipped = 0
     public private(set) var answered = 0
     public private(set) var ignored = 0
     public private(set) var reasons: [StressCalibration.Missing: Int] = [:]
     public private(set) var coverage: [StressModel: Int] = [:]
     public private(set) var distribution: [StressModel: [Feeling: Int]] = [:]
-    public var pending: Int { planned - delivered - undelivered }
+    public var pending: Int { planned - delivered - undelivered - unknown }
     public var paired: Int { distribution.values.reduce(0) { $0 + $1.values.reduce(0, +) } }
     public var unpaired: Int { answered - paired }
 
@@ -214,7 +259,15 @@ public struct CalibrationReport: Sendable {
         for invite in period.invitations {
             let expired = time.map { $0 >= invite.expires || period.exited != nil } ?? false
             switch invite.status {
-            case .planned: if expired { undelivered += 1 }
+            case .planned:
+                if expired {
+                    if period.scheduledOnPhone?.contains(invite.id) == true,
+                       (period.exited ?? period.end) >= invite.date {
+                        unknown += 1
+                    } else {
+                        undelivered += 1
+                    }
+                }
             case .missed: undelivered += 1
             case .delivered:
                 delivered += 1

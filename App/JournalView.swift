@@ -11,6 +11,7 @@ struct JournalView: View {
 
     @Environment(\.calendar) private var calendar
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(PhoneSetupService.self) private var phone
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var tab: Tab = .today
@@ -31,6 +32,7 @@ struct JournalView: View {
 
     private struct AnalysisInput: Equatable {
         let entries: [FeelingEntry]
+        let assessments: [StressAssessment]
         let calendar: Calendar
         let today: Date
         let revision: Int
@@ -222,12 +224,23 @@ struct JournalView: View {
         .task {
             reloadJournal()
             watch.activate()
+            data.onStressChange = { [weak watch] in
+                guard let watch else { return }
+                do {
+                    try await watch.refreshStress(calendar: .current, recovery: StressUIConfig.provisionalRecovery)
+                } catch {
+                    Diagnostics.failure("后台压力观察刷新失败", batch: UUID(), error: error)
+                }
+            }
             data.observe(calendar: calendar)
+            await phone.refresh()
             await reloadHealth(force: false)
         }
-        .task(id: AnalysisInput(entries: entries, calendar: calendar, today: currentDayAnchor,
+        .task(id: AnalysisInput(entries: entries, assessments: watch.stress.journal.history,
+                                calendar: calendar, today: currentDayAnchor,
                                 revision: data.revision, trendDate: trendAnchorDate, reportDate: reportDate)) {
-            await data.analyze(entries: entries, calendar: calendar, trendDate: trendAnchorDate, reportDate: reportDate)
+            await data.analyze(entries: entries, assessments: watch.stress.journal.history,
+                               calendar: calendar, trendDate: trendAnchorDate, reportDate: reportDate)
         }
         .task(id: trendAnchorDate) { await data.refresh(around: trendAnchorDate, calendar: calendar, force: false) }
         .task(id: reportDate) { await data.refresh(around: reportDate, calendar: calendar, force: false) }
@@ -238,9 +251,6 @@ struct JournalView: View {
             await updateRevision(input)
         }
         .onChange(of: watch.revision) { _, _ in reloadJournal() }
-        .onChange(of: data.stressInvalidation) { _, _ in
-            Task { await refreshStressOnly() }
-        }
         .onChange(of: watchTotal) { _, _ in publishSleep() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -252,7 +262,10 @@ struct JournalView: View {
                 }
                 watch.retry()
                 reloadJournal()
-                Task { await reloadHealth(force: false, cooldownSeconds: 60) }
+                Task {
+                    await phone.refresh()
+                    await reloadHealth(force: true)
+                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
@@ -355,7 +368,8 @@ struct JournalView: View {
                     try watch.updateStress { journal in
                         journal.calibration?.exit(at: Date())
                     }
-                    presentToast("已退出习惯校准计划并同步手表", icon: "checkmark.circle.fill")
+                    presentToast("已在本机退出习惯校准计划", icon: "checkmark.circle.fill")
+                    Task { await phone.refresh() }
                 }
             )
         }
@@ -406,7 +420,7 @@ struct JournalView: View {
             NapEditor(date: date) { start, end in
                 try data.saveNap(Nap(start: start, end: end, source: "本人补记", status: .confirmed))
                 publishSleep()
-                presentToast("已补记午睡并同步手表", icon: "moon.zzz.fill")
+                presentToast("已在本机补记午睡", icon: "moon.zzz.fill")
             }
         case .measurement(let date):
             MeasurementEditor(date: calendar.isDateInToday(date) ? Date() : date) { reading in

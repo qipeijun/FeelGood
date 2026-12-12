@@ -3,6 +3,12 @@ name: 手动打包 iPhone
 on:
   workflow_dispatch:
     inputs:
+      package_mode:
+        description: 安装内容（仅影响未签名 IPA，不修改原工程）
+        type: choice
+        options: [iphone, paired]
+        default: iphone
+        required: true
       version:
         description: 版本号（例如 0.2.0，留空沿用所选分支的工程版本）
         required: false
@@ -58,6 +64,8 @@ jobs:
 
       - name: 打包并核对 IPA
         id: ipa
+        env:
+          MODE: ${{ inputs.package_mode }}
         run: |
           app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/FeelGood.app"
           plist="$app/Info.plist"
@@ -66,13 +74,28 @@ jobs:
           executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
           test -x "$app/$executable"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$plist")" = iPhoneOS
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = com.qipeijun.feelgood
+          test -n "$(/usr/libexec/PlistBuddy -c 'Print NSHealthShareUsageDescription' "$plist")"
+          test "$build" = "$((GITHUB_RUN_NUMBER + 1))"
           name="FeelGood-$version-$build-unsigned"
-          cd "$RUNNER_TEMP"
+          cd "$(mktemp -d "$RUNNER_TEMP/pack.XXXXXXXX")"
           mkdir -p Payload
           ditto "$app" Payload/FeelGood.app
-          ditto -c -k --norsrc --keepParent Payload "$name.ipa"
-          unzip -tq "$name.ipa"
-          unzip -Z1 "$name.ipa" "Payload/FeelGood.app/$executable"
+          case "$MODE" in
+            iphone)
+              if [[ -d Payload/FeelGood.app/Watch ]]; then
+                mv Payload/FeelGood.app/Watch ./Watch
+              fi
+              test "$(find Payload -name '*.app' -type d | wc -l)" -eq 1
+              ;;
+            paired) test -d "Payload/FeelGood.app/Watch/FeelGood Watch.app" ;;
+            *) exit 1 ;;
+          esac
+          ipa="$RUNNER_TEMP/$name.ipa"
+          ditto -c -k --norsrc --keepParent Payload "$ipa"
+          unzip -tq "$ipa"
+          unzip -Z1 "$ipa" "Payload/FeelGood.app/$executable"
+          if [[ "$MODE" == iphone ]] && unzip -Z1 "$ipa" 'Payload/FeelGood.app/Watch/*'; then exit 1; fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
@@ -91,12 +114,14 @@ jobs:
           VERSION: ${{ steps.ipa.outputs.version }}
           BUILD: ${{ steps.ipa.outputs.build }}
           NAME: ${{ steps.ipa.outputs.name }}
+          MODE: ${{ inputs.package_mode }}
           CHANGES: ${{ inputs.changes }}
         run: |
           tag="v$VERSION-build.$BUILD"
           title="FeelGood ${VERSION}（构建 ${BUILD}）"
           notes="$RUNNER_TEMP/release-notes.md"
           {
+            if [[ "$MODE" == iphone ]]; then printf '仅 iPhone，不内嵌手表应用。\n\n'; else printf 'iPhone 与手表双端包。\n\n'; fi
             printf '## 本次更新\n\n%s\n\n' "$CHANGES"
             printf '版本号：%s  ·  构建号：%s  ·  对应提交：%s\n\n' "$VERSION" "$BUILD" "$GITHUB_SHA"
             printf '从下方 Assets 下载未签名的 iPhone IPA，用全能签签名后安装。\n'

@@ -4,10 +4,12 @@ import Foundation
 public struct StressInput: Sendable {
     public let samples: [StressSample]
     public let received: Date
+    let recovery: TimeInterval
 
     public init(readings: [StressSample], received: Date, workouts: [DateInterval],
                 sleep: [DateInterval], practices: [DateInterval], recovery: TimeInterval) {
         self.received = received
+        self.recovery = recovery
         samples = readings.filter { $0.measured <= received }.map { sample in
             let date = sample.measured
             func overlaps(_ interval: DateInterval) -> Bool { interval.start <= date && date < interval.end }
