@@ -65,9 +65,15 @@ private struct MetricReading: View {
 
 /// 订正只展示变化日期；点开后重新读取当日记录，不保存旧版说明。
 struct ReportEvidenceSection: View {
+    struct Baseline {
+        let start: Date
+        let narrative: HealthNarrative
+    }
+
     let snapshot: ReviewAnalysis?
     let date: Date
     let period: ComparisonPeriod
+    @Binding var baselines: [ComparisonPeriod: Baseline]
     let select: (Date) -> Void
 
     private struct Request: Equatable {
@@ -81,7 +87,6 @@ struct ReportEvidenceSection: View {
         let changed: [Date]
     }
 
-    @State private var previous: HealthNarrative?
     @State private var loaded: Request?
     @State private var evidence: Evidence?
 
@@ -115,9 +120,13 @@ struct ReportEvidenceSection: View {
             }
         }
         .task(id: request) {
-            guard let snapshot, snapshot.reportDate == date else { return }
+            guard let snapshot, snapshot.reportDate == date,
+                  let start = snapshot.report[period]?[.sleep]?.current.days.lowerBound else { return }
             let narrative = snapshot.narrative
-            let baseline = loaded?.date == date ? previous : nil
+            if baselines[period]?.start != start {
+                baselines[period] = Baseline(start: start, narrative: narrative)
+            }
+            let baseline = baselines[period]?.narrative
             let scope = period
             let result = await Task.detached(priority: .utility) {
                 Evidence(weight: narrative.body(.weight, period: scope),
@@ -126,7 +135,6 @@ struct ReportEvidenceSection: View {
             }.value
             guard !Task.isCancelled else { return }
             evidence = result
-            previous = narrative
             loaded = request
         }
     }

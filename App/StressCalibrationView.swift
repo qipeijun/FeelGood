@@ -194,8 +194,13 @@ struct StressCalibrationView: View {
                         perform { try await phone.save(setup) }
                     }))
                     .disabled(!phone.permission.fullyAllowed && !setup.care.enabled.contains(.calibration))
-                    Text("安静时段 \(clock(quietStart)) 至 \(clock(quietEnd))")
-                        .font(.caption).foregroundStyle(.secondary)
+                    if let start = setup.care.quietStartMinute, let end = setup.care.quietEndMinute {
+                        Text("安静时段 \(clock(start)) 至 \(clock(end))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("尚未设置安静时段，邀请已暂停。请在通知与关怀中设置。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }

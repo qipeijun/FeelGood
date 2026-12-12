@@ -38,6 +38,8 @@ struct InsightsView: View {
     @State private var sharing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var navTick = 0
+    // 切换日报时子视图会销毁，周报与月报各保留一个自然周期的订正基线。
+    @State private var reportBaselines: [ComparisonPeriod: ReportEvidenceSection.Baseline] = [:]
 
     private var periodInterval: DateInterval? {
         var cal = calendar
@@ -98,7 +100,8 @@ struct InsightsView: View {
                     }
                     if period == .week || period == .month {
                         ReportEvidenceSection(snapshot: data.analysis, date: reportDate,
-                                              period: period == .week ? .week : .month, select: openDay)
+                                              period: period == .week ? .week : .month,
+                                              baselines: $reportBaselines, select: openDay)
                             .id(period)
                     }
                 }

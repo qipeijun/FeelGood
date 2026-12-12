@@ -42,6 +42,7 @@ struct JournalView: View {
 
     @State private var sheet: Editor?
     @State private var introducing = false
+    @State private var openedInvitation = false
     @State private var deletion: Deletion?
     @State private var entries: [FeelingEntry] = []
     @State private var journalFailed = false
@@ -227,7 +228,7 @@ struct JournalView: View {
             watch.activate()
             await phone.refresh()
             if let setup = phone.setup, !journalFailed, !data.storageFailed, sheet == nil,
-               phone.pendingCalibration == nil,
+               !openedInvitation, phone.pendingCalibration == nil,
                setup.showIntroduction(existingRecords: !entries.isEmpty || !data.naps.isEmpty ||
                     !data.manual.isEmpty || data.hasLocalSnapshot || watch.stress.journal.calibration != nil) {
                 introducing = true
@@ -337,6 +338,7 @@ struct JournalView: View {
 
     private func openPendingCalibration() {
         guard phone.pendingCalibration != nil, sheet == nil else { return }
+        openedInvitation = true
         phone.pendingCalibration = nil
         openInsightTopic(.calibration)
     }

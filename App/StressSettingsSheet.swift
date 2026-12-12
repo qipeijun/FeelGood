@@ -16,6 +16,7 @@ struct StressSettingsSheet: View {
     @State private var section: Section?
     @State private var failed = false
     @State private var saving = false
+    @State private var studying = false
 
     private enum Section: String, Identifiable {
         case health = "苹果健康" // 只读连接、来源和数据质量
@@ -60,6 +61,9 @@ struct StressSettingsSheet: View {
             }
         } footer: {
             FGSheetPrimaryButton(title: introducing ? "先去记录" : "完成", isDisabled: saving) { finish() }
+        }
+        .sheet(isPresented: $studying) {
+            ObservationSheet(journal: journal)
         }
         .sheet(item: $section) { destination in
             switch destination {
@@ -131,6 +135,7 @@ struct StressSettingsSheet: View {
                 }
                 Text("压力估算和主动关怀仍在验证，不会发送高压提醒。本人自评和放松练习不受影响。")
                     .foregroundStyle(.secondary)
+                Button("管理本机观察") { studying = true }
             }
             .font(.subheadline)
         }
@@ -152,6 +157,119 @@ struct StressSettingsSheet: View {
             }
             dismiss()
             if calibrate { onOpenCalibration() }
+        }
+    }
+}
+
+private struct ObservationSheet: View {
+    let journal: StressJournal
+    @Environment(PhoneSetupService.self) private var phone
+    @State private var version = ""
+    @State private var freshness = ""
+    @State private var cooldown = ""
+    @State private var consecutive = ""
+    @State private var recovery = ""
+    @State private var consent = false
+    @State private var working = false
+    @State private var confirm = false
+    @State private var message: String?
+
+    private var policy: StressStudyPolicy? {
+        guard let age = Int(freshness), let pause = Int(cooldown),
+              let windows = Int(consecutive), let rest = Int(recovery) else { return nil }
+        return StressStudyPolicy(version: version, freshness: Double(age) * 60, cooldown: Double(pause) * 60,
+                                 consecutive: windows, recovery: Double(rest) * 60)
+    }
+
+    var body: some View {
+        FGSheetContainer(title: "本机静默观察", preventDismiss: working) {
+            VStack(alignment: .leading, spacing: 14) {
+                if let study = journal.observation {
+                    Text("方案 \(study.policy.version) · \(study.modelVersion)").font(.headline)
+                    if let last = study.lastRun {
+                        Text("上次判断 \(last.formatted())")
+                    } else {
+                        Text("尚未进行判断")
+                    }
+                    if study.observedSources.isEmpty { Text("暂无可核对的测量窗口") }
+                    ForEach(study.observedSources, id: \.self) { source in
+                        FGCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(source).font(.headline)
+                                model("心率与 HRV", study.summary(source: source, model: .combined, calibration: journal.calibration))
+                                model("仅静坐心率", study.summary(source: source, model: .pulseOnly, calibration: journal.calibration))
+                                let gaps = study.summary(source: source, model: .combined).excluded
+                                ForEach(gaps.keys.sorted { $0.rawValue < $1.rawValue }, id: \.self) { reason in
+                                    Text("\(label(reason)) · \(gaps[reason] ?? 0) 次").font(.caption)
+                                }
+                            }
+                        }
+                    }
+                    Text("候选仅供研究，不代表实际压力或已发送通知。").foregroundStyle(.secondary)
+                } else {
+                    Text("仅供已确认研究方案的参与者使用。判断记录只留在本机，不发送提醒，退出时清除本轮统计。")
+                    FGCard {
+                        VStack(spacing: 16) {
+                            TextField("研究方案版本", text: $version)
+                            field("证据有效期（分钟）", $freshness)
+                            field("冷却时间（分钟）", $cooldown)
+                            field("连续窗口（至少 2 个）", $consecutive)
+                            field("运动恢复期（分钟）", $recovery)
+                        }
+                    }
+                    Toggle("我确认以上方案并同意参与本机观察", isOn: $consent)
+                }
+                if let message { Text(message).foregroundStyle(FGTheme.feelingAmber) }
+            }
+            .font(.subheadline)
+        } footer: {
+            if journal.observation != nil {
+                FGSheetSecondaryButton(title: "退出观察", role: .destructive) { confirm = true }
+            } else {
+                FGSheetPrimaryButton(title: "开始观察", isDisabled: !consent || policy == nil || working) {
+                    guard let policy else { return }
+                    working = true
+                    message = nil
+                    Task {
+                        defer { working = false }
+                        do { try await phone.startObservation(consented: consent, policy: policy) }
+                        catch { message = "未能完成首次读取，请检查健康访问后重新读取。" }
+                    }
+                }
+            }
+        }
+        .confirmationDialog("退出并清除本轮观察统计？", isPresented: $confirm, titleVisibility: .visible) {
+            Button("退出并清除", role: .destructive) {
+                do { try phone.withdrawObservation(); message = nil; consent = false }
+                catch { message = "未能退出，请重试。" }
+            }
+        }
+    }
+
+    private func field(_ name: String, _ value: Binding<String>) -> some View {
+        LabeledContent(name) {
+            TextField("未设置", text: value).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                .frame(width: 90).accessibilityLabel(name)
+        }
+    }
+
+    private func model(_ title: String, _ summary: StressValidationSummary) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).bold()
+            Text("有效 \(summary.usable) · 候选 \(summary.candidates) · 配对 \(summary.paired)")
+            Text("迟到 \(summary.stale) · 重复 \(summary.duplicates)").foregroundStyle(.secondary)
+        }
+    }
+
+    private func label(_ reason: StressGap) -> String {
+        switch reason {
+        case .unknown: "情境不明"
+        case .exercise: "活动中"
+        case .recovery: "活动后"
+        case .asleep: "睡眠中"
+        case .practice: "放松练习中"
+        case .baseline: "个人参照不足"
+        case .mixedSources: "多个设备同时记录"
         }
     }
 }

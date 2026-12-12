@@ -23,6 +23,9 @@ public struct StressValidationSummary: Sendable {
 }
 
 public extension StressObservation {
+    /// 仅供本机逐来源查看，不导出设备标识。
+    var observedSources: [String] { Set(results.map(\.source)).sorted() }
+
     func summary(source: String, model: StressModel,
                  calibration: StressCalibration? = nil) -> StressValidationSummary {
         let rows = results.filter { $0.source == source }

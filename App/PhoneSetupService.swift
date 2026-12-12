@@ -137,7 +137,7 @@ final class PhoneSetupService {
         guard try await requestPermission().fullyAllowed else { throw SetupError.notificationsUnavailable }
         guard watch.stress.journal.calibration?.isActive(at: Date()) != true else { throw SetupError.activePlan }
         try watch.updateStress { $0.calibration = plan }
-        try await reconcile()
+        await refresh()
     }
 
     func answerCalibration(_ id: UUID, value: Feeling?) async throws {
@@ -146,11 +146,12 @@ final class PhoneSetupService {
               plan.answer(id, value: value, at: Date(), records: watch.stress.journal.history,
                           window: plan.pairingWindow) else { throw SetupError.expired }
         try watch.updateStress { $0.calibration = plan }
-        try await reconcile()
+        // 作答已落盘，排程异常只提示重试排程，不能要求再次回答。
+        await refresh()
     }
 
     func exitCalibration() async throws {
         try watch.updateStress { $0.calibration?.exit(at: Date()) }
-        try await reconcile()
+        await refresh()
     }
 }
