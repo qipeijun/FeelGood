@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import HealthKit
 import Observation
 import FeelingJournal
 
@@ -12,9 +13,11 @@ final class ReviewData {
     private let readingFile: LocalFile<[HealthReading]>
     private let snapshotFile: LocalFile<HealthDataQuality>
     private(set) var quality = HealthDataQuality()
-    private(set) var authorizationFailed = false
+    private(set) var requestingHealthAccess = false
     private(set) var authorizationError: String?
-    private(set) var needsHealthAuthorization = false
+    private var healthRequestStatus: HKAuthorizationRequestStatus = .unknown
+    var needsHealthAuthorization: Bool { healthRequestStatus == .shouldRequest }
+    var canRequestHealthAccess: Bool { canReadHealth && healthRequestStatus != .unnecessary }
     private(set) var backgroundRegistration: [String: Bool] = [:]
     @ObservationIgnored var onStressChange: (@MainActor () async -> Void)?
     private var pendingObserver = false
@@ -192,26 +195,26 @@ final class ReviewData {
 
     func checkAuthorizationStatus() async {
         guard canReadHealth else {
-            needsHealthAuthorization = false
+            healthRequestStatus = .unknown
             return
         }
-        let status = await healthKit.authorizationRequestStatus()
-        needsHealthAuthorization = (status == .shouldRequest)
+        healthRequestStatus = await healthKit.authorizationRequestStatus()
+        if !canRequestHealthAccess { authorizationError = nil }
     }
 
     func authorize(calendar: Calendar) async {
+        guard canRequestHealthAccess, !requestingHealthAccess else { return }
+        requestingHealthAccess = true
+        defer { requestingHealthAccess = false }
         authorizationError = nil
         do {
             try await healthKit.requestReadAccess()
-            authorizationFailed = false
             await checkAuthorizationStatus()
             observe(calendar: calendar)
             await refresh(around: Date(), calendar: calendar, force: true)
         } catch {
-            authorizationFailed = true
             authorizationError = error.localizedDescription
             Diagnostics.failure("健康读取授权请求失败", batch: UUID(), error: error)
-            healthFailed = true
         }
     }
 

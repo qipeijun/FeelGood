@@ -50,8 +50,8 @@ struct TodayView: View {
 
     private var shouldShowHealthConnect: Bool {
         guard data.canReadHealth else { return false }
-        if data.needsHealthAuthorization || data.authorizationFailed { return true }
-        return !hasAnyHealthSample && !data.loading && data.hasCompletedInitialLoad
+        if data.needsHealthAuthorization || data.authorizationError != nil { return true }
+        return !hasAnyHealthSample && !data.healthFailed && !data.loading && data.hasCompletedInitialLoad
     }
 
     private var bentoRow: AnyLayout {
@@ -793,40 +793,49 @@ struct TodayView: View {
     }
 
     private var healthConnectBanner: some View {
-        FGCard(padding: 16, cornerRadius: 22) {
+        let busy = data.loading || data.requestingHealthAccess
+        let request = data.canRequestHealthAccess
+        return FGCard(padding: 16, cornerRadius: 22) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(FGTheme.brand)
-                        .frame(width: 34, height: 34)
-                        .background(FGRecess(cornerRadius: 11))
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("连接苹果健康")
+                bentoRow {
+                    HStack(spacing: 10) {
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(FGTheme.brand)
+                            .frame(width: 34, height: 34)
+                            .background(FGRecess(cornerRadius: 11))
+                        Text(request ? "连接苹果健康" : "暂无可读的健康记录")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(FGTheme.brand)
-                        Text("直接授权读取睡眠、体重、步数与心脏数据")
-                            .font(.caption)
-                            .foregroundStyle(FGTheme.inkSecondary)
                     }
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
-                        Task { await authorizeHealth() }
+                        Task {
+                            if request { await authorizeHealth() }
+                            else { await reloadHealth() }
+                        }
                     } label: {
-                        Text(data.loading ? "读取中" : "直接授权")
+                        Text(busy ? "处理中" : (request ? "选择项目" : "重新读取"))
                             .font(.caption.weight(.semibold))
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(FGTheme.onBrand)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
                             .background(Capsule().fill(FGTheme.brand))
                     }
                     .buttonStyle(FGPressButtonStyle())
-                    .disabled(data.loading)
+                    .disabled(busy)
                 }
 
-                if data.authorizationFailed {
-                    Text(data.authorizationError.map { "授权未完成：\($0)" } ?? "授权未完成，请点击直接授权重试。")
+                if request {
+                    Text("在系统弹窗中选择睡眠、步数等项目，点「允许」。好状态只读取，不写入。")
+                        .font(.caption)
+                        .foregroundStyle(FGTheme.inkSecondary)
+                } else {
+                    HealthPermissionGuide()
+                }
+                if let error = data.authorizationError {
+                    Text("授权未完成：\(error)")
                         .font(.caption2)
                         .foregroundStyle(FGTheme.feelingAmber)
                 }

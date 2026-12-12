@@ -214,6 +214,7 @@ struct StressCalibrationView: View {
                         else { setup.care.enabled.remove(.calibration) }
                         perform { try await phone.save(setup) }
                     }))
+                    .tint(FGTheme.feelingGreen)
                     .disabled(!phone.permission.fullyAllowed && !setup.care.enabled.contains(.calibration))
                     if let start = setup.care.quietStartMinute, let end = setup.care.quietEndMinute {
                         Text("安静时段 \(clock(start)) 至 \(clock(end))")
@@ -287,6 +288,7 @@ struct StressCalibrationView: View {
                     Text("重新开始会替换上期报告，并从零计数。").font(.footnote).foregroundStyle(.secondary)
                 }
                 Toggle("我自愿参加并接收校准邀请", isOn: $consented)
+                    .tint(FGTheme.feelingGreen)
                 FGSheetPrimaryButton(title: busy ? "处理中…" : "启用 14 天校准") {
                     guard var setup = phone.setup, consented, scheduleError == nil else { return }
                     setup.care.enabled.insert(.calibration)

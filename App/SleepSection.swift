@@ -73,28 +73,8 @@ struct SleepStagesChartView: View {
             .chartXScale(domain: summary.start...summary.end)
             .chartPlotStyle { $0.clipped() }
             .chartOverlay { proxy in
-                GeometryReader { geometry in
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .gesture(
-                            SpatialTapGesture()
-                                .onEnded { value in
-                                    guard let match = resolveSample(at: value.location, proxy: proxy, geometry: geometry) else {
-                                        selectedSampleID = nil
-                                        return
-                                    }
-                                    selectedSampleID = (selectedSampleID == match.id) ? nil : match.id
-                                }
-                        )
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 12)
-                                .onChanged { value in
-                                    guard abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
-                                    if let match = resolveSample(at: value.location, proxy: proxy, geometry: geometry) {
-                                        selectedSampleID = match.id
-                                    }
-                                }
-                        )
+                TrendScrubOverlay(selection: $selectedSampleID) { point, geometry in
+                    resolveSample(at: point, proxy: proxy, geometry: geometry)?.id
                 }
             }
             .chartXAxis {

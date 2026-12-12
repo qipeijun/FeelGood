@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 import Charts
 import FeelingJournal
 
@@ -481,22 +482,60 @@ struct TrendScrubOverlay<ID: Hashable>: View {
 
     var body: some View {
         GeometryReader { geometry in
-            Color.clear.contentShape(Rectangle())
-                .gesture(SpatialTapGesture().onEnded { event in
-                    let hit = resolve(event.location, geometry)
+            ChartTouchSurface { point, isTap in
+                let hit = resolve(point, geometry)
+                if isTap {
                     withAnimation(reduceMotion ? nil : FGMotion.snappy) {
                         selection = hit == selection ? nil : hit
                     }
-                })
-                .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { event in
-                    guard abs(event.translation.width) > 1.3 * abs(event.translation.height),
-                          let hit = resolve(event.location, geometry) else { return }
-                    if selection != hit {
-                        selection = hit
-                    }
-                })
+                } else if let hit, selection != hit {
+                    selection = hit
+                }
+            }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// 在拖动识别前交还纵向和斜向手势；等到 onChanged 再过滤已无法恢复父级滚动。
+private struct ChartTouchSurface: UIViewRepresentable {
+    let select: (CGPoint, Bool) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        view.addGestureRecognizer(pan)
+        view.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tap(_:))))
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.select = select
+    }
+
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var select: (CGPoint, Bool) -> Void
+
+        init(select: @escaping (CGPoint, Bool) -> Void) { self.select = select }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+            let offset = pan.translation(in: pan.view)
+            return abs(offset.x) > 1.3 * abs(offset.y)
+        }
+
+        @objc func pan(_ recognizer: UIPanGestureRecognizer) {
+            guard recognizer.state == .began || recognizer.state == .changed else { return }
+            select(recognizer.location(in: recognizer.view), false)
+        }
+
+        @objc func tap(_ recognizer: UITapGestureRecognizer) {
+            select(recognizer.location(in: recognizer.view), true)
+        }
     }
 }
 

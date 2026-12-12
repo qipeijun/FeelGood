@@ -2,6 +2,36 @@
 import SwiftUI
 import FeelingJournal
 
+private extension View {
+    /// 只跟踪当前根页的纵向滚动。裁掉两端回弹，避免底部回弹被当成主动回看。
+    @ViewBuilder func trackTabScroll(active: Bool, policy: Binding<TabBarScrollPolicy>) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            self.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                let y = geometry.contentOffset.y + geometry.contentInsets.top
+                let limit = geometry.contentSize.height + geometry.contentInsets.top
+                    + geometry.contentInsets.bottom - geometry.containerSize.height
+                return min(max(0, y), max(0, limit))
+            } action: { previous, current in
+                guard active else { return }
+                let next = policy.wrappedValue.scrolled(from: previous, to: current)
+                if next != policy.wrappedValue { policy.wrappedValue = next }
+            }
+            .onScrollPhaseChange { _, phase in
+                // 新手势不继承上次未达阈值的位移，单纯触摸不改变底栏状态。
+                guard active, phase == .tracking else { return }
+                let reset = TabBarScrollPolicy(keepExpanded: policy.wrappedValue.keepExpanded)
+                if reset != policy.wrappedValue { policy.wrappedValue = reset }
+            }
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
 /// 三个独立导航栈采用 iOS 原生 TabView：在 iOS 26/27 上自动呈现原厂悬浮液态玻璃胶囊底栏、原生底部安全区适配与离屏冻结零卡顿切换。
 struct JournalView: View {
     let journal: FeelingJournal
@@ -15,6 +45,7 @@ struct JournalView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var tab: Tab = .today
+    @State private var tabScroll = TabBarScrollPolicy()
     @State private var todayPath = NavigationPath()
     @State private var trendsPath = NavigationPath()
     @State private var insightsPath = NavigationPath()
@@ -246,6 +277,7 @@ struct JournalView: View {
                         tab = .insights
                     }
                 )
+                .trackTabScroll(active: tab == .today && todayPath.isEmpty, policy: $tabScroll)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .today)
                 }
@@ -267,6 +299,7 @@ struct JournalView: View {
                     addMeasurement: { sheet = .measurement($0) },
                     openQuickLog: { sheet = .feeling(Date(), .mood, nil) }
                 )
+                .trackTabScroll(active: tab == .trends && trendsPath.isEmpty, policy: $tabScroll)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .trends)
                 }
@@ -297,6 +330,7 @@ struct JournalView: View {
                     deleteMeasurement: { deletion = .measurement($0) },
                     openQuickLog: { sheet = .feeling(Date(), .mood, nil) }
                 )
+                .trackTabScroll(active: tab == .insights && insightsPath.isEmpty, policy: $tabScroll)
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target, on: .insights)
                 }
@@ -310,7 +344,8 @@ struct JournalView: View {
 
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            base.tabBarMinimizeBehavior(.onScrollDown)
+            base.tabBarMinimizeBehavior(tabScroll.keepExpanded ? .never : .onScrollDown)
+                .onChange(of: tab) { _, _ in tabScroll = TabBarScrollPolicy(keepExpanded: true) }
         } else {
             base
         }

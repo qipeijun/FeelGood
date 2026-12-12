@@ -8,23 +8,19 @@ struct HealthAccessSection: View {
     let refresh: () async -> Void
 
     @Environment(\.calendar) private var calendar
-    @State private var requesting = false
     @State private var refreshing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             FGCard(padding: 16, cornerRadius: 22) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("苹果健康", systemImage: "heart.text.square.fill")
+                    Label("读取权限", systemImage: "heart.text.square.fill")
                         .font(.headline)
                         .foregroundStyle(FGTheme.brand)
                     Text("只读取你选择的睡眠、活动、身体测量和心脏数据，用于本机回顾与压力分析。手填记录独立保留。")
                         .font(.subheadline)
                     if data.canReadHealth {
                         actions
-                        Text(data.needsHealthAuthorization
-                             ? "尚未向苹果健康发起授权，轻点上方「连接苹果健康」可直接弹出系统授权页。"
-                             : "已完成授权请求；如需调整单项权限，可打开“健康”→ 轻点头像 → App 和服务 → 好状态。")
                         Text(backgroundStatus)
                     } else {
                         Text("此设备的苹果健康不可用。仍可手填或查阅已有记录。")
@@ -54,23 +50,32 @@ struct HealthAccessSection: View {
     }
 
     @ViewBuilder private var actions: some View {
-        let busy = requesting || refreshing || data.loading
-        FGSheetPrimaryButton(title: requesting ? "正在请求授权" : "连接苹果健康",
-                             icon: "heart.fill", isDisabled: busy) {
-            requesting = true
-            Task {
-                await authorize()
-                requesting = false
+        let busy = data.requestingHealthAccess || refreshing || data.loading
+        if data.canRequestHealthAccess {
+            Text("在系统弹窗中打开想要读取的项目，再点「允许」。不需要的项目可以保持关闭。")
+            FGSheetPrimaryButton(title: data.requestingHealthAccess ? "正在连接" : "选择读取项目",
+                                 icon: "heart.fill", isDisabled: busy) {
+                Task { await authorize() }
             }
         }
-        if data.authorizationFailed {
-            Text(data.authorizationError.map { "授权请求未完成：\($0)" } ?? "授权请求未完成，请重新连接。")
+        if let error = data.authorizationError {
+            Text("授权请求未完成：\(error)")
                 .foregroundStyle(FGTheme.feelingAmber)
+        }
+        HealthPermissionGuide()
+        if !data.canRequestHealthAccess {
+            Text("系统不会告知哪些项目被拒绝。没有读到记录，也可能是这段时间没有数据。")
         }
         if !data.quality.failed.isEmpty {
             Text("有 \(data.quality.failed.count) 项读取失败。相应项目仅保留此前的记录。")
                 .foregroundStyle(FGTheme.feelingAmber)
         }
+        if !data.canRequestHealthAccess || data.hasLocalSnapshot {
+            refreshButton.disabled(busy)
+        }
+    }
+
+    private var refreshButton: some View {
         Button {
             refreshing = true
             Task {
@@ -91,7 +96,6 @@ struct HealthAccessSection: View {
             .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(FGPressButtonStyle())
-        .disabled(busy)
     }
 
     private var backgroundStatus: String {
@@ -182,6 +186,19 @@ struct HealthAccessSection: View {
 
     private func stamp(_ date: Date) -> String {
         date.formatted(date: .numeric, time: .standard)
+    }
+}
+
+struct HealthPermissionGuide: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("没弹窗或想修改权限？").font(.subheadline.weight(.semibold))
+                .foregroundStyle(FGTheme.brand)
+            Text("打开 iPhone「健康」App，点右上角头像，在「隐私」下进入「App 和服务」（或「App」），选择「好状态」。")
+            Text("打开需要的读取开关，回到好状态会自动更新。")
+        }
+        .font(.caption)
+        .foregroundStyle(FGTheme.inkSecondary)
     }
 }
 #endif

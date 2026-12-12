@@ -139,6 +139,7 @@ struct ReminderSettingsSection: View {
                 if value { categories.insert(category) } else { categories.remove(category) }
             }
         ))
+        .tint(FGTheme.feelingGreen)
         .accessibilityHint(category == .calibration ? "仅在校准期间生效" : "仅保存偏好，暂不发送")
     }
 

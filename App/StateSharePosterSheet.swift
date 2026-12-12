@@ -49,6 +49,7 @@ struct StateSharePosterSheet: View {
 
                 if let poster {
                     card(poster)
+                        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.10), radius: 22, y: 12)
                         .transition(.opacity.combined(with: .scale(scale: 0.985)))
                         .animation(reduceMotion ? nil : FGMotion.standard, value: period)
                 } else if data.loading || data.analysis?.reportDate != date {
@@ -83,12 +84,18 @@ struct StateSharePosterSheet: View {
                 guard let poster else { return }
                 let renderer = ImageRenderer(content: card(poster).frame(width: 360))
                 renderer.scale = 3
-                guard let image = renderer.uiImage else { failed = true; return }
-                export = PosterExport(image: image)
+                renderer.isOpaque = false
+                guard let png = renderer.uiImage?.pngData() else { failed = true; return }
+                do {
+                    export = try PosterExport(png: png)
+                } catch {
+                    Diagnostics.failure("分享海报写入失败", batch: UUID(), error: error)
+                    failed = true
+                }
             }
         }
         .sheet(item: $export) { item in
-            PosterActivity(image: item.image) { error in
+            PosterActivity(file: item.file) { error in
                 export = nil
                 if error { failed = true }
             }
@@ -107,17 +114,27 @@ struct StateSharePosterSheet: View {
     }
 }
 
-private struct PosterExport: Identifiable {
+/// 以 PNG 文件交给系统，避免分享时由 UIImage 重新编码丢失透明四角。
+private final class PosterExport: Identifiable {
     let id = UUID()
-    let image: UIImage
+    let file: URL
+
+    init(png: Data) throws {
+        file = FileManager.default.temporaryDirectory.appending(path: "FeelGood-\(id).png")
+        try png.write(to: file, options: [.atomic, .completeFileProtection])
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: file)
+    }
 }
 
 private struct PosterActivity: UIViewControllerRepresentable {
-    let image: UIImage
+    let file: URL
     let finish: @MainActor (Bool) -> Void
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: [image], applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: [file], applicationActivities: nil)
         controller.completionWithItemsHandler = { [finish] _, _, _, error in
             let failed = error != nil
             Task { @MainActor in finish(failed) }
@@ -291,7 +308,6 @@ private struct PosterCard: View {
                     lineWidth: 0.8
                 )
         )
-        .shadow(color: .black.opacity(dark ? 0.45 : 0.10), radius: 22, y: 12)
     }
 
     private func posterCurve(inkPrimary: Color) -> some View {

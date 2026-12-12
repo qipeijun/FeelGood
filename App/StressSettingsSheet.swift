@@ -102,10 +102,13 @@ struct StressSettingsSheet: View {
 
     private var healthSummary: String {
         if !data.canReadHealth { return "此设备暂不可用" }
-        if data.authorizationFailed { return "上次连接失败，可重试" }
+        if data.requestingHealthAccess { return "正在连接" }
+        if data.authorizationError != nil { return "授权请求失败，点此重试" }
+        if data.needsHealthAuthorization { return "选择允许读取的健康项目" }
+        if data.canRequestHealthAccess { return "检查读取权限与数据来源" }
         if data.healthFailed || !data.quality.failed.isEmpty { return "部分数据未更新，查看读取情况" }
         if data.hasLocalSnapshot { return "查看来源、记录时间和覆盖天数" }
-        return "选择可读取的睡眠、活动与身体记录"
+        return "暂无可读记录，查看如何调整权限"
     }
 
     private var notificationSummary: String {
@@ -241,6 +244,7 @@ private struct ObservationSheet: View {
                         }
                     }
                     Toggle("我确认以上方案并同意参与本机观察", isOn: $consent)
+                        .tint(FGTheme.feelingGreen)
                 }
                 if let message { Text(message).foregroundStyle(FGTheme.feelingAmber) }
             }

@@ -21,10 +21,13 @@ final class HealthKitImport: @unchecked Sendable {
         try await store.requestAuthorization(toShare: [], read: Set(types.map { $0 as HKObjectType }))
     }
 
-    /// 检查系统是否仍需向用户弹出苹果健康授权页（`.shouldRequest` 表示尚未完成授权，健康 App 列表里也不会出现本应用）。
+    /// 只判断是否还有项目需要询问，不能据此判断某项读取权限是否已开启。
     func authorizationRequestStatus() async -> HKAuthorizationRequestStatus {
         await withCheckedContinuation { continuation in
-            store.getRequestStatusForAuthorization(toShare: [], read: Set(types.map { $0 as HKObjectType })) { status, _ in
+            store.getRequestStatusForAuthorization(toShare: [], read: Set(types.map { $0 as HKObjectType })) { status, error in
+                if let error {
+                    Diagnostics.failure("健康授权状态查询失败", batch: UUID(), error: error)
+                }
                 continuation.resume(returning: status)
             }
         }
