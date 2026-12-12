@@ -21,7 +21,7 @@ public extension ReviewAnalysis {
         guard let comparisons = report[period], let window = comparisons[.sleep]?.current.days else { return nil }
         let metrics: [ComparisonMetric]
         switch period {
-        case .week: metrics = [.sleep, .hrv, .weight, .highPressure]
+        case .week: metrics = [.sleep, .hrv, .highPressure, .steps]
         case .month: metrics = [.goodMood, .sleep, .weight, .steps]
         case .year: metrics = [.goodMood, .weight, .steps, .sleep]
         case .quarter: return nil

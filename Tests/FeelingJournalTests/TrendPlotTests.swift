@@ -8,6 +8,23 @@ struct TrendPlotTests {
         calendar.date(from: DateComponents(year: 2024, month: 2, day: day))!
     }
 
+    @Test func mondayNewYearDoesNotAppendTodayToPastWindows() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2024, month: 1, day: 1)))
+        let previous = try #require(calendar.date(byAdding: .day, value: -1, to: now))
+        let steps = HealthReading(id: "now", metric: .steps, date: now, value: 800, source: "测试")
+        let model = ReviewAnalysis(health: HealthReview(readings: [steps]), naps: [], entries: [],
+                                   calendar: calendar, now: now, trendDate: previous, reportDate: now)
+        for period in ComparisonPeriod.allCases {
+            let plot = try #require(model.plots[period]?[.steps])
+            #expect(!plot.days.contains(now))
+            #expect(plot.points.isEmpty)
+        }
+        let empty = ReviewAnalysis(health: HealthReview(), naps: [], entries: [],
+                                   calendar: calendar, now: now, trendDate: now, reportDate: now)
+        #expect(empty.plots[.week]?[.steps]?.days == [now])
+        #expect(empty.plots[.week]?[.steps]?.points.isEmpty == true)
+    }
+
     @Test func incompleteDayRemainsSeparateFromMonthlyAverage() {
         let health = HealthReview(readings: [1, 2, 29].map {
             HealthReading(id: String($0), metric: .steps, date: date($0), value: Double($0), source: "测试")

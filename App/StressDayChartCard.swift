@@ -72,9 +72,9 @@ struct StressDayChartCard: View {
                             Text("详情 ›")
                         }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
                     }
-                    if record.publishedTier == nil {
-                        Text(record.pulseExplanation).font(.caption).foregroundStyle(.secondary)
-                    }
+                    Text(record.publishedTier == nil ? record.pulseExplanation : "查看心率记录说明")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2, reservesSpace: true)
                 } else {
                     Text("这一天暂无心率记录").font(.footnote).foregroundStyle(.secondary)
                 }

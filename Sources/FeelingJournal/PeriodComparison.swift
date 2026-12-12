@@ -44,6 +44,7 @@ public struct ComparisonChange: Equatable, Sendable {
 }
 
 public struct PeriodComparison: Equatable, Sendable {
+    public let includesToday: Bool
     public let metric: ComparisonMetric
     public let period: ComparisonPeriod
     public let current: ComparisonSample
@@ -221,7 +222,17 @@ public struct PeriodComparisonIndex: Sendable {
         } else {
             secondary = change("较年初首月", year.start..<offset(year.start, .month, 1))
         }
-        return PeriodComparison(metric: metric, period: period, current: current,
+        let includesToday: Bool
+        switch period {
+        case .week:
+            var monday = calendar
+            monday.firstWeekday = 2
+            includesToday = monday.isDate(date, equalTo: now, toGranularity: .weekOfYear)
+        case .month: includesToday = calendar.isDate(date, equalTo: now, toGranularity: .month)
+        case .quarter: includesToday = calendar.isDate(date, inSameDayAs: now)
+        case .year: includesToday = calendar.isDate(date, equalTo: now, toGranularity: .year)
+        }
+        return PeriodComparison(includesToday: includesToday, metric: metric, period: period, current: current,
                                 previous: change(label, prior), secondary: secondary)
     }
 }

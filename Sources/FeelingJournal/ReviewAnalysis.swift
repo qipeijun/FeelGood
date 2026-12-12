@@ -10,6 +10,7 @@ public struct ReviewAnalysis: Sendable {
     public let trendDate: Date
     public let trend: [ComparisonPeriod: Comparisons]
     public let plots: [ComparisonPeriod: [ComparisonMetric: TrendPlot]]
+    public let weightLines: [ComparisonPeriod: [WeightTrendLine]]
     public let reportDate: Date
     public let report: [ComparisonPeriod: Comparisons]
     public let monthly: MonthlySummary
@@ -33,6 +34,10 @@ public struct ReviewAnalysis: Sendable {
         trend = Dictionary(uniqueKeysWithValues: ComparisonPeriod.allCases.map { ($0, comparisons($0, trendDate)) })
         plots = trend.mapValues { comparisons in
             comparisons.mapValues { TrendPlot(index: source, comparison: $0) }
+        }
+        let weights = HealthReview(readings: health.readings.filter { $0.metric == .weight && $0.date <= now })
+        weightLines = plots.mapValues {
+            WeightTrendLine.make(health: weights, days: $0[.weight]?.days ?? [], calendar: calendar)
         }
         self.reportDate = reportDate
         report = [.week: comparisons(.week, reportDate), .month: comparisons(.month, reportDate),

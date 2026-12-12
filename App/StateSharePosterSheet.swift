@@ -44,8 +44,10 @@ struct StateSharePosterSheet: View {
                 } else {
                     ContentUnavailableView("这个周期暂无可分享记录", systemImage: "calendar")
                 }
-                Toggle("隐私模式 · 隐藏具体体重", isOn: $hideWeight)
-                    .font(.subheadline)
+                if period != .week {
+                    Toggle("隐私模式 · 隐藏具体体重", isOn: $hideWeight)
+                        .font(.subheadline)
+                }
             }
         } footer: {
             FGSheetPrimaryButton(title: "保存或分享", icon: "square.and.arrow.up", isDisabled: poster == nil) {

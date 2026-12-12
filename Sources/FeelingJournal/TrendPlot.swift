@@ -1,5 +1,27 @@
 import Foundation
 
+/// 只在同一来源实际称量过的连续日期之间连接滑动均值。
+public struct WeightTrendLine: Sendable {
+    public let key: String
+    public private(set) var points: [WeightAveragePoint]
+
+    static func make(health: HealthReview, days: [Date], calendar: Calendar) -> [Self] {
+        let recorded = Dictionary(grouping: health.readings, by: \.sourceKey)
+            .mapValues { Set($0.map { calendar.startOfDay(for: $0.date) }) }
+        var lines: [Self] = []
+        for point in health.weightAverages(on: days, calendar: calendar) {
+            guard recorded[point.sourceKey]?.contains(point.day) == true else { continue }
+            if let last = lines.last?.points.last, last.sourceKey == point.sourceKey,
+               calendar.date(byAdding: .day, value: 1, to: last.day) == point.day {
+                lines[lines.count - 1].points.append(point)
+            } else {
+                lines.append(Self(key: "\(point.sourceKey)-\(point.day.timeIntervalSinceReferenceDate)", points: [point]))
+            }
+        }
+        return lines
+    }
+}
+
 /// 横轴保留缺测位置；按周、月汇总仍可回到该组最后一个有记录的自然日。
 public struct TrendPlot: Sendable {
     public struct Point: Identifiable, Sendable {
@@ -55,10 +77,13 @@ public struct TrendPlot: Sendable {
                                 validDays: valid.count, segment: segment))
         }
         let today = calendar.startOfDay(for: index.now)
-        if metric == .steps, sample.days.upperBound == today, let value = index.value(.steps, on: today) {
-            result.append(Point(id: dates.count, trace: today, value: value, inProgress: true,
-                                validDays: 1, segment: segment))
-            dates.append(today)
+        if metric == .steps, comparison.includesToday {
+            if let value = index.value(.steps, on: today) {
+                result.append(Point(id: dates.count, trace: today, value: value, inProgress: true,
+                                    validDays: 1, segment: segment))
+                dates.append(today)
+            }
+            // 训练和步数是独立数据源，缺步数也保留今天的查询位置。
             days = complete + [today]
         } else {
             days = complete

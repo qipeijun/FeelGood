@@ -227,48 +227,26 @@ struct TrendsView: View {
             .sorted { $0.start > $1.start }
 
         if !workouts.isEmpty {
-        FGCard(padding: 16, cornerRadius: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("训练记录")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(workouts.count) 次")
-                        .font(.caption2)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-
-                Group {
+            FGCard(padding: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("训练记录 · \(workouts.count) 次").font(.headline)
                     ForEach(workouts.prefix(5)) { item in
                         Button { openDay(item.start) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(item.title) · \(DurationFormat.text(item.duration))")
                                         .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
                                     Text("\(item.start.formatted(.dateTime.month().day().hour().minute())) · \(item.source)")
-                                        .font(.caption)
-                                        .monospacedDigit()
-                                        .foregroundStyle(.secondary)
+                                        .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
+                                Image(systemName: "chevron.right").font(.caption)
                             }
-                        }
-                        if item.id != workouts.prefix(5).last?.id {
-                            Divider().opacity(0.45)
-                        }
+                        }.buttonStyle(.plain)
                     }
                 }
             }
         }
-    }
-
-    // MARK: - 近期状态分组列表
     }
 
     @ViewBuilder
@@ -565,10 +543,8 @@ private struct TrendPanel: View {
             .sorted { $0.date < $1.date }
         let selected = readings.first { $0.id == selectedWeight }
         let month = analysis.trend[.month]?[.weight]?.previous.reference.average
-        let recorded = Dictionary(grouping: readings, by: \.sourceKey)
-            .mapValues { Set($0.map { calendar.startOfDay(for: $0.date) }) }
-        let means = data.allHealth.weightAverages(on: plot.days, calendar: calendar)
-            .filter { recorded[$0.sourceKey]?.contains($0.day) == true }
+        let lines = analysis.weightLines[comparison.period] ?? []
+        let means = lines.flatMap(\.points)
         let values = readings.map(\.value) + means.map(\.average) + [month].compactMap { $0 }
         let lower = values.min() ?? 0
         let upper = values.max() ?? lower
@@ -583,7 +559,7 @@ private struct TrendPanel: View {
                     RuleMark(y: .value("上月平均", month))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(Color.secondary)
                 }
-                ForEach(weightSegments(means), id: \.key) { segment in
+                ForEach(lines, id: \.key) { segment in
                     ForEach(segment.points, id: \.day) { point in
                         LineMark(x: .value("日期", point.day), y: .value("7日平滑趋势", point.average),
                                  series: .value("来源", segment.key))
@@ -618,22 +594,6 @@ private struct TrendPanel: View {
             .frame(height: 180)
             Text(month == nil ? "○ 单次称重   ━ 7日平滑趋势" : "○ 单次称重   ━ 7日平滑趋势   ┄ 上月均值")
                 .font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private func weightSegments(_ points: [WeightAveragePoint]) -> [(key: String, points: [WeightAveragePoint])] {
-        let bySource = Dictionary(grouping: points, by: \.sourceKey)
-        return bySource.keys.sorted().flatMap { source -> [(key: String, points: [WeightAveragePoint])] in
-            var segments: [(key: String, points: [WeightAveragePoint])] = []
-            for point in bySource[source, default: []] {
-                if let last = segments.last?.points.last,
-                   calendar.date(byAdding: .day, value: 1, to: last.day) == point.day {
-                    segments[segments.count - 1].points.append(point)
-                } else {
-                    segments.append((key: "\(source)-\(point.day.timeIntervalSinceReferenceDate)", points: [point]))
-                }
-            }
-            return segments
         }
     }
 

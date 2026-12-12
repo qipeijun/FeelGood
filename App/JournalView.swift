@@ -349,13 +349,13 @@ struct JournalView: View {
                             workHours: workHours
                         )
                     }
-                    presentToast("已开启两周校准周期", icon: "slider.horizontal.3")
+                    presentToast("已开启习惯校准计划", icon: "slider.horizontal.3")
                 },
                 onExit: {
                     try watch.updateStress { journal in
                         journal.calibration?.exit(at: Date())
                     }
-                    presentToast("已退出两周校准并同步手表", icon: "checkmark.circle.fill")
+                    presentToast("已退出习惯校准计划并同步手表", icon: "checkmark.circle.fill")
                 }
             )
         }

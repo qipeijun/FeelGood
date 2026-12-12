@@ -214,7 +214,7 @@ struct InsightsView: View {
                                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(FGTheme.brandSoft))
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("两周校准")
+                                Text("习惯校准计划（14天）")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.primary)
                                 Text(calSubtitle)

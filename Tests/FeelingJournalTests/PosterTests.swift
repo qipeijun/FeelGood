@@ -20,7 +20,7 @@ struct PosterTests {
         }
         let snapshot = ReviewAnalysis(health: HealthReview(readings: readings), naps: [], entries: [],
                                       calendar: calendar, now: date(12), trendDate: date(12), reportDate: date(12))
-        for period in [ComparisonPeriod.week, .month, .year] {
+        for period in [ComparisonPeriod.month, .year] {
             let poster = try #require(snapshot.poster(period))
             let original = poster.tiles
             #expect(original.count == 4)
@@ -28,10 +28,16 @@ struct PosterTests {
             #expect(revealed.tiles != original)
             #expect(original.first { $0.metric == .weight }?.detail == "已隐藏体重")
             #expect(snapshot.poster(period)?.tiles == original)
-            if period == .week {
-                #expect(original.first { $0.metric == .weight }?.change == "↓ 3.0 kg")
-            }
         }
+    }
+
+    @Test func weeklyPosterIncludesCompletedStepsAndMatchesReport() throws {
+        let steps = HealthReading(id: "a", metric: .steps, date: date(8), value: 4000, source: "测试")
+        let snapshot = ReviewAnalysis(health: HealthReview(readings: [steps]), naps: [], entries: [],
+                                      calendar: calendar, now: date(12), trendDate: date(12), reportDate: date(12))
+        let week = try #require(snapshot.poster(.week))
+        #expect(week.tiles.map { $0.metric } == [.sleep, .hrv, .highPressure, .steps])
+        #expect(week.tiles.last?.detail == "4000 步")
     }
 
     @Test func pressureDaysAreNotPercentages() {
