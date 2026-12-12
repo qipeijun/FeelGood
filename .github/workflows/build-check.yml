@@ -1,0 +1,43 @@
+name: 编译 iPhone 和 Apple Watch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 编译双端应用
+        run: |
+          xcodebuild -version
+          xcodebuild -project FeelGood.xcodeproj -scheme FeelGood \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO build
+
+      - name: 核对双端可执行文件并打包
+        run: |
+          cd "$RUNNER_TEMP"
+          app="DerivedData/Build/Products/Release-iphoneos/FeelGood.app"
+          for target in "$app" "$app/Watch/FeelGood Watch.app"; do
+            executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$target/Info.plist")
+            test -x "$target/$executable"
+          done
+          mkdir -p Payload
+          ditto "$app" Payload/FeelGood.app
+          ditto -c -k --norsrc --keepParent Payload FeelGood-unsigned.ipa
+          unzip -tq FeelGood-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FeelGood-unsigned-${{ github.run_number }}
+          path: ${{ runner.temp }}/FeelGood-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0

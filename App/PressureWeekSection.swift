@@ -41,43 +41,52 @@ struct PressureWeekSection: View {
                 }
 
                 Text(model.headline)
-                    .font(.title2.weight(.bold))
+                    .font(.system(size: 21, weight: .semibold))
+                    .tracking(-0.3)
                     .foregroundStyle(.primary)
+                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text("按起床日夜间主睡眠，配对当日 12:00–18:00 前最后一次自觉压力；午睡单列不改变主睡眠口径。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                HStack(spacing: 9) {
+                HStack(spacing: 10) {
                     compareStatBox(title: "较短睡眠组", value: model.shorterGroupText, tint: FGTheme.feelingCoral)
                     compareStatBox(title: "较长睡眠组", value: model.longerGroupText, tint: FGTheme.brand)
                 }
                 .padding(.top, 4)
             }
-            .padding(16)
+            .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
                     .fill(
                         LinearGradient(
                             colors: [
                                 FGTheme.surface,
                                 FGTheme.surface,
-                                FGTheme.feelingCoral.opacity(colorScheme == .dark ? 0.11 : 0.055)
+                                FGTheme.feelingCoral.opacity(colorScheme == .dark ? 0.12 : 0.055)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
                     )
                     .shadow(
-                        color: colorScheme == .dark ? .clear : Color.black.opacity(0.045),
-                        radius: 14, x: 0, y: 5
+                        color: colorScheme == .dark ? .clear : Color.black.opacity(0.038),
+                        radius: 14, x: 0, y: 6
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(FGTheme.cardStroke, lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [FGTheme.cardTopHighlight, FGTheme.cardStroke],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
             )
 
             // 2. 零基比例尺配对依据清单
@@ -154,7 +163,7 @@ struct PressureWeekSection: View {
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                     Text("\(calendar.component(.day, from: item.day))")
-                                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                                        .font(.system(size: 13, weight: .semibold))
                                         .monospacedDigit()
                                         .foregroundStyle(isFuture ? Color.secondary.opacity(0.4) : Color.primary)
                                     Circle()
@@ -185,7 +194,7 @@ struct PressureWeekSection: View {
                                     .fill(FGTheme.sleepCore.opacity(0.85))
                                     .frame(width: 14, height: max(6, 22 * ratio))
                                 Text("\(hours.formatted(.number.precision(.fractionLength(1))))")
-                                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 9, weight: .semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
@@ -284,7 +293,9 @@ struct PressureWeekSection: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .font(.system(size: 19, weight: .semibold))
+                .tracking(-0.4)
+                .monospacedDigit()
                 .foregroundStyle(tint)
         }
         .padding(.horizontal, 12)

@@ -97,6 +97,27 @@ public struct WeightAveragePoint: Equatable, Sendable {
     public let count: Int
 }
 
+/// 本机沙盒持久化的最近一次健康聚合快照（仅用于零跳动冷启动，绝不替代 Apple Health 事实源）。
+public struct HealthSnapshotCache: Codable, Equatable, Sendable {
+    public let sleep: [SleepSample]
+    public let readings: [HealthReading]
+    public let workouts: [WorkoutReading]
+    public let loadedStart: Date?
+    public let savedAt: Date
+
+    public init(review: HealthReview, loadedStart: Date?, savedAt: Date = Date()) {
+        self.sleep = review.sleep
+        self.readings = review.readings
+        self.workouts = review.workouts
+        self.loadedStart = loadedStart
+        self.savedAt = savedAt
+    }
+
+    public var review: HealthReview {
+        HealthReview(sleep: sleep, readings: readings, workouts: workouts)
+    }
+}
+
 public struct HealthReview: Sendable {
     public let sleep: [SleepSample]
     public let readings: [HealthReading]

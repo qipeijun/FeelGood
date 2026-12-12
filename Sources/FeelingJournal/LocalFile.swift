@@ -1,9 +1,13 @@
 import Foundation
 
-public struct LocalFile<Value: Codable> {
+public struct LocalFile<Value: Codable>: Sendable {
     private let url: URL
+    private let protected: Bool
 
-    public init(_ url: URL) { self.url = url }
+    public init(_ url: URL, protected: Bool = false) {
+        self.url = url
+        self.protected = protected
+    }
 
     public func load() throws -> Value? {
         do {
@@ -20,6 +24,11 @@ public struct LocalFile<Value: Codable> {
         var attributes = URLResourceValues()
         attributes.isExcludedFromBackup = true
         try directory.setResourceValues(attributes)
-        try data.write(to: url, options: .atomic)
+        #if os(iOS) || os(watchOS)
+        let options: Data.WritingOptions = protected ? [.atomic, .completeFileProtection] : .atomic
+        #else
+        let options: Data.WritingOptions = .atomic
+        #endif
+        try data.write(to: url, options: options)
     }
 }

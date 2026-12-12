@@ -3,7 +3,7 @@ import SwiftUI
 import OSLog
 import FeelingJournal
 
-/// iPhone 极速快记 Sheet：单手可达的 3 秒快选 + 底部主保存钮 + 触觉反馈。
+/// iPhone 极速快记 Sheet（ADR-0003）：温润卡片画布 + 顶栏单关闭钮 + 底部安全区主保存钮 + 防误关保护。
 struct FeelingEditor: View {
     let original: FeelingEntry?
     let onSave: (FeelingEntry) throws -> Void
@@ -41,103 +41,84 @@ struct FeelingEditor: View {
         Feeling.allCases.filter { $0.descriptor.kind == kind }
     }
 
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Picker("感受类型", selection: $kind) {
-                        ForEach(FeelingKind.allCases) { item in
-                            Text(item.title).tag(item)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: kind) { _, newKind in
-                        selectionTick += 1
-                        if let current = feeling, current.descriptor.kind != newKind {
-                            feeling = nil
-                        }
-                    }
-
-                    choiceGrid
-
-                    TextField("写一句当时发生的事（可选）", text: $note, axis: .vertical)
-                        .lineLimit(2...4)
-                        .padding(14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(FGTheme.surface)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(FGTheme.cardStroke, lineWidth: 0.5)
-                        )
-
-                    FGCard(padding: 0, cornerRadius: 18) {
-                        VStack(spacing: 0) {
-                            if kind == .mood {
-                                Toggle("记为全天心情", isOn: $allDay)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 11)
-                                Divider().padding(.leading, 16)
-                            }
-                            Toggle("补记过去的时间", isOn: $isBackdated.animation(reduceMotion ? nil : FGMotion.snappy))
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 11)
-                            if isBackdated {
-                                Divider().padding(.leading, 16)
-                                DatePicker("发生时间", selection: $occurrence, in: ...Date())
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 9)
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 16)
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button(action: save) {
-                    Text(primaryButtonTitle)
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(feeling == nil ? Color.secondary.opacity(0.32) : FGTheme.brand)
-                        )
-                }
-                .buttonStyle(FGPressButtonStyle())
-                .disabled(feeling == nil)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.ultraThinMaterial)
-            }
-            .background(FGTheme.canvas.ignoresSafeArea())
-            .navigationTitle(original == nil ? "记录感受" : "更正记录")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存", action: save)
-                        .fontWeight(.semibold)
-                        .disabled(feeling == nil)
-                }
-            }
-            .sensoryFeedback(.selection, trigger: selectionTick)
-            .sensoryFeedback(.success, trigger: savedTick)
-            .alert("未能保存", isPresented: $saveFailed) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text("你填写的内容还在，可以再试一次。")
-            }
+    private var hasUnsavedChanges: Bool {
+        if let original {
+            return feeling != original.feeling
+                || note != original.note
+                || allDay != (original.allDay == true)
+                || abs(occurrence.timeIntervalSince(original.occurredAt)) >= 60
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(30)
+        return !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        FGSheetContainer(
+            title: original == nil ? "记录感受" : "更正记录",
+            detentStyle: .comfortable,
+            preventDismiss: hasUnsavedChanges
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                Picker("感受类型", selection: $kind) {
+                    ForEach(FeelingKind.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: kind) { _, newKind in
+                    selectionTick += 1
+                    if let current = feeling, current.descriptor.kind != newKind {
+                        feeling = nil
+                    }
+                }
+
+                choiceGrid
+
+                TextField("写一句当时发生的事（可选）", text: $note, axis: .vertical)
+                    .lineLimit(2...4)
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(FGTheme.surface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(FGTheme.cardStroke, lineWidth: 0.75)
+                    )
+
+                FGCard(padding: 0, cornerRadius: 20) {
+                    VStack(spacing: 0) {
+                        if kind == .mood {
+                            Toggle("记为全天心情", isOn: $allDay)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 12)
+                            Divider().opacity(0.45).padding(.leading, 16)
+                        }
+                        Toggle("补记过去的时间", isOn: $isBackdated.animation(reduceMotion ? nil : FGMotion.snappy))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                        if isBackdated {
+                            Divider().opacity(0.45).padding(.leading, 16)
+                            DatePicker("发生时间", selection: $occurrence, in: ...Date())
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                        }
+                    }
+                }
+            }
+        } footer: {
+            FGSheetPrimaryButton(
+                title: primaryButtonTitle,
+                isDisabled: feeling == nil,
+                action: save
+            )
+        }
+        .sensoryFeedback(.selection, trigger: selectionTick)
+        .sensoryFeedback(.success, trigger: savedTick)
+        .alert("未能保存", isPresented: $saveFailed) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text("你填写的内容还在，可以再试一次。")
+        }
     }
 
     private var primaryButtonTitle: String {
@@ -179,7 +160,7 @@ struct FeelingEditor: View {
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(isSelected ? tint : FGTheme.cardStroke, lineWidth: isSelected ? 1.6 : 0.5)
+                            .strokeBorder(isSelected ? tint : FGTheme.cardStroke, lineWidth: isSelected ? 1.6 : 0.6)
                     )
                 }
                 .buttonStyle(FGPressButtonStyle())

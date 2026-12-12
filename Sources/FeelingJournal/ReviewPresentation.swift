@@ -119,6 +119,8 @@ public struct TimelineEvent: Identifiable, Equatable, Sendable {
         case reading(HealthReading)
         case cardiacSummary(DailyCardiacSummary)
         case workout(WorkoutReading)
+        case stressAssessment(StressAssessment, correction: String?)
+        case relaxation(Relaxation)
     }
 
     public let id: String
@@ -132,7 +134,10 @@ public struct TimelineEvent: Identifiable, Equatable, Sendable {
         health: HealthReview,
         entries: [FeelingEntry],
         calendar: Calendar,
-        dayIndex: HealthDayIndex? = nil
+        dayIndex: HealthDayIndex? = nil,
+        stressAssessments: [StressAssessment] = [],
+        stressCorrections: [Date: String] = [:],
+        relaxations: [Relaxation] = []
     ) -> [TimelineEvent] {
         var result: [TimelineEvent] = []
         let dayStart = calendar.startOfDay(for: day)
@@ -250,6 +255,24 @@ public struct TimelineEvent: Identifiable, Equatable, Sendable {
                 occurredAt: workout.start,
                 track: .measurement,
                 payload: .workout(workout)
+            ))
+        }
+
+        for row in stressAssessments where calendar.isDate(row.measured, inSameDayAs: dayStart) {
+            result.append(TimelineEvent(
+                id: "stress-\(row.id.timeIntervalSinceReferenceDate)",
+                occurredAt: row.measured,
+                track: .measurement,
+                payload: .stressAssessment(row, correction: stressCorrections[row.id])
+            ))
+        }
+
+        for item in relaxations where calendar.isDate(item.start, inSameDayAs: dayStart) {
+            result.append(TimelineEvent(
+                id: "relax-\(item.id.uuidString)",
+                occurredAt: item.start,
+                track: .feeling,
+                payload: .relaxation(item)
             ))
         }
 

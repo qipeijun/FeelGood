@@ -25,11 +25,14 @@ struct JournalView: View {
     @State private var reportDate = Date()
     @State private var reportPeriod: InsightPeriod = .week
     @State private var activeDayDate = Date()
+    @State private var currentDayAnchor = Calendar.current.startOfDay(for: Date())
 
     @State private var sheet: Editor?
     @State private var deletion: Deletion?
     @State private var entries: [FeelingEntry] = []
     @State private var journalFailed = false
+    @State private var stressRefreshFailed = false
+    @State private var stressRefreshID: UUID?
     @State private var saveFailed = false
     @State private var reportRevision: ReportRevision?
     @State private var toast: ToastNotice?
@@ -46,16 +49,29 @@ struct JournalView: View {
         case insights // 日报、周报与月报
     }
 
+    private enum InsightTopic: Hashable {
+        case stressReport // 独立压力报告专题页
+        case calibration  // 独立两周校准专题页
+    }
+
     private enum Editor: Identifiable {
         case feeling(Date, FeelingKind, FeelingEntry?) // 新记或更正感受
         case nap(Date)                                 // 手工补记午睡
         case measurement(Date)                         // 手工补记体重或体脂
+        case evidence(StressAssessment)                // 生理判断依据与情境纠正
+        case relaxation(Relaxation.Kind)               // 专业呼吸与趣味放松
+        case stressMeasurement                         // 主动测压
+        case stressSettings                            // 压力提醒与校准设置
 
         var id: String {
             switch self {
             case .feeling(_, _, let entry): entry?.id.uuidString ?? "feeling"
             case .nap: "nap"
             case .measurement: "measurement"
+            case .evidence(let row): "evidence-\(row.id.timeIntervalSinceReferenceDate)"
+            case .relaxation(let kind): "relaxation-\(kind.rawValue)"
+            case .stressMeasurement: "stress-measurement"
+            case .stressSettings: "stress-settings"
             }
         }
     }
@@ -78,19 +94,27 @@ struct JournalView: View {
         TabView(selection: $tab) {
             NavigationStack(path: $todayPath) {
                 TodayView(
+                    today: currentDayAnchor,
                     data: data,
                     entries: entries,
+                    stressJournal: watch.stress.journal,
+                    stressRefreshFailed: stressRefreshFailed,
                     journalFailed: journalFailed,
                     reloadJournal: reloadJournal,
                     reloadHealth: { await reloadHealth(force: true) },
-                    authorizeHealth: { await data.authorize(calendar: calendar); publishSleep() },
+                    authorizeHealth: { await data.authorize(calendar: calendar); await refreshStressOnly(); publishSleep() },
                     confirmNap: confirmNap,
                     openDay: { pushDay($0, on: .today) },
                     openTrend: { axis in
                         trendAxis = axis
                         tab = .trends
                     },
-                    openQuickLog: { kind in sheet = .feeling(Date(), kind, nil) }
+                    openQuickLog: { kind in sheet = .feeling(Date(), kind, nil) },
+                    openStressSettings: { sheet = .stressSettings },
+                    openEvidence: { sheet = .evidence($0) },
+                    openRelaxation: { sheet = .relaxation($0) },
+                    openMeasurement: { sheet = .stressMeasurement },
+                    openCalibration: { openInsightTopic(.calibration) }
                 )
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target)
@@ -106,8 +130,10 @@ struct JournalView: View {
                     anchorDate: $trendAnchorDate,
                     data: data,
                     entries: entries,
+                    stressJournal: watch.stress.journal,
                     reloadHealth: { await reloadHealth(force: true) },
                     openDay: { pushDay($0, on: .trends) },
+                    openEvidence: { sheet = .evidence($0) },
                     addMeasurement: { sheet = .measurement($0) },
                     openQuickLog: { sheet = .feeling(Date(), .pressure, nil) }
                 )
@@ -124,9 +150,13 @@ struct JournalView: View {
                     reportDate: $reportDate,
                     data: data,
                     entries: entries,
+                    stressJournal: watch.stress.journal,
                     revision: reportRevision,
                     reloadHealth: { await reloadHealth(force: true) },
                     openDay: { pushDay($0, on: .insights) },
+                    openStressReport: { insightsPath.append(InsightTopic.stressReport) },
+                    openCalibration: { insightsPath.append(InsightTopic.calibration) },
+                    openEvidence: { sheet = .evidence($0) },
                     confirmNap: confirmNap,
                     addFeeling: { sheet = .feeling($0, .pressure, nil) },
                     editFeeling: { sheet = .feeling($0.occurredAt, $0.feeling.descriptor.kind, $0) },
@@ -139,6 +169,9 @@ struct JournalView: View {
                 )
                 .navigationDestination(for: Date.self) { target in
                     dayTimelineDestination(initial: target)
+                }
+                .navigationDestination(for: InsightTopic.self) { topic in
+                    insightTopicDestination(topic)
                 }
             }
             .tabItem { Label("洞察", systemImage: "lightbulb") }
@@ -189,12 +222,30 @@ struct JournalView: View {
             updateRevision()
         }
         .onChange(of: watch.revision) { _, _ in reloadJournal() }
+        .onChange(of: data.stressInvalidation) { _, _ in
+            Task { await refreshStressOnly() }
+        }
         .onChange(of: watchTotal) { _, _ in publishSleep() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                let nowDay = calendar.startOfDay(for: Date())
+                if nowDay != currentDayAnchor {
+                    currentDayAnchor = nowDay
+                    trendAnchorDate = Date()
+                    reportDate = Date()
+                    activeDayDate = Date()
+                }
+                watch.retry()
                 reloadJournal()
-                Task { await reloadHealth(force: false) }
+                Task { await reloadHealth(force: false, cooldownSeconds: 60) }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            currentDayAnchor = calendar.startOfDay(for: Date())
+            trendAnchorDate = Date()
+            reportDate = Date()
+            activeDayDate = Date()
+            Task { await reloadHealth(force: true) }
         }
     }
 
@@ -208,11 +259,53 @@ struct JournalView: View {
         }
     }
 
+    private func openInsightTopic(_ topic: InsightTopic) {
+        tab = .insights
+        insightsPath = NavigationPath()
+        insightsPath.append(topic)
+    }
+
+    @ViewBuilder
+    private func insightTopicDestination(_ topic: InsightTopic) -> some View {
+        switch topic {
+        case .stressReport:
+            StressReportView(
+                journal: watch.stress.journal,
+                data: data,
+                entries: entries,
+                openDay: { pushDay($0, on: .insights) }
+            )
+        case .calibration:
+            StressCalibrationView(
+                calibration: watch.stress.journal.calibration,
+                onStart: { workHours in
+                    try watch.updateStress { journal in
+                        journal.calibration = StressCalibration(
+                            start: Date(),
+                            calendar: calendar,
+                            workHours: workHours
+                        )
+                    }
+                    presentToast("已开启两周校准周期", icon: "slider.horizontal.3")
+                },
+                onExit: {
+                    try watch.updateStress { journal in
+                        journal.calibration?.exit(at: Date())
+                    }
+                    presentToast("已退出两周校准并同步手表", icon: "checkmark.circle.fill")
+                }
+            )
+        }
+    }
+
     private func dayTimelineDestination(initial: Date) -> some View {
         DayTimelineView(
             selectedDate: $activeDayDate,
             data: data,
             entries: entries,
+            originDate: initial,
+            stressJournal: watch.stress.journal,
+            openEvidence: { sheet = .evidence($0) },
             confirmNap: confirmNap,
             addFeeling: { sheet = .feeling($0, .pressure, nil) },
             editFeeling: { sheet = .feeling($0.occurredAt, $0.feeling.descriptor.kind, $0) },
@@ -259,6 +352,31 @@ struct JournalView: View {
                 try data.saveReading(reading)
                 presentToast("已保存\(reading.metric.title)记录")
             }
+        case .evidence(let assessment):
+            StressEvidenceSheet(
+                assessment: assessment,
+                initialCorrection: watch.stress.journal.corrections[assessment.id]
+            ) { id, context in
+                try watch.updateStress { $0.correct(id, context: context) }
+                presentToast(context == nil ? "已撤销情境补充" : "已保存情境补充")
+            }
+        case .relaxation(let kind):
+            StressRelaxationSheet(initialKind: kind, onSave: { relaxation in
+                try watch.updateStress { $0.record(relaxation) }
+            }, onRemeasure: {
+                switchSheet(to: .stressMeasurement)
+            })
+        case .stressMeasurement:
+            StressMeasurementSheet(
+                sourceLabel: watch.stress.journal.history.last.map { formatStressSourceName($0.source) } ?? "Apple Watch",
+                supported: false
+            ) {
+                switchSheet(to: .relaxation(.breathing))
+            }
+        case .stressSettings:
+            StressSettingsSheet(calibration: watch.stress.journal.calibration) {
+                openInsightTopic(.calibration)
+            }
         }
     }
 
@@ -285,10 +403,27 @@ struct JournalView: View {
         }
     }
 
-    private func reloadHealth(force: Bool = false) async {
+    private func reloadHealth(force: Bool = false, cooldownSeconds: TimeInterval = 300) async {
         let earliest = min(trendAnchorDate, min(reportDate, activeDayDate))
-        await data.refresh(around: earliest, calendar: calendar, force: force)
+        await data.refresh(around: earliest, calendar: calendar, force: force, cooldownSeconds: cooldownSeconds)
+        await refreshStressOnly()
         publishSleep()
+    }
+
+    private func refreshStressOnly() async {
+        guard data.canReadHealth else { return }
+        let id = UUID()
+        stressRefreshID = id
+        do {
+            try await watch.refreshStress(calendar: calendar, recovery: StressUIConfig.provisionalRecovery)
+            guard stressRefreshID == id, !Task.isCancelled else { return }
+            stressRefreshFailed = false
+        } catch {
+            if stressRefreshID == id, !Task.isCancelled {
+                Diagnostics.failure("压力数据读取失败", batch: id, error: error)
+                stressRefreshFailed = true
+            }
+        }
     }
 
     private var watchTotal: TimeInterval? {
@@ -325,6 +460,14 @@ struct JournalView: View {
         } catch {
             Diagnostics.failure("删除记录失败", batch: UUID(), error: error)
             saveFailed = true
+        }
+    }
+
+    private func switchSheet(to next: Editor) {
+        sheet = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            sheet = next
         }
     }
 

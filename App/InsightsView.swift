@@ -16,9 +16,13 @@ struct InsightsView: View {
     @Binding var reportDate: Date
     let data: ReviewData
     let entries: [FeelingEntry]
+    let stressJournal: StressJournal
     let revision: ReportRevision?
     let reloadHealth: () async -> Void
     let openDay: (Date) -> Void
+    let openStressReport: () -> Void
+    let openCalibration: () -> Void
+    let openEvidence: (StressAssessment) -> Void
     let confirmNap: (Nap) -> Void
     let addFeeling: (Date) -> Void
     let editFeeling: (FeelingEntry) -> Void
@@ -30,6 +34,7 @@ struct InsightsView: View {
     let openQuickLog: () -> Void
 
     @Environment(\.calendar) private var calendar
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var navTick = 0
 
@@ -92,6 +97,8 @@ struct InsightsView: View {
                         data: data,
                         entries: entries,
                         embedded: true,
+                        stressJournal: stressJournal,
+                        openEvidence: openEvidence,
                         confirmNap: confirmNap,
                         addFeeling: addFeeling,
                         editFeeling: editFeeling,
@@ -145,13 +152,15 @@ struct InsightsView: View {
                     )
                 }
 
+                specialTopicsSection
+
                 ReportRevisionView(metadata: revision)
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, 32)
+            .padding(.bottom, 36)
         }
-        .background(FGTheme.canvas.ignoresSafeArea())
+        .background(FGAtmosphereBackdrop(tint: FGTheme.brand))
         .navigationTitle("洞察")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -199,16 +208,117 @@ struct InsightsView: View {
     }
 
     private var monthHeroCard: some View {
-        FGCard {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(reportDate.formatted(.dateTime.year().month())) · 月度对比")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(FGTheme.brand)
-                Text("逐维比较本期与上期变化")
-                    .font(.title3.weight(.bold))
-                Text("各维度仅按实际有效天数统计均值与覆盖率，缺失记录不参与计算。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(reportDate.formatted(.dateTime.year().month())) · 月度对比")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(FGTheme.brand)
+            Text("逐维比较本期与上期变化")
+                .font(.system(size: 21, weight: .semibold))
+                .tracking(-0.3)
+            Text("各维度仅按实际有效天数统计均值与覆盖率，缺失记录不参与计算。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            FGTheme.surface,
+                            FGTheme.surface,
+                            FGTheme.brand.opacity(colorScheme == .dark ? 0.12 : 0.055)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .shadow(
+                    color: colorScheme == .dark ? .clear : Color.black.opacity(0.038),
+                    radius: 14, x: 0, y: 6
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [FGTheme.cardTopHighlight, FGTheme.cardStroke],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.75
+                )
+        )
+    }
+
+    private var specialTopicsSection: some View {
+        let cal = CalibrationPresentation.build(calibration: stressJournal.calibration, now: Date(), calendar: calendar)
+        let calSubtitle = cal.shortStatusSubtitle
+
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("专题报告与实验")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+                .padding(.top, 4)
+
+            FGCard(padding: 0, cornerRadius: 22) {
+                VStack(spacing: 0) {
+                    Button(action: openStressReport) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(FGTheme.cardiacRose)
+                                .frame(width: 34, height: 34)
+                                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(FGTheme.cardiacRose.opacity(0.12)))
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("压力报告")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Text("日间记录分布、常见时段、放松反馈与身心对照")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                    }
+
+                    Divider().opacity(0.45).padding(.leading, 62)
+
+                    Button(action: openCalibration) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(FGTheme.brand)
+                                .frame(width: 34, height: 34)
+                                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(FGTheme.brandSoft))
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("两周校准")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Text(calSubtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                    }
+                }
             }
         }
     }

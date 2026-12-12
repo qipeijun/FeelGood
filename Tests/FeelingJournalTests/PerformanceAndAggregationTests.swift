@@ -191,6 +191,30 @@ struct PerformanceAndAggregationTests {
         #expect(decoded.sampleCount == nil)
     }
 
+    @Test func healthSnapshotCacheRoundTripsThroughProtectedLocalFile() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "fg-snap-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = LocalFile<HealthSnapshotCache>(dir.appending(path: "health-snapshot-cache.json"), protected: true)
+
+        let wake = try day(20, hour: 7)
+        let sleep = SleepSample(id: UUID(), start: wake.addingTimeInterval(-7 * 3600), end: wake, phase: .core, source: "Apple Watch")
+        let hr = HealthReading(
+            id: "hr-day-20", metric: .heartRate, date: wake, value: 68,
+            source: "苹果健康 · 日心率汇总", minValue: 52, maxValue: 108
+        )
+        let workout = WorkoutReading(id: UUID(), start: wake.addingTimeInterval(3600), end: wake.addingTimeInterval(5400), duration: 1800, title: "步行", source: "Apple Watch")
+        let review = HealthReview(sleep: [sleep], readings: [hr], workouts: [workout])
+        let expectedStart = try day(0, hour: 0)
+
+        try file.save(HealthSnapshotCache(review: review, loadedStart: expectedStart))
+        let restored = try #require(try file.load())
+        #expect(restored.loadedStart == expectedStart)
+        #expect(restored.review.sleep.count == 1)
+        #expect(restored.review.readings.first?.minValue == 52)
+        #expect(restored.review.readings.first?.maxValue == 108)
+        #expect(restored.review.workouts.count == 1)
+    }
+
     @Test func fullYearDenseDatasetAggregatesWellUnderBudget() throws {
         var sleepSamples: [SleepSample] = []
         var readings: [HealthReading] = []

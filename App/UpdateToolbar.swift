@@ -44,50 +44,91 @@ struct UpdateToolbar: ViewModifier {
             if !checked { await check() }
         }
         .sheet(isPresented: $presented) {
-            NavigationStack {
-                List {
-                    Section("当前版本") {
-                        LabeledContent("已安装", value: "\(installed)（构建 \(build.map(String.init) ?? "未知")）")
-                        Button(checking ? "正在检查…" : "检查更新") { Task { await check() } }
-                            .disabled(checking)
-                        if let error {
-                            Text(error).foregroundStyle(.secondary)
-                        } else if checked && !checking && !available {
-                            Text(latest == nil ? "暂无可下载的版本" : "当前已是最新版本")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if let latest, available || (latest.version == installed && latest.build == build) {
-                        Section(available ? "发现新版本" : "当前版本安装包") {
-                            LabeledContent("版本号", value: "\(latest.version)（构建 \(latest.build)）")
-                            if !latest.notes.isEmpty { Text(latest.notes) }
-                            Link("下载未签名 IPA", destination: latest.url)
-                            Text(latest.url.absoluteString)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                            Button(copied ? "已复制下载地址" : "复制下载地址") {
-                                UIPasteboard.general.string = latest.url.absoluteString
-                                copied = true
+            FGSheetContainer(title: "版本更新", detentStyle: .comfortable) {
+                VStack(alignment: .leading, spacing: 14) {
+                    FGCard(padding: 16, cornerRadius: 20) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("当前已安装")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text("\(installed)（构建 \(build.map(String.init) ?? "未知")）")
+                                    .font(.subheadline.weight(.semibold))
+                                    .monospacedDigit()
+                            }
+                            if let error {
+                                Text(error)
+                                    .font(.caption)
+                                    .foregroundStyle(FGTheme.feelingAmber)
+                            } else if checked && !checking && !available {
+                                Text(latest == nil ? "暂无可下载的版本" : "当前已是最新版本")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                         }
-                        Section("覆盖安装指引") {
-                            Text("用全能签导入下载的 IPA，沿用原签名团队和 Bundle ID，保留原应用并覆盖安装。安装后可在这里核对版本并查看之前的日记。")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                    }
+
+                    if let latest, available || (latest.version == installed && latest.build == build) {
+                        FGCard(padding: 16, cornerRadius: 20) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Text(available ? "发现新版本" : "当前版本安装包")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(FGTheme.brand)
+                                    Spacer()
+                                    Text("\(latest.version)（构建 \(latest.build)）")
+                                        .font(.caption.weight(.semibold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(.secondary)
+                                }
+                                if !latest.notes.isEmpty {
+                                    Text(latest.notes)
+                                        .font(.subheadline)
+                                }
+                                HStack(spacing: 10) {
+                                    Link(destination: latest.url) {
+                                        Text("下载未签名 IPA")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 14)
+                                            .padding(.vertical, 8)
+                                            .background(Capsule().fill(FGTheme.brand))
+                                    }
+                                    Button(copied ? "已复制地址" : "复制地址") {
+                                        UIPasteboard.general.string = latest.url.absoluteString
+                                        copied = true
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(FGTheme.brand)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .background(Capsule().fill(FGTheme.brandSoft))
+                                }
+                                Text(latest.url.absoluteString)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                        }
+
+                        FGCard(padding: 16, cornerRadius: 20) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("覆盖安装指引")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text("用全能签导入下载的 IPA，沿用原签名团队和 Bundle ID，保留原应用并覆盖安装。安装后可在这里核对版本并查看之前的日记。")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
-                .navigationTitle("版本更新")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("完成") { presented = false }
-                    }
+            } footer: {
+                FGSheetPrimaryButton(title: checking ? "正在检查…" : "检查更新", isDisabled: checking) {
+                    Task { await check() }
                 }
             }
-            .presentationDetents([.medium, .large])
-            .presentationCornerRadius(28)
         }
     }
 

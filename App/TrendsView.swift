@@ -12,6 +12,16 @@ enum TrendAxis: String, CaseIterable, Identifiable {
     case activity = "活动"
 
     var id: Self { self }
+
+    var tint: Color {
+        switch self {
+        case .weight: return FGTheme.brand
+        case .sleep: return FGTheme.sleepCore
+        case .mood: return FGTheme.feelingGreen
+        case .pressure: return FGTheme.cardiacRose
+        case .activity: return FGTheme.feelingGreen
+        }
+    }
 }
 
 /// 趋势周期窗口。
@@ -25,23 +35,25 @@ enum TrendWindow: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .week: "周"
-        case .month: "月"
-        case .quarter: "季"
-        case .year: "年"
+        case .week: return "周"
+        case .month: return "月"
+        case .quarter: return "季"
+        case .year: return "年"
         }
     }
 }
 
-/// 「趋势」一级页：多周期分桶图表（周/月按日、季按周、年按月）+ 隔离拖选交互 + 情绪月历 + 近期回顾。
+/// 「趋势」一级页：多周期分桶图表 + 轻点锁定与不抢滚横拖 + 固定顶部读数槽 + 全量绘区防越界裁切（ADR-0002）。
 struct TrendsView: View {
     @Binding var axis: TrendAxis
     @Binding var window: TrendWindow
     @Binding var anchorDate: Date
     let data: ReviewData
     let entries: [FeelingEntry]
+    let stressJournal: StressJournal
     let reloadHealth: () async -> Void
     let openDay: (Date) -> Void
+    let openEvidence: (StressAssessment) -> Void
     let addMeasurement: (Date) -> Void
     let openQuickLog: () -> Void
 
@@ -68,15 +80,9 @@ struct TrendsView: View {
         }
     }
 
-    private var chartDomain: ClosedRange<Date> {
-        let first = days.first ?? calendar.startOfDay(for: anchorDate)
-        let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: anchorDate)) ?? anchorDate
-        return first...end
-    }
-
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 Picker("时间范围", selection: $window) {
                     ForEach(TrendWindow.allCases) { item in
                         Text(item.title).tag(item)
@@ -91,7 +97,6 @@ struct TrendsView: View {
                     WeightTrendChartCard(
                         days: days,
                         granularity: granularity,
-                        chartDomain: chartDomain,
                         anchorDate: anchorDate,
                         data: data,
                         calendar: calendar,
@@ -103,7 +108,6 @@ struct TrendsView: View {
                     SleepTrendChartCard(
                         days: days,
                         granularity: granularity,
-                        chartDomain: chartDomain,
                         data: data,
                         calendar: calendar,
                         openDay: openDay
@@ -112,11 +116,17 @@ struct TrendsView: View {
                     moodCalendarCard
                     moodDistributionCard
                 case .pressure:
+                    StressDayChartCard(
+                        selectedDate: $anchorDate,
+                        journal: stressJournal,
+                        entries: entries,
+                        openEvidence: openEvidence,
+                        openDay: openDay
+                    )
                     CardiacTrendChartCard(
                         cardiacMetric: $cardiacMetric,
                         days: days,
                         granularity: granularity,
-                        chartDomain: chartDomain,
                         anchorDate: anchorDate,
                         data: data,
                         entries: entries,
@@ -127,7 +137,6 @@ struct TrendsView: View {
                     ActivityStepsChartCard(
                         days: days,
                         granularity: granularity,
-                        chartDomain: chartDomain,
                         data: data,
                         calendar: calendar,
                         openDay: openDay
@@ -139,9 +148,9 @@ struct TrendsView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, 32)
+            .padding(.bottom, 36)
         }
-        .background(FGTheme.canvas.ignoresSafeArea())
+        .background(FGAtmosphereBackdrop(tint: axis.tint))
         .navigationTitle("趋势")
         .navigationBarTitleDisplayMode(.large)
         .sensoryFeedback(.selection, trigger: selectionTick)
@@ -160,32 +169,20 @@ struct TrendsView: View {
             }
         }
         .sheet(isPresented: $showDateJump) {
-            NavigationStack {
-                VStack {
+            FGSheetContainer(title: "选择历史日期", detentStyle: .comfortable) {
+                FGCard(padding: 10, cornerRadius: 22) {
                     DatePicker("跳转到日期", selection: $anchorDate, in: ...Date(), displayedComponents: .date)
                         .datePickerStyle(.graphical)
-                        .padding()
-                    Button("打开这一天的时间线") {
-                        showDateJump = false
-                        openDay(anchorDate)
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 11)
-                    .background(Capsule().fill(FGTheme.brand))
-                    Spacer()
                 }
-                .navigationTitle("选择历史日期")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("完成") { showDateJump = false }
-                    }
+            } footer: {
+                FGSheetPrimaryButton(title: "打开这一天的时间线") {
+                    showDateJump = false
+                    openDay(anchorDate)
+                }
+                FGSheetSecondaryButton(title: "仅切换趋势日期") {
+                    showDateJump = false
                 }
             }
-            .presentationDetents([.medium, .large])
-            .presentationCornerRadius(28)
         }
         .refreshable { await reloadHealth() }
     }
@@ -230,9 +227,9 @@ struct TrendsView: View {
             validDays.contains(calendar.startOfDay(for: $0.date))
         }.sorted { $0.date < $1.date }
 
-        return FGCard(padding: 14, cornerRadius: 18) {
+        return FGCard(padding: 16, cornerRadius: 20) {
             HStack {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("体脂率（独立记录）")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -267,8 +264,8 @@ struct TrendsView: View {
         }()
         let filledCount = monthDays.count { $0.feeling != nil }
 
-        return FGCard {
-            VStack(alignment: .leading, spacing: 12) {
+        return FGCard(padding: 18, cornerRadius: 24) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Button { stepMonth(by: -1) } label: {
                         Image(systemName: "chevron.left")
@@ -280,7 +277,8 @@ struct TrendsView: View {
                     .accessibilityLabel("上个月")
 
                     Text(anchorDate, format: .dateTime.year().month())
-                        .font(.subheadline.weight(.bold))
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
 
                     Button { stepMonth(by: 1) } label: {
                         Image(systemName: "chevron.right")
@@ -296,11 +294,12 @@ struct TrendsView: View {
                     Spacer()
                     Text("已填 \(filledCount)/\(monthDays.count) 天")
                         .font(.caption.weight(.semibold))
+                        .monospacedDigit()
                         .foregroundStyle(FGTheme.brand)
                 }
 
                 let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
-                LazyVGrid(columns: columns, spacing: 7) {
+                LazyVGrid(columns: columns, spacing: 8) {
                     ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { label in
                         Text(label)
                             .font(.caption2.weight(.semibold))
@@ -308,28 +307,30 @@ struct TrendsView: View {
                     }
 
                     ForEach(0..<firstWeekdayOffset, id: \.self) { _ in
-                        Color.clear.frame(height: 32)
+                        Color.clear.frame(height: 34)
                     }
 
                     ForEach(monthDays) { cell in
                         Button { openDay(cell.date) } label: {
                             if let feeling = cell.feeling {
                                 Text("\(cell.dayNumber)")
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .monospacedDigit()
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 34)
                                     .background(Circle().fill(FGTheme.color(for: feeling)))
                             } else {
                                 Text("\(cell.dayNumber)")
-                                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                                    .font(.system(size: 13, weight: .medium))
+                                    .monospacedDigit()
                                     .foregroundStyle(.tertiary)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 34)
                                     .background(Circle().fill(FGTheme.surfaceSubtle))
                                     .overlay(
                                         Circle()
-                                            .strokeBorder(Color.secondary.opacity(0.32), style: StrokeStyle(lineWidth: 1, dash: [2.5, 2.5]))
+                                            .strokeBorder(Color.secondary.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [2.5, 2.5]))
                                     )
                             }
                         }
@@ -338,7 +339,7 @@ struct TrendsView: View {
                     }
                 }
 
-                Divider().opacity(0.6)
+                Divider().opacity(0.45)
 
                 HStack(spacing: 10) {
                     ForEach([Feeling.veryLowMood, .lowMood, .calm, .happy, .veryHappy]) { item in
@@ -373,7 +374,7 @@ struct TrendsView: View {
         let allDayTotal = review.feedbackDates(.mood, allDay: true).count
         let moods = Feeling.allCases.filter { $0.descriptor.kind == .mood }
 
-        return FGCard(padding: 14, cornerRadius: 18) {
+        return FGCard(padding: 16, cornerRadius: 20) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("心情分布（按有效日期计）")
@@ -397,9 +398,11 @@ struct TrendsView: View {
                         Spacer()
                         Text("即时 \(instantDays) 天")
                             .font(.caption)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                         Text("全天 \(allDayDays) 天")
                             .font(.caption)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -414,7 +417,7 @@ struct TrendsView: View {
             .flatMap { data.dayIndex.workouts(on: $0, calendar: calendar) }
             .sorted { $0.start > $1.start }
 
-        return FGCard(padding: 14, cornerRadius: 18) {
+        return FGCard(padding: 16, cornerRadius: 20) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("训练记录")
@@ -423,6 +426,7 @@ struct TrendsView: View {
                     Spacer()
                     Text("\(workouts.count) 次")
                         .font(.caption2)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
 
@@ -440,6 +444,7 @@ struct TrendsView: View {
                                         .foregroundStyle(.primary)
                                     Text("\(item.start.formatted(.dateTime.month().day().hour().minute())) · \(item.source)")
                                         .font(.caption)
+                                        .monospacedDigit()
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -449,7 +454,7 @@ struct TrendsView: View {
                             }
                         }
                         if item.id != workouts.prefix(5).last?.id {
-                            Divider()
+                            Divider().opacity(0.45)
                         }
                     }
                 }
@@ -461,10 +466,10 @@ struct TrendsView: View {
 
     private var recentDaysSection: some View {
         let recent = Array(days.suffix(7).reversed())
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("近期状态记录")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text("点按查看单日")
@@ -474,7 +479,7 @@ struct TrendsView: View {
             .padding(.horizontal, 4)
             .padding(.top, 4)
 
-            FGCard(padding: 0, cornerRadius: 20) {
+            FGCard(padding: 0, cornerRadius: 22) {
                 VStack(spacing: 0) {
                     ForEach(Array(recent.enumerated()), id: \.element) { idx, day in
                         let hasFeeling = entries.contains { calendar.isDate($0.occurredAt, inSameDayAs: day) }
@@ -488,6 +493,7 @@ struct TrendsView: View {
                                 DualTrackNode(track: hasFeeling ? .feeling : .measurement)
                                 Text(day, format: .dateTime.month().day().weekday())
                                     .font(.subheadline.weight(.semibold))
+                                    .monospacedDigit()
                                     .foregroundStyle(.primary)
                                     .frame(width: 92, alignment: .leading)
                                 Text(compactSummary(sleepText: sleepText, pressure: pressure))
@@ -499,11 +505,11 @@ struct TrendsView: View {
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.tertiary)
                             }
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, 16)
                             .padding(.vertical, 13)
                         }
                         if idx < recent.count - 1 {
-                            Divider().padding(.leading, 36)
+                            Divider().opacity(0.45).padding(.leading, 38)
                         }
                     }
                 }
@@ -527,19 +533,18 @@ struct TrendsView: View {
     }
 }
 
-// MARK: - 独立隔离图表卡片：拖选仅重绘自身，保障 120Hz 丝滑
+// MARK: - 1. 体重趋势卡（零越界面积基线 + 轻点锁定 + 固定顶部槽）
 
 private struct WeightTrendChartCard: View {
     let days: [Date]
     let granularity: TrendGranularity
-    let chartDomain: ClosedRange<Date>
     let anchorDate: Date
     let data: ReviewData
     let calendar: Calendar
     let addMeasurement: (Date) -> Void
     let openDay: (Date) -> Void
 
-    @State private var inspectedDate: Date?
+    @State private var lockedBucketID: Date?
 
     var body: some View {
         let validDays = Set(days)
@@ -556,45 +561,68 @@ private struct WeightTrendChartCard: View {
         )
         let means = data.allHealth.weightAverages(on: days, calendar: calendar)
         let segments = weightSegments(means)
-        let activeBucket = inspectedDate.flatMap { nearestBucket(to: $0, in: aggregated.buckets) }
-        let activeDay = inspectedDate.map { calendar.startOfDay(for: $0) }
-        let highlightedReading = activeDay.flatMap { day in
-            readings.last { calendar.isDate($0.date, inSameDayAs: day) }
+        let xDomain = lineChartDomain(days: days, granularity: granularity, calendar: calendar)
+        let activeBucket = lockedBucketID.flatMap { id in aggregated.buckets.first { $0.id == id } }
+        let highlightedReading = activeBucket.flatMap { bucket in
+            readings.last { calendar.isDate($0.date, inSameDayAs: bucket.start) }
         } ?? readings.last
 
-        return FGCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(granularity == .day ? "体重 · 原始点与分来源 7 日均线" : "体重 · \(granularity.label)与范围")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    SemanticBadge(text: granularity.label, tint: FGTheme.brand, isEmphasized: granularity != .day)
-                }
+        // 显式计算带留白的 Y 轴域，用于 AreaMark yStart 锚定，彻底防止向 0 填充溢出。
+        let yBounds: (min: Double, max: Double) = {
+            var allValues = readings.map(\.value) + means.map(\.average)
+            allValues += aggregated.buckets.flatMap { [$0.minValue, $0.maxValue] }
+            let lo = allValues.min() ?? 50
+            let hi = allValues.max() ?? 80
+            let pad = max(0.5, (hi - lo) * 0.16)
+            return (lo - pad, hi + pad)
+        }()
+
+        return FGCard(padding: 18, cornerRadius: 24) {
+            VStack(alignment: .leading, spacing: 12) {
+                TrendFixedHeaderRow(
+                    defaultSubtitle: granularity == .day ? "体重 · 原始点与分来源 7 日均线" : "体重 · \(granularity.label)与波动范围",
+                    granularity: granularity,
+                    tint: FGTheme.brand,
+                    activeBucket: activeBucket,
+                    onOpenDay: { openDay($0.end) },
+                    onClear: { lockedBucketID = nil }
+                )
 
                 HStack(alignment: .firstTextBaseline) {
-                    if let bucket = activeBucket, granularity != .day {
+                    if let bucket = activeBucket {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(bucket.value.formatted(.number.precision(.fractionLength(1))))
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .font(.system(size: 30, weight: .semibold))
+                                .tracking(-0.7)
                                 .monospacedDigit()
                                 .contentTransition(.numericText())
                             Text("kg")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.secondary)
-                            Text("(\(bucket.minValue.formatted(.number.precision(.fractionLength(1))))–\(bucket.maxValue.formatted(.number.precision(.fractionLength(1)))))")
-                                .font(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
+                            if granularity != .day {
+                                Text("\(bucket.minValue.formatted(.number.precision(.fractionLength(1))))–\(bucket.maxValue.formatted(.number.precision(.fractionLength(1))))")
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            } else if let r = highlightedReading {
+                                Text("· \(r.source)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                         }
                     } else if let current = highlightedReading {
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(current.value.formatted(.number.precision(.fractionLength(1))))
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .font(.system(size: 30, weight: .semibold))
+                                .tracking(-0.7)
                                 .monospacedDigit()
                                 .contentTransition(.numericText())
                             Text("kg")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Text("最近")
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     } else {
@@ -607,6 +635,7 @@ private struct WeightTrendChartCard: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(FGTheme.brand)
                 }
+                .frame(height: 36)
 
                 if readings.isEmpty && means.isEmpty {
                     TrendEmptyHint("连接苹果健康或点补记体重，同来源按当日首次有效称量计算 7 日均线。")
@@ -617,7 +646,8 @@ private struct WeightTrendChartCard: View {
                                 ForEach(segment.points, id: \.day) { point in
                                     AreaMark(
                                         x: .value("日期", point.day),
-                                        y: .value("七日均线", point.average),
+                                        yStart: .value("下界", yBounds.min),
+                                        yEnd: .value("七日均线", point.average),
                                         series: .value("均线阴影", segment.key)
                                     )
                                     .foregroundStyle(
@@ -627,7 +657,7 @@ private struct WeightTrendChartCard: View {
                                             endPoint: .bottom
                                         )
                                     )
-                                    .interpolationMethod(.catmullRom)
+                                    .interpolationMethod(.monotone)
 
                                     LineMark(
                                         x: .value("日期", point.day),
@@ -635,29 +665,33 @@ private struct WeightTrendChartCard: View {
                                         series: .value("均线", segment.key)
                                     )
                                     .foregroundStyle(by: .value("来源", "\(point.source) · 7日均"))
-                                    .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round))
-                                    .interpolationMethod(.catmullRom)
+                                    .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                                    .interpolationMethod(.monotone)
                                 }
                             }
 
                             ForEach(readings) { reading in
-                                let isHighlighted = activeDay.map { calendar.isDate(reading.date, inSameDayAs: $0) } ?? false
+                                let isMatch = activeBucket.map { calendar.isDate(reading.date, inSameDayAs: $0.start) } ?? false
+                                let dimmed = activeBucket != nil && !isMatch
                                 PointMark(
                                     x: .value("日期", reading.date),
                                     y: .value("体重", reading.value)
                                 )
                                 .foregroundStyle(by: .value("来源", reading.source))
-                                .symbolSize(isHighlighted ? 72 : 34)
+                                .opacity(dimmed ? 0.30 : 1.0)
+                                .symbolSize(isMatch ? 72 : 34)
                             }
                         } else {
                             ForEach(aggregated.buckets) { bucket in
+                                let isMatch = activeBucket?.id == bucket.id
+                                let dimmed = activeBucket != nil && !isMatch
                                 if bucket.maxValue > bucket.minValue {
                                     RuleMark(
                                         x: .value("周期", bucket.start),
                                         yStart: .value("最低", bucket.minValue),
                                         yEnd: .value("最高", bucket.maxValue)
                                     )
-                                    .foregroundStyle(FGTheme.brand.opacity(0.28))
+                                    .foregroundStyle(FGTheme.brand.opacity(dimmed ? 0.14 : 0.30))
                                     .lineStyle(StrokeStyle(lineWidth: 6, lineCap: .round))
                                 }
 
@@ -665,35 +699,39 @@ private struct WeightTrendChartCard: View {
                                     x: .value("周期", bucket.start),
                                     y: .value("均值", bucket.value)
                                 )
-                                .foregroundStyle(FGTheme.brand)
-                                .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
-                                .interpolationMethod(.catmullRom)
+                                .foregroundStyle(FGTheme.brand.opacity(activeBucket == nil ? 0.9 : 0.45))
+                                .lineStyle(StrokeStyle(lineWidth: 2.0, lineCap: .round))
+                                .interpolationMethod(.monotone)
 
                                 PointMark(
                                     x: .value("周期", bucket.start),
                                     y: .value("均值", bucket.value)
                                 )
                                 .foregroundStyle(FGTheme.brand)
-                                .symbolSize(activeBucket?.id == bucket.id ? 74 : 38)
+                                .opacity(dimmed ? 0.32 : 1.0)
+                                .symbolSize(isMatch ? 76 : 38)
                             }
                         }
 
-                        if let marker = (granularity == .day ? activeDay : activeBucket?.start) {
-                            RuleMark(x: .value("选中", marker))
+                        if let activeBucket {
+                            RuleMark(x: .value("选中", activeBucket.start))
                                 .foregroundStyle(FGTheme.brand.opacity(0.45))
                                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 2]))
                         }
                     }
-                    .chartXScale(domain: chartDomain)
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .chartXSelection(value: $inspectedDate)
+                    .chartXScale(domain: xDomain)
+                    .chartYScale(domain: yBounds.min...yBounds.max)
+                    .chartPlotStyle { $0.clipped() }
+                    .chartOverlay { proxy in
+                        ChartScrubOverlay(proxy: proxy, buckets: aggregated.buckets, lockedBucketID: $lockedBucketID)
+                    }
                     .chartYAxis {
                         AxisMarks(position: .trailing) { _ in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2.5, 2.5]))
                             AxisValueLabel()
                         }
                     }
-                    .frame(height: 176)
+                    .frame(height: 178)
 
                     if let stats = aggregated.stats {
                         TrendStatsStrip(
@@ -704,23 +742,12 @@ private struct WeightTrendChartCard: View {
                             tint: FGTheme.brand
                         )
                     }
-
-                    if let activeBucket {
-                        let targetDay = granularity == .day ? (activeDay ?? activeBucket.end) : activeBucket.end
-                        let detail = granularity == .day
-                            ? (highlightedReading.map { "\($0.source) · \($0.value.formatted(.number.precision(.fractionLength(1)))) kg" } ?? "当日暂无称重")
-                            : "均值 \(activeBucket.value.formatted(.number.precision(.fractionLength(1)))) kg · 有效 \(activeBucket.validDays) 天"
-                        TrendInspectFooter(
-                            label: bucketRangeLabel(activeBucket, granularity: granularity),
-                            detail: detail,
-                            onOpen: { openDay(targetDay) }
-                        )
-                    }
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: activeBucket?.id)
-        .onChange(of: granularity) { _, _ in inspectedDate = nil }
+        .sensoryFeedback(.selection, trigger: lockedBucketID)
+        .onChange(of: granularity) { _, _ in lockedBucketID = nil }
+        .onChange(of: anchorDate) { _, _ in lockedBucketID = nil }
     }
 
     private func weightSegments(_ points: [WeightAveragePoint]) -> [(key: String, points: [WeightAveragePoint])] {
@@ -740,18 +767,20 @@ private struct WeightTrendChartCard: View {
     }
 }
 
+// MARK: - 2. 睡眠柱状图（首尾桶域对齐 + 零基比例尺 + 轻点锁定）
+
 private struct SleepTrendChartCard: View {
     let days: [Date]
     let granularity: TrendGranularity
-    let chartDomain: ClosedRange<Date>
     let data: ReviewData
     let calendar: Calendar
     let openDay: (Date) -> Void
 
-    @State private var inspectedDate: Date?
+    @State private var lockedBucketID: Date?
 
     private struct SleepBarSlice: Identifiable {
         let id: String
+        let bucketID: Date
         let start: Date
         let hours: Double
         let category: String
@@ -772,63 +801,75 @@ private struct SleepTrendChartCard: View {
             sleepOn: { data.sleep(on: $0, calendar: calendar) },
             calendar: calendar
         )
+        let xDomain = barChartDomain(days: days, granularity: granularity, calendar: calendar)
         let slices: [SleepBarSlice] = aggregated.buckets.flatMap { bucket -> [SleepBarSlice] in
             var result: [SleepBarSlice] = []
             if bucket.value > 0 {
-                result.append(SleepBarSlice(id: "m-\(bucket.id.timeIntervalSinceReferenceDate)", start: bucket.start, hours: bucket.value, category: "夜间主睡眠"))
+                result.append(SleepBarSlice(id: "m-\(bucket.id.timeIntervalSinceReferenceDate)", bucketID: bucket.id, start: bucket.start, hours: bucket.value, category: "夜间主睡眠"))
             }
             if bucket.secondaryValue > 0 {
-                result.append(SleepBarSlice(id: "n-\(bucket.id.timeIntervalSinceReferenceDate)", start: bucket.start, hours: bucket.secondaryValue, category: "已确认午睡"))
+                result.append(SleepBarSlice(id: "n-\(bucket.id.timeIntervalSinceReferenceDate)", bucketID: bucket.id, start: bucket.start, hours: bucket.secondaryValue, category: "已确认午睡"))
             }
             return result
         }
-        let activeBucket = inspectedDate.flatMap { nearestBucket(to: $0, in: aggregated.buckets) }
+        let activeBucket = lockedBucketID.flatMap { id in aggregated.buckets.first { $0.id == id } }
         let headerDuration: TimeInterval? = activeBucket.map { ($0.value + $0.secondaryValue) * 3600 }
             ?? aggregated.stats.map { $0.average * 3600 }
+        let maxHour = max(8.0, ((aggregated.buckets.map { $0.value + $0.secondaryValue }.max() ?? 8.0) * 1.12).rounded(.up))
 
-        return FGCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("全天睡眠（零基比例尺）")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    SemanticBadge(text: granularity.label, tint: FGTheme.sleepCore, isEmphasized: granularity != .day)
-                }
+        return FGCard(padding: 18, cornerRadius: 24) {
+            VStack(alignment: .leading, spacing: 12) {
+                TrendFixedHeaderRow(
+                    defaultSubtitle: "全天睡眠（零基比例尺）",
+                    granularity: granularity,
+                    tint: FGTheme.sleepCore,
+                    activeBucket: activeBucket,
+                    onOpenDay: { openDay($0.end) },
+                    onClear: { lockedBucketID = nil }
+                )
 
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(DurationFormat.text(headerDuration))
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(.system(size: 30, weight: .semibold))
+                        .tracking(-0.7)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     if let activeBucket {
-                        Text(bucketRangeLabel(activeBucket, granularity: granularity))
-                            .font(.caption.weight(.medium))
+                        Text(granularity == .day ? "全天总时长" : "日均 · \(activeBucket.validDays) 天")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     } else if aggregated.stats != nil {
                         Text("有效日均")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.secondary)
                     }
+                    Spacer()
                 }
+                .frame(height: 36)
 
                 if slices.isEmpty {
                     TrendEmptyHint("这段时间暂无睡眠记录，跨午夜样本按起床日归档。")
                 } else {
                     Chart(slices) { item in
+                        let dimmed = activeBucket != nil && activeBucket?.id != item.bucketID
                         BarMark(
                             x: .value("日期", item.start, unit: chartUnit),
                             y: .value("小时", item.hours)
                         )
                         .foregroundStyle(by: .value("类型", item.category))
+                        .opacity(dimmed ? 0.30 : 1.0)
                         .cornerRadius(granularity == .day ? 4 : 6)
                     }
                     .chartForegroundStyleScale([
                         "夜间主睡眠": FGTheme.sleepCore,
                         "已确认午睡": FGTheme.brand
                     ])
-                    .chartXScale(domain: chartDomain)
-                    .chartXSelection(value: $inspectedDate)
+                    .chartXScale(domain: xDomain)
+                    .chartYScale(domain: 0...maxHour)
+                    .chartPlotStyle { $0.clipped() }
+                    .chartOverlay { proxy in
+                        ChartScrubOverlay(proxy: proxy, buckets: aggregated.buckets, lockedBucketID: $lockedBucketID)
+                    }
                     .chartYAxis {
                         AxisMarks(position: .trailing) { value in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2.5, 2.5]))
@@ -839,7 +880,7 @@ private struct SleepTrendChartCard: View {
                             }
                         }
                     }
-                    .frame(height: 176)
+                    .frame(height: 178)
 
                     if let stats = aggregated.stats {
                         TrendStatsStrip(
@@ -850,38 +891,27 @@ private struct SleepTrendChartCard: View {
                             tint: FGTheme.sleepCore
                         )
                     }
-
-                    if let activeBucket {
-                        let totalText = DurationFormat.text((activeBucket.value + activeBucket.secondaryValue) * 3600)
-                        let detail = granularity == .day
-                            ? "全天 \(totalText)"
-                            : "日均 \(totalText) · 有效 \(activeBucket.validDays) 天"
-                        TrendInspectFooter(
-                            label: bucketRangeLabel(activeBucket, granularity: granularity),
-                            detail: detail,
-                            onOpen: { openDay(activeBucket.end) }
-                        )
-                    }
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: activeBucket?.id)
-        .onChange(of: granularity) { _, _ in inspectedDate = nil }
+        .sensoryFeedback(.selection, trigger: lockedBucketID)
+        .onChange(of: granularity) { _, _ in lockedBucketID = nil }
     }
 }
+
+// MARK: - 3. 压力与心脏（严格分轨 + 个人参考带 + 轻点锁定）
 
 private struct CardiacTrendChartCard: View {
     @Binding var cardiacMetric: HealthMetric
     let days: [Date]
     let granularity: TrendGranularity
-    let chartDomain: ClosedRange<Date>
     let anchorDate: Date
     let data: ReviewData
     let entries: [FeelingEntry]
     let calendar: Calendar
     let openDay: (Date) -> Void
 
-    @State private var inspectedDate: Date?
+    @State private var lockedBucketID: Date?
 
     var body: some View {
         let validDays = Set(days)
@@ -893,14 +923,24 @@ private struct CardiacTrendChartCard: View {
             readings: cardiacPool,
             calendar: calendar
         )
+        let xDomain = lineChartDomain(days: days, granularity: granularity, calendar: calendar)
         let band = CardiacRangeBand.build(metric: cardiacMetric, endingOn: anchorDate, readings: cardiacPool, calendar: calendar)
         let pressureEntries = entries.filter {
             $0.feeling.descriptor.kind == .pressure && validDays.contains(calendar.startOfDay(for: $0.occurredAt))
         }.sorted { $0.occurredAt < $1.occurredAt }
-        let activeBucket = inspectedDate.flatMap { nearestBucket(to: $0, in: aggregated.buckets) }
+        let activeBucket = lockedBucketID.flatMap { id in aggregated.buckets.first { $0.id == id } }
         let displayValue = activeBucket?.value ?? aggregated.buckets.last?.value
 
-        return FGCard {
+        let yBounds: (min: Double, max: Double) = {
+            var vals = aggregated.buckets.flatMap { [$0.minValue, $0.maxValue] }
+            if let band { vals += [band.lower, band.upper] }
+            let lo = vals.min() ?? 30
+            let hi = vals.max() ?? 80
+            let pad = max(3.0, (hi - lo) * 0.16)
+            return (max(0, lo - pad), hi + pad)
+        }()
+
+        return FGCard(padding: 18, cornerRadius: 24) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Picker("心脏指标", selection: $cardiacMetric) {
@@ -908,30 +948,51 @@ private struct CardiacTrendChartCard: View {
                         Text("静息心率").tag(HealthMetric.restingHeartRate)
                     }
                     .pickerStyle(.segmented)
-                    .frame(maxWidth: 210)
+                    .frame(maxWidth: 204)
 
                     Spacer()
 
                     if let band {
                         Text("参考 \(Int(band.lower.rounded()))–\(Int(band.upper.rounded()))")
                             .font(.caption2.weight(.semibold))
+                            .monospacedDigit()
                             .foregroundStyle(FGTheme.cardiacRose)
                     }
                 }
 
-                if let value = displayValue {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                TrendFixedHeaderRow(
+                    defaultSubtitle: "\(cardiacMetric.title) · 个人 28 天参考对照",
+                    granularity: granularity,
+                    tint: FGTheme.cardiacRose,
+                    activeBucket: activeBucket,
+                    onOpenDay: { openDay($0.end) },
+                    onClear: { lockedBucketID = nil }
+                )
+
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if let value = displayValue {
                         Text(value.formatted(.number.precision(.fractionLength(0...1))))
-                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .font(.system(size: 30, weight: .semibold))
+                            .tracking(-0.7)
                             .monospacedDigit()
                             .contentTransition(.numericText())
                         Text(cardiacMetric.unit)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(.secondary)
-                        Spacer()
-                        SemanticBadge(text: granularity.label, tint: FGTheme.cardiacRose, isEmphasized: granularity != .day)
+                        if let activeBucket, granularity != .day {
+                            Text("\(Int(activeBucket.minValue.rounded()))–\(Int(activeBucket.maxValue.rounded()))")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("暂无样本")
+                            .font(.headline)
+                            .foregroundStyle(.tertiary)
                     }
+                    Spacer()
                 }
+                .frame(height: 36)
 
                 if aggregated.buckets.isEmpty {
                     TrendEmptyHint("暂无 \(cardiacMetric.title) 样本，个人基线不足时仍保留原始记录与本人自觉压力。")
@@ -939,12 +1000,12 @@ private struct CardiacTrendChartCard: View {
                     Chart {
                         if let band {
                             RectangleMark(
-                                xStart: .value("起点", chartDomain.lowerBound),
-                                xEnd: .value("终点", chartDomain.upperBound),
+                                xStart: .value("起点", xDomain.lowerBound),
+                                xEnd: .value("终点", xDomain.upperBound),
                                 yStart: .value("下限", band.lower),
                                 yEnd: .value("上限", band.upper)
                             )
-                            .foregroundStyle(FGTheme.cardiacRose.opacity(0.11))
+                            .foregroundStyle(FGTheme.cardiacRose.opacity(0.10))
                         }
 
                         if granularity == .day {
@@ -955,32 +1016,36 @@ private struct CardiacTrendChartCard: View {
                                         y: .value(cardiacMetric.title, bucket.value),
                                         series: .value("曲线", segment.key)
                                     )
-                                    .foregroundStyle(FGTheme.cardiacRose.opacity(0.85))
-                                    .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
-                                    .interpolationMethod(.catmullRom)
+                                    .foregroundStyle(FGTheme.cardiacRose.opacity(activeBucket == nil ? 0.85 : 0.40))
+                                    .lineStyle(StrokeStyle(lineWidth: 2.1, lineCap: .round))
+                                    .interpolationMethod(.monotone)
                                 }
                             }
                         } else {
                             ForEach(aggregated.buckets) { bucket in
+                                let dimmed = activeBucket != nil && activeBucket?.id != bucket.id
                                 if bucket.maxValue > bucket.minValue {
                                     RuleMark(
                                         x: .value("周期", bucket.start),
                                         yStart: .value("最低", bucket.minValue),
                                         yEnd: .value("最高", bucket.maxValue)
                                     )
-                                    .foregroundStyle(FGTheme.cardiacRose.opacity(0.28))
+                                    .foregroundStyle(FGTheme.cardiacRose.opacity(dimmed ? 0.14 : 0.28))
                                     .lineStyle(StrokeStyle(lineWidth: 6, lineCap: .round))
                                 }
                             }
                         }
 
                         ForEach(aggregated.buckets) { bucket in
+                            let isMatch = activeBucket?.id == bucket.id
+                            let dimmed = activeBucket != nil && !isMatch
                             PointMark(
                                 x: .value("日期", bucket.start),
                                 y: .value(cardiacMetric.title, bucket.value)
                             )
                             .foregroundStyle(FGTheme.cardiacRose)
-                            .symbolSize(activeBucket?.id == bucket.id ? 74 : 38)
+                            .opacity(dimmed ? 0.30 : 1.0)
+                            .symbolSize(isMatch ? 74 : 38)
                         }
 
                         if let activeBucket {
@@ -989,16 +1054,19 @@ private struct CardiacTrendChartCard: View {
                                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 2]))
                         }
                     }
-                    .chartXScale(domain: chartDomain)
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .chartXSelection(value: $inspectedDate)
+                    .chartXScale(domain: xDomain)
+                    .chartYScale(domain: yBounds.min...yBounds.max)
+                    .chartPlotStyle { $0.clipped() }
+                    .chartOverlay { proxy in
+                        ChartScrubOverlay(proxy: proxy, buckets: aggregated.buckets, lockedBucketID: $lockedBucketID)
+                    }
                     .chartYAxis {
                         AxisMarks(position: .trailing) { _ in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2.5, 2.5]))
                             AxisValueLabel()
                         }
                     }
-                    .frame(height: 150)
+                    .frame(height: 152)
 
                     if let stats = aggregated.stats {
                         TrendStatsStrip(
@@ -1011,16 +1079,17 @@ private struct CardiacTrendChartCard: View {
                     }
                 }
 
-                Divider().opacity(0.6)
+                Divider().opacity(0.45)
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("本人自觉压力（独立分轨，不与 HRV 混算）")
+                        Text("本人自觉压力（独立记录，不与 HRV 混算）")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         Spacer()
                         Text("\(pressureEntries.count) 条")
                             .font(.caption2)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
 
@@ -1035,32 +1104,23 @@ private struct CardiacTrendChartCard: View {
                                 y: .value("档位", entry.feeling.descriptor.title)
                             )
                             .foregroundStyle(FGTheme.color(for: entry.feeling))
-                            .symbolSize(52)
+                            .symbolSize(50)
                         }
-                        .chartXScale(domain: chartDomain)
+                        .chartXScale(domain: xDomain)
                         .chartYScale(domain: ["较低", "一般", "偏高"])
+                        .chartPlotStyle { $0.clipped() }
                         .chartYAxis {
                             AxisMarks(position: .trailing)
                         }
                         .frame(height: 76)
                     }
                 }
-
-                if let activeBucket {
-                    let detail = granularity == .day
-                        ? "\(Int(activeBucket.value.rounded())) \(cardiacMetric.unit) · 查看当日记录"
-                        : "均值 \(Int(activeBucket.value.rounded()))（\(Int(activeBucket.minValue.rounded()))–\(Int(activeBucket.maxValue.rounded()))）\(cardiacMetric.unit)"
-                    TrendInspectFooter(
-                        label: bucketRangeLabel(activeBucket, granularity: granularity),
-                        detail: detail,
-                        onOpen: { openDay(activeBucket.end) }
-                    )
-                }
             }
         }
-        .sensoryFeedback(.selection, trigger: activeBucket?.id)
-        .onChange(of: cardiacMetric) { _, _ in inspectedDate = nil }
-        .onChange(of: granularity) { _, _ in inspectedDate = nil }
+        .sensoryFeedback(.selection, trigger: lockedBucketID)
+        .onChange(of: cardiacMetric) { _, _ in lockedBucketID = nil }
+        .onChange(of: granularity) { _, _ in lockedBucketID = nil }
+        .onChange(of: anchorDate) { _, _ in lockedBucketID = nil }
     }
 
     private func bucketSegments(_ buckets: [TrendBucket]) -> [(key: Date, points: [TrendBucket])] {
@@ -1079,15 +1139,16 @@ private struct CardiacTrendChartCard: View {
     }
 }
 
+// MARK: - 4. 活动步数柱状图（首尾桶域对齐 + 轻点锁定 + 固定顶部槽）
+
 private struct ActivityStepsChartCard: View {
     let days: [Date]
     let granularity: TrendGranularity
-    let chartDomain: ClosedRange<Date>
     let data: ReviewData
     let calendar: Calendar
     let openDay: (Date) -> Void
 
-    @State private var inspectedDate: Date?
+    @State private var lockedBucketID: Date?
 
     private var chartUnit: Calendar.Component {
         switch granularity {
@@ -1105,55 +1166,67 @@ private struct ActivityStepsChartCard: View {
             readings: data.dayIndex.readings(for: .steps),
             calendar: calendar
         )
-        let activeBucket = inspectedDate.flatMap { nearestBucket(to: $0, in: aggregated.buckets) }
+        let xDomain = barChartDomain(days: days, granularity: granularity, calendar: calendar)
+        let activeBucket = lockedBucketID.flatMap { id in aggregated.buckets.first { $0.id == id } }
         let displaySteps = activeBucket?.value ?? aggregated.stats?.average
+        let maxY = max(2000.0, (aggregated.buckets.map(\.value).max() ?? 5000.0) * 1.12)
 
-        return FGCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("每日步数（未佩戴留空不归零）")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    SemanticBadge(text: granularity.label, tint: FGTheme.feelingGreen, isEmphasized: granularity != .day)
-                }
+        return FGCard(padding: 18, cornerRadius: 24) {
+            VStack(alignment: .leading, spacing: 12) {
+                TrendFixedHeaderRow(
+                    defaultSubtitle: "每日步数（未佩戴留空不归零）",
+                    granularity: granularity,
+                    tint: FGTheme.feelingGreen,
+                    activeBucket: activeBucket,
+                    onOpenDay: { openDay($0.end) },
+                    onClear: { lockedBucketID = nil }
+                )
 
-                if let steps = displaySteps {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if let steps = displaySteps {
                         Text(Int(steps.rounded()).formatted())
-                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .font(.system(size: 30, weight: .semibold))
+                            .tracking(-0.7)
                             .monospacedDigit()
                             .contentTransition(.numericText())
-                        Text(activeBucket == nil ? "步 / 有效日均" : "步")
+                        Text(activeBucket == nil ? "步 / 有效日均" : (granularity == .day ? "步" : "步 / 日均"))
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.secondary)
+                    } else {
+                        Text("暂无步数记录")
+                            .font(.headline)
+                            .foregroundStyle(.tertiary)
                     }
-                } else {
-                    Text("暂无步数记录")
-                        .font(.headline)
-                        .foregroundStyle(.tertiary)
+                    Spacer()
                 }
+                .frame(height: 36)
 
                 if aggregated.buckets.isEmpty {
                     TrendEmptyHint("这段时间暂无可读步数样本。")
                 } else {
                     Chart(aggregated.buckets) { bucket in
+                        let dimmed = activeBucket != nil && activeBucket?.id != bucket.id
                         BarMark(
                             x: .value("日期", bucket.start, unit: chartUnit),
                             y: .value("步数", bucket.value)
                         )
                         .foregroundStyle(FGTheme.feelingGreen.gradient)
+                        .opacity(dimmed ? 0.30 : 1.0)
                         .cornerRadius(granularity == .day ? 4 : 6)
                     }
-                    .chartXScale(domain: chartDomain)
-                    .chartXSelection(value: $inspectedDate)
+                    .chartXScale(domain: xDomain)
+                    .chartYScale(domain: 0...maxY)
+                    .chartPlotStyle { $0.clipped() }
+                    .chartOverlay { proxy in
+                        ChartScrubOverlay(proxy: proxy, buckets: aggregated.buckets, lockedBucketID: $lockedBucketID)
+                    }
                     .chartYAxis {
                         AxisMarks(position: .trailing) { _ in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2.5, 2.5]))
                             AxisValueLabel()
                         }
                     }
-                    .frame(height: 170)
+                    .frame(height: 172)
 
                     if let stats = aggregated.stats {
                         TrendStatsStrip(
@@ -1164,26 +1237,107 @@ private struct ActivityStepsChartCard: View {
                             tint: FGTheme.feelingGreen
                         )
                     }
-
-                    if let activeBucket {
-                        let detail = granularity == .day
-                            ? "\(Int(activeBucket.value.rounded()).formatted()) 步"
-                            : "日均 \(Int(activeBucket.value.rounded()).formatted()) 步 · 有效 \(activeBucket.validDays) 天"
-                        TrendInspectFooter(
-                            label: bucketRangeLabel(activeBucket, granularity: granularity),
-                            detail: detail,
-                            onOpen: { openDay(activeBucket.end) }
-                        )
-                    }
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: activeBucket?.id)
-        .onChange(of: granularity) { _, _ in inspectedDate = nil }
+        .sensoryFeedback(.selection, trigger: lockedBucketID)
+        .onChange(of: granularity) { _, _ in lockedBucketID = nil }
     }
 }
 
-// MARK: - 趋势图表共用轻量组件
+// MARK: - 趋势图表共用交互与固定槽组件（ADR-0002）
+
+/// 固定高度顶部读数槽：常态显示维度与粒度，选中后原地切换为日期范围 + 看当日 + 清除（卡片高度零跳动）。
+private struct TrendFixedHeaderRow: View {
+    let defaultSubtitle: String
+    let granularity: TrendGranularity
+    let tint: Color
+    let activeBucket: TrendBucket?
+    let onOpenDay: (TrendBucket) -> Void
+    let onClear: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let bucket = activeBucket {
+                Text(bucketRangeLabel(bucket, granularity: granularity))
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button {
+                    onOpenDay(bucket)
+                } label: {
+                    Text("看当日 ›")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FGTheme.brand)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3.5)
+                        .background(Capsule().fill(FGTheme.brandSoft))
+                }
+                .buttonStyle(FGPressButtonStyle())
+
+                Button(action: onClear) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.tertiary)
+                }
+                .accessibilityLabel("恢复周期总览")
+            } else {
+                Text(defaultSubtitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                SemanticBadge(text: granularity.label, tint: tint, isEmphasized: granularity != .day)
+            }
+        }
+        .frame(height: 24)
+    }
+}
+
+/// 轻点锁定 + 方向门槛横拖选点覆盖层：纵向滑动完全让给 ScrollView，松手保持锁定。
+private struct ChartScrubOverlay: View {
+    let proxy: ChartProxy
+    let buckets: [TrendBucket]
+    @Binding var lockedBucketID: Date?
+
+    var body: some View {
+        GeometryReader { geometry in
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                    SpatialTapGesture()
+                        .onEnded { value in
+                            guard let match = resolveBucket(at: value.location, in: geometry) else {
+                                lockedBucketID = nil
+                                return
+                            }
+                            lockedBucketID = (lockedBucketID == match.id) ? nil : match.id
+                        }
+                )
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 12)
+                        .onChanged { value in
+                            // 仅当水平移动明显大于纵向移动时接管拖选，绝不劫持页面纵向滚动。
+                            guard abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
+                            if let match = resolveBucket(at: value.location, in: geometry) {
+                                lockedBucketID = match.id
+                            }
+                        }
+                )
+        }
+    }
+
+    private func resolveBucket(at location: CGPoint, in geometry: GeometryProxy) -> TrendBucket? {
+        guard !buckets.isEmpty, let plotFrame = proxy.plotFrame else { return nil }
+        let frame = geometry[plotFrame]
+        guard frame.width > 0 else { return nil }
+        let relX = min(max(0, location.x - frame.origin.x), frame.width)
+        guard let date: Date = proxy.value(atX: relX) else { return nil }
+        return nearestBucket(to: date, in: buckets)
+    }
+}
 
 private struct TrendStatsStrip: View {
     let averageText: String
@@ -1199,9 +1353,9 @@ private struct TrendStatsStrip: View {
             statCell(title: "最低", value: minText)
             statCell(title: "覆盖", value: coverageText)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(FGTheme.surfaceSubtle))
+        .padding(.horizontal, 11)
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(FGTheme.surfaceSubtle))
     }
 
     private func statCell(title: String, value: String, emphasized: Bool = false) -> some View {
@@ -1220,28 +1374,6 @@ private struct TrendStatsStrip: View {
     }
 }
 
-private struct TrendInspectFooter: View {
-    let label: String
-    let detail: String
-    let onOpen: () -> Void
-
-    var body: some View {
-        HStack {
-            Text("\(label) · \(detail)")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-            Spacer()
-            Button("看当日 ›", action: onOpen)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(FGTheme.brand)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(FGTheme.surfaceSubtle))
-    }
-}
-
 private struct TrendEmptyHint: View {
     let message: String
     init(_ message: String) { self.message = message }
@@ -1250,10 +1382,48 @@ private struct TrendEmptyHint: View {
         Text(message)
             .font(.footnote)
             .foregroundStyle(.secondary)
-            .padding(.vertical, 18)
+            .padding(.vertical, 20)
             .frame(maxWidth: .infinity, alignment: .center)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(FGTheme.surfaceSubtle))
     }
+}
+
+/// 柱状图 X 轴域：按日/周/月粒度对齐首尾桶完整起止范围，防止首尾宽柱被裁半或溢出。
+private func barChartDomain(days: [Date], granularity: TrendGranularity, calendar: Calendar) -> ClosedRange<Date> {
+    let first = days.first ?? calendar.startOfDay(for: Date())
+    let last = days.last ?? first
+    switch granularity {
+    case .day:
+        let start = calendar.startOfDay(for: first)
+        let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: last)) ?? last
+        return start...end
+    case .week:
+        var weekCal = calendar
+        weekCal.firstWeekday = 2
+        let start = weekCal.dateInterval(of: .weekOfYear, for: first)?.start ?? calendar.startOfDay(for: first)
+        let end = weekCal.dateInterval(of: .weekOfYear, for: last)?.end ?? last
+        return start...end
+    case .month:
+        let start = calendar.dateInterval(of: .month, for: first)?.start ?? calendar.startOfDay(for: first)
+        let end = calendar.dateInterval(of: .month, for: last)?.end ?? last
+        return start...end
+    }
+}
+
+/// 线/点/范围图 X 轴域：在首尾各补足半个粒度留白，确保边缘散点与竖条完整留在绘区内。
+private func lineChartDomain(days: [Date], granularity: TrendGranularity, calendar: Calendar) -> ClosedRange<Date> {
+    let first = calendar.startOfDay(for: days.first ?? Date())
+    let last = calendar.startOfDay(for: days.last ?? first)
+    let padSeconds: TimeInterval
+    switch granularity {
+    case .day:
+        padSeconds = 12 * 3600
+    case .week:
+        padSeconds = 4 * 24 * 3600
+    case .month:
+        padSeconds = 16 * 24 * 3600
+    }
+    return first.addingTimeInterval(-padSeconds)...last.addingTimeInterval(padSeconds)
 }
 
 private func nearestBucket(to date: Date, in buckets: [TrendBucket]) -> TrendBucket? {

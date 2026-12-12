@@ -9,6 +9,10 @@ import FeelingJournal
 final class WatchLink: NSObject, WCSessionDelegate {
     private let outboxFile: LocalFile<WatchOutbox>
     private let sleepFile: LocalFile<WatchSleepSummary>
+    private let stressFile: LocalFile<StressSync>
+    private(set) var stress = StressSync()
+    private var stressReady = false
+    private var publishStress = false
     private let journal: FeelingJournal
     private var outbox = WatchOutbox()
     private var desiredSleep: WatchSleepSummary?
@@ -23,6 +27,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         self.journal = journal
         outboxFile = LocalFile(directory.appending(path: "watch-outbox.json"))
         sleepFile = LocalFile(directory.appending(path: "watch-sleep.json"))
+        stressFile = LocalFile(directory.appending(path: "stress-v1.json"), protected: true)
         super.init()
         do {
             outbox = try outboxFile.load() ?? WatchOutbox()
@@ -33,7 +38,68 @@ final class WatchLink: NSObject, WCSessionDelegate {
         }
     }
 
+    private func restoreStress() {
+        guard !stressReady else { return }
+        do {
+            stress = try stressFile.load() ?? StressSync()
+            stressReady = true
+            #if os(iOS)
+            publishStress = stress.journal.refreshed != nil || stress.journal.calibration != nil
+            #endif
+        } catch {
+            failed(error, action: "压力记录恢复失败")
+        }
+    }
+
+    private func saveStress(_ update: (inout StressSync) -> Void) throws {
+        restoreStress()
+        guard stressReady else { throw CocoaError(.fileReadUnknown) }
+        var next = stress
+        update(&next)
+        try stressFile.save(next)
+        stress = next
+    }
+
+    #if os(iOS)
+    func updateStress(_ update: (inout StressJournal) -> Void) throws {
+        try saveStress { update(&$0.journal) }
+        publishStress = true
+        retry()
+    }
+
+    private var stressRequest: UUID?
+
+    func refreshStress(calendar: Calendar, recovery: TimeInterval) async throws {
+        restoreStress()
+        let request = UUID()
+        stressRequest = request
+        let now = Date()
+        let first = calendar.date(byAdding: .day, value: -27, to: calendar.startOfDay(for: now))!
+        let interval = DateInterval(start: first, end: now)
+        let practices = stress.journal.relaxations.values.map { DateInterval(start: $0.start, end: $0.end) }
+        let input = try await StressHealthKit().read(interval: interval, calendar: calendar,
+                                                     recovery: recovery, practices: practices)
+        try Task.checkCancellation()
+        guard request == stressRequest else { return }
+        let computed = await Task.detached(priority: .utility) { [journal = stress.journal] in
+            var result = journal
+            result.ingest(input, interval: interval, calendar: calendar)
+            return result
+        }.value
+        try Task.checkCancellation()
+        guard request == stressRequest else { return }
+        try updateStress { $0.mergeReadings(from: computed) }
+    }
+    #else
+    func queueStress(_ commands: [StressCommand]) throws {
+        try saveStress { sync in
+            for command in commands { sync.enqueue(command) }
+        }
+    }
+    #endif
+
     func activate() {
+        restoreStress()
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         session.delegate = self
@@ -58,6 +124,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
     }
 
     func retry() {
+        restoreStress()
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         guard session.activationState == .activated else { return }
@@ -70,11 +137,22 @@ final class WatchLink: NSObject, WCSessionDelegate {
                 session.transferUserInfo(["key": entry.id.uuidString, "entry": data])
                 count += 1
             }
-            if let desiredSleep {
-                try session.updateApplicationContext(["sleep": JSONEncoder().encode(desiredSleep)])
-                lastPublishedDay = desiredSleep.day
-                lastPublishedTotal = desiredSleep.total
-                self.desiredSleep = nil
+            for event in stress.pending where !queued.contains(event.id.uuidString) {
+                session.transferUserInfo(["key": event.id.uuidString, "stressEvent": try JSONEncoder().encode(event)])
+            }
+            if desiredSleep != nil || publishStress {
+                var context = session.applicationContext
+                if let desiredSleep { context["sleep"] = try JSONEncoder().encode(desiredSleep) }
+                if publishStress {
+                    context["stress"] = try JSONEncoder().encode(stress.journal.snapshot(at: Date()))
+                }
+                try session.updateApplicationContext(context)
+                publishStress = false
+                if let desiredSleep {
+                    lastPublishedDay = desiredSleep.day
+                    lastPublishedTotal = desiredSleep.total
+                    self.desiredSleep = nil
+                }
             }
             Diagnostics.event("互联投递", batch: batch, count: count)
         } catch {
@@ -95,25 +173,60 @@ final class WatchLink: NSObject, WCSessionDelegate {
         _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?
     ) {
         let received = session.receivedApplicationContext["sleep"] as? Data
+        let pressure = session.receivedApplicationContext["stress"] as? Data
         Task { @MainActor in
             if let error { self.failed(error, action: "互联激活失败") }
             if let received { self.receiveSleep(received) }
+            if let pressure { self.receiveStress(pressure) }
             self.retry()
         }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
         let entry = userInfo["entry"] as? Data
+        let event = userInfo["stressEvent"] as? Data
+        let ack = (userInfo["stressAck"] as? String).flatMap(UUID.init(uuidString:))
         let receipt = (userInfo["ack"] as? String).flatMap(UUID.init(uuidString:))
         Task { @MainActor in
             if let entry { self.receiveEntry(entry) }
             if let receipt { self.acknowledge(receipt) }
+            do {
+                #if os(iOS)
+                if let event {
+                    let command = try JSONDecoder().decode(StressCommand.self, from: event)
+                    try self.saveStress { $0.apply(command, now: Date()) }
+                    self.publishStress = true
+                    self.retry()
+                    WCSession.default.transferUserInfo(["stressAck": command.id.uuidString])
+                }
+                #else
+                if let ack { try self.saveStress { $0.acknowledge(ack) } }
+                #endif
+            } catch {
+                self.failed(error, action: "压力事件同步失败")
+            }
         }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        guard let data = applicationContext["sleep"] as? Data else { return }
-        Task { @MainActor in self.receiveSleep(data) }
+        let data = applicationContext["sleep"] as? Data
+        let pressure = applicationContext["stress"] as? Data
+        Task { @MainActor in
+            if let data { self.receiveSleep(data) }
+            if let pressure { self.receiveStress(pressure) }
+        }
+    }
+
+    private func receiveStress(_ data: Data) {
+        #if os(watchOS)
+        do {
+            let value = try JSONDecoder().decode(WatchStressSnapshot.self, from: data)
+            guard value.supersedes(stress.snapshot) else { return }
+            try saveStress { $0.receive(value) }
+        } catch {
+            failed(error, action: "压力摘要同步失败")
+        }
+        #endif
     }
 
     nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {

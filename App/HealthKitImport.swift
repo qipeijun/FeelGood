@@ -21,20 +21,22 @@ final class HealthKitImport: @unchecked Sendable {
         try await store.requestAuthorization(toShare: [], read: Set(types.map { $0 as HKObjectType }))
     }
 
-    func observeChanges(_ invalidate: @escaping @Sendable () -> Void) {
+    func observeChanges(_ invalidate: @escaping @Sendable (Bool) -> Void) {
         lock.lock()
         guard observers.isEmpty else {
             lock.unlock()
             return
         }
         let created = types.map { type in
+            let affectsStress = type == sleepType || type == workoutType ||
+                type == HKQuantityType(.heartRate) || type == HKQuantityType(.heartRateVariabilitySDNN)
             let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
                 defer { completion() }
                 if let error {
                     Diagnostics.failure("健康数据监听失败", batch: UUID(), error: error)
                     return
                 }
-                invalidate()
+                invalidate(affectsStress)
             }
             store.execute(query)
             return query
@@ -43,38 +45,77 @@ final class HealthKitImport: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// 并发在后台加载窗口内健康记录：心率与步数使用系统级按日统计，避免拉取数十万条裸心率样本阻塞主线程与耗电。
+    /// 并发在后台加载窗口内健康记录：各维度独立容错（单项失败不连坐丢弃睡眠等其他数据）；心率与步数采用系统级按日统计。
     func load(from start: Date, to end: Date, calendar: Calendar) async throws -> HealthReview {
         let batch = UUID()
         Diagnostics.event("健康数据读取开始", batch: batch)
         let sampleStart = calendar.date(byAdding: .day, value: -1, to: start) ?? start
 
+        async let sleepTask = resilient(batch: batch, label: "睡眠") {
+            try await self.sleepSamples(start: sampleStart, end: end)
+        }
+        async let workoutsTask = resilient(batch: batch, label: "训练") {
+            try await self.workoutSamples(start: sampleStart, end: end)
+        }
+        async let stepsTask = resilient(batch: batch, label: "步数") {
+            try await self.daySteps(start: start, end: end, calendar: calendar)
+        }
+        async let heartRateTask = resilient(batch: batch, label: "心率") {
+            try await self.dayHeartRate(start: start, end: end, calendar: calendar)
+        }
+        async let weightTask = resilient(batch: batch, label: "体重") {
+            try await self.quantitySamples(.weight, start: sampleStart, end: end)
+        }
+        async let bodyFatTask = resilient(batch: batch, label: "体脂率") {
+            try await self.quantitySamples(.bodyFat, start: sampleStart, end: end)
+        }
+        async let restingHRTask = resilient(batch: batch, label: "静息心率") {
+            try await self.quantitySamples(.restingHeartRate, start: sampleStart, end: end)
+        }
+        async let hrvTask = resilient(batch: batch, label: "HRV") {
+            try await self.quantitySamples(.hrv, start: sampleStart, end: end)
+        }
+
+        let results = await (
+            sleepTask, workoutsTask, stepsTask, heartRateTask,
+            weightTask, bodyFatTask, restingHRTask, hrvTask
+        )
+
+        let succeeded = [
+            results.0.succeeded, results.1.succeeded, results.2.succeeded, results.3.succeeded,
+            results.4.succeeded, results.5.succeeded, results.6.succeeded, results.7.succeeded
+        ].contains(true)
+
+        if !succeeded, let firstError = results.0.error ?? results.2.error ?? results.4.error {
+            Diagnostics.failure("健康数据全部读取失败", batch: batch, error: firstError)
+            throw firstError
+        }
+
+        let sleep = results.0.value
+        let workouts = results.1.value
+        let readings = results.2.value
+            + results.3.value
+            + results.4.value
+            + results.5.value
+            + results.6.value
+            + results.7.value
+
+        let review = HealthReview(sleep: sleep, readings: readings, workouts: workouts)
+        Diagnostics.event("健康数据读取完成", batch: batch, count: review.sleep.count + review.readings.count + review.workouts.count)
+        Diagnostics.event("健康数据排除无效或重复项", batch: batch, count: readings.count + workouts.count - review.readings.count - review.workouts.count)
+        return review
+    }
+
+    private func resilient<T: Sendable>(
+        batch: UUID,
+        label: String,
+        operation: () async throws -> [T]
+    ) async -> (value: [T], succeeded: Bool, error: Error?) {
         do {
-            async let sleepTask = sleepSamples(start: sampleStart, end: end)
-            async let workoutsTask = workoutSamples(start: sampleStart, end: end)
-            async let stepsTask = daySteps(start: start, end: end, calendar: calendar)
-            async let heartRateTask = dayHeartRate(start: start, end: end, calendar: calendar)
-            async let weightTask = quantitySamples(.weight, start: sampleStart, end: end)
-            async let bodyFatTask = quantitySamples(.bodyFat, start: sampleStart, end: end)
-            async let restingHRTask = quantitySamples(.restingHeartRate, start: sampleStart, end: end)
-            async let hrvTask = quantitySamples(.hrv, start: sampleStart, end: end)
-
-            let sleep = try await sleepTask
-            let workouts = try await workoutsTask
-            let readings = try await stepsTask
-                + heartRateTask
-                + weightTask
-                + bodyFatTask
-                + restingHRTask
-                + hrvTask
-
-            let review = HealthReview(sleep: sleep, readings: readings, workouts: workouts)
-            Diagnostics.event("健康数据读取完成", batch: batch, count: review.sleep.count + review.readings.count + review.workouts.count)
-            Diagnostics.event("健康数据排除无效或重复项", batch: batch, count: readings.count + workouts.count - review.readings.count - review.workouts.count)
-            return review
+            return (try await operation(), true, nil)
         } catch {
-            Diagnostics.failure("健康数据读取失败", batch: batch, error: error)
-            throw error
+            Diagnostics.failure("健康维度读取降级（\(label)）", batch: batch, error: error)
+            return ([], false, error)
         }
     }
 

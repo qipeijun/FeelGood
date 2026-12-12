@@ -9,6 +9,9 @@ struct DayTimelineView: View {
     let data: ReviewData
     let entries: [FeelingEntry]
     var embedded: Bool = false
+    var originDate: Date? = nil
+    var stressJournal: StressJournal = StressJournal()
+    var openEvidence: ((StressAssessment) -> Void)? = nil
     let confirmNap: (Nap) -> Void
     let addFeeling: (Date) -> Void
     let editFeeling: (FeelingEntry) -> Void
@@ -41,7 +44,10 @@ struct DayTimelineView: View {
             health: data.allHealth,
             entries: entries,
             calendar: calendar,
-            dayIndex: data.dayIndex
+            dayIndex: data.dayIndex,
+            stressAssessments: stressJournal.history,
+            stressCorrections: stressJournal.corrections,
+            relaxations: Array(stressJournal.relaxations.values)
         )
     }
 
@@ -65,9 +71,9 @@ struct DayTimelineView: View {
                 timelineBody
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
-                    .padding(.bottom, 32)
+                    .padding(.bottom, 36)
             }
-            .background(FGTheme.canvas.ignoresSafeArea())
+            .background(FGAtmosphereBackdrop(tint: FGTheme.brand))
             .navigationTitle(selectedDate.formatted(.dateTime.month().day().weekday()))
             .navigationBarTitleDisplayMode(.large)
             .sensoryFeedback(.selection, trigger: selectionTick)
@@ -133,7 +139,19 @@ struct DayTimelineView: View {
 
                     Spacer()
 
-                    if !calendar.isDateInToday(selectedDate) {
+                    if !embedded, let origin = originDate, !calendar.isDate(origin, inSameDayAs: selectedDate) {
+                        Button("回到原日期 (\(origin.formatted(.dateTime.month().day())))") {
+                            selectionTick += 1
+                            withAnimation(reduceMotion ? nil : FGMotion.snappy) {
+                                selectedDate = origin
+                            }
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FGTheme.brand)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(FGTheme.brandSoft))
+                    } else if !calendar.isDateInToday(selectedDate) {
                         Button("回到今天") {
                             selectionTick += 1
                             withAnimation(reduceMotion ? nil : FGMotion.snappy) {
@@ -181,7 +199,7 @@ struct DayTimelineView: View {
                                     .opacity(isSelected ? 0.85 : 0.65)
 
                                 Text("\(calendar.component(.day, from: day))")
-                                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                                    .font(.system(size: 15, weight: .semibold))
                                     .monospacedDigit()
 
                                 HStack(spacing: 3) {
@@ -231,7 +249,8 @@ struct DayTimelineView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text("\(Int(steps).formatted()) 步")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(.system(size: 17, weight: .semibold))
+                        .tracking(-0.3)
                         .monospacedDigit()
                 }
                 if let total = sleepDay.totalDuration {
@@ -241,7 +260,8 @@ struct DayTimelineView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(DurationFormat.text(total))
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .font(.system(size: 17, weight: .semibold))
+                            .tracking(-0.3)
                             .monospacedDigit()
                     }
                 }
@@ -352,7 +372,7 @@ struct DayTimelineView: View {
             FGCard(padding: 14, cornerRadius: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("\(nap.status == .pending ? "疑似午睡" : "午睡") · \(span)")
+                        Text("\(nap.status == .pending ? "待确认午睡" : "午睡") · \(span)")
                             .font(.subheadline.weight(.semibold))
                         Spacer()
                         if nap.status == .pending {
@@ -569,27 +589,102 @@ struct DayTimelineView: View {
                     }
                 }
             }
+
+        case .stressAssessment(let row, let correction):
+            let evidence = StressEvidencePresentation.build(
+                assessment: row,
+                correction: correction,
+                now: Date(),
+                calendar: calendar
+            )
+            let tint = FGTheme.color(for: evidence.badge)
+            Button {
+                openEvidence?(row)
+            } label: {
+                FGCard(padding: 14, cornerRadius: 18) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 7) {
+                            Image(systemName: evidence.badge.symbolName)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(tint)
+                            Text("日间生理 · \(evidence.badge.title)")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if openEvidence != nil {
+                                Text("依据 ›")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(FGTheme.brand)
+                            }
+                        }
+
+                        HStack(spacing: 6) {
+                            SemanticBadge(text: "心率 \(evidence.pulseValueText)")
+                            SemanticBadge(text: "HRV \(evidence.hrvValueText)")
+                            if evidence.isLate {
+                                SemanticBadge(text: "延迟补传", tint: FGTheme.feelingAmber, isEmphasized: true)
+                            }
+                        }
+
+                        if let note = correction, !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            HStack(spacing: 0) {
+                                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                    .fill(FGTheme.brand.opacity(0.65))
+                                    .frame(width: 3)
+                                Text("情境补充：\(note)")
+                                    .font(.caption)
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(FGTheme.surfaceSubtle))
+                        }
+                    }
+                }
+            }
+            .buttonStyle(FGPressButtonStyle())
+            .disabled(openEvidence == nil)
+
+        case .relaxation(let item):
+            let seconds = max(1, Int(item.end.timeIntervalSince(item.start)))
+            FGCard(padding: 14, cornerRadius: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(item.kind.userTitle)
+                            .font(.subheadline.weight(.semibold))
+                        SemanticBadge(
+                            text: item.completed ? "已完成" : "中途退出 (\(seconds)秒)",
+                            tint: item.completed ? FGTheme.feelingGreen : FGTheme.moodCalm,
+                            isEmphasized: true
+                        )
+                        Spacer()
+                    }
+                    HStack(spacing: 6) {
+                        Text("\(item.start.formatted(.dateTime.hour().minute())) – \(item.end.formatted(.dateTime.hour().minute()))")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        if let feedback = item.feedback {
+                            SemanticBadge(text: "反馈：\(feedback.userTitle)", tint: FGTheme.brand, isEmphasized: true)
+                        }
+                    }
+                }
+            }
         }
     }
 
     private var datePickerSheet: some View {
-        NavigationStack {
-            VStack {
+        FGSheetContainer(title: "选择日期", detentStyle: .comfortable) {
+            FGCard(padding: 10, cornerRadius: 22) {
                 DatePicker("选择回顾日期", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
                     .datePickerStyle(.graphical)
-                    .padding()
-                Spacer()
             }
-            .navigationTitle("选择日期")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { showDatePicker = false }
-                }
+        } footer: {
+            FGSheetPrimaryButton(title: "查看这一天") {
+                showDatePicker = false
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationCornerRadius(28)
     }
 
     private func shortWeekday(_ date: Date) -> String {
@@ -618,6 +713,11 @@ struct DayTimelineView: View {
             return FGTheme.cardiacRose
         case .workout:
             return FGTheme.feelingGreen
+        case .stressAssessment(let row, _):
+            if let tier = row.publishedTier { return FGTheme.color(for: tier) }
+            return FGTheme.moodCalm
+        case .relaxation:
+            return FGTheme.brand
         }
     }
 }
