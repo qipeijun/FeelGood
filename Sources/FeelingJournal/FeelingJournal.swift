@@ -1,10 +1,12 @@
 import Foundation
 
 public struct FeelingJournal {
-    private let file: LocalFile<Contents>
+    // 避免跨模块优化时将私有 Contents 的类型元数据带入应用目标。
+    private let fileURL: URL
+    private var file: LocalFile<Contents> { LocalFile(fileURL) }
 
     public init(fileURL: URL) {
-        file = LocalFile(fileURL)
+        self.fileURL = fileURL
     }
 
     public func allEntries() throws -> [FeelingEntry] {
