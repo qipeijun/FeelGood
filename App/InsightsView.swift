@@ -2,15 +2,16 @@
 import SwiftUI
 import FeelingJournal
 
-enum InsightPeriod: String, CaseIterable, Identifiable {
-    case day = "日报"
-    case week = "周报"
-    case month = "月报"
+enum InsightPeriod: String, CaseIterable, Identifiable, Sendable {
+    case day = "日报" // 单日时间线
+    case week = "周报" // 自然周回顾
+    case month = "月报" // 自然月回顾
+    case year = "年度" // 自然年总结
 
     var id: Self { self }
 }
 
-/// 「洞察」一级页：紧凑周期切换 + 编辑式周报 / 月报五维对比 / 复用统一单日时间线。
+/// 日报沿用单日时间线，周月年消费同一份后台快照。
 struct InsightsView: View {
     @Binding var period: InsightPeriod
     @Binding var reportDate: Date
@@ -34,48 +35,19 @@ struct InsightsView: View {
     let openQuickLog: () -> Void
 
     @Environment(\.calendar) private var calendar
-    @Environment(\.colorScheme) private var colorScheme
+    @State private var sharing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var navTick = 0
 
-    private var weekReview: WeeklyPressureReview {
-        WeeklyPressureReview(containing: reportDate, calendar: calendar, entries: entries) {
-            data.sleep(on: $0, calendar: calendar).mainDuration
-        }
-    }
-
-    private var weeklyRhythm: [WeeklyRhythmDay] {
-        WeeklyRhythmDay.buildWeek(
-            days: weekReview.days,
-            sleepOn: { data.sleep(on: $0, calendar: calendar) },
-            dayIndex: data.dayIndex,
-            entries: entries,
-            calendar: calendar
-        )
-    }
-
-    private var currentMonthDays: [Date] {
-        monthDates(containing: reportDate)
-    }
-
-    private var previousMonthDays: [Date] {
-        guard let first = currentMonthDays.first,
-              let prev = calendar.date(byAdding: .day, value: -1, to: first) else { return [] }
-        return monthDates(containing: prev)
+    private var periodInterval: DateInterval? {
+        var cal = calendar
+        cal.firstWeekday = 2
+        return cal.dateInterval(of: period.component, for: reportDate)
     }
 
     private var canStepForward: Bool {
-        let today = calendar.startOfDay(for: Date())
-        switch period {
-        case .day:
-            return calendar.startOfDay(for: reportDate) < today
-        case .week:
-            guard let last = weekReview.days.last else { return false }
-            return calendar.startOfDay(for: last) < today
-        case .month:
-            guard let last = currentMonthDays.last else { return false }
-            return calendar.startOfDay(for: last) < today
-        }
+        guard let interval = periodInterval else { return false }
+        return interval.end <= Date()
     }
 
     var body: some View {
@@ -88,10 +60,7 @@ struct InsightsView: View {
                 }
                 .pickerStyle(.segmented)
 
-                periodNavigator
-
-                switch period {
-                case .day:
+                if period == .day {
                     DayTimelineView(
                         selectedDate: $reportDate,
                         data: data,
@@ -109,47 +78,24 @@ struct InsightsView: View {
                         deleteMeasurement: deleteMeasurement
                     )
 
-                case .week:
-                    PressureWeekSection(
-                        review: weekReview,
-                        rhythmDays: weeklyRhythm,
-                        revision: revision,
-                        select: openDay
-                    )
-                    PeriodOverviewGrid(
-                        current: PeriodReview(
-                            days: weekReview.days,
-                            health: data.allHealth,
-                            naps: data.naps,
-                            entries: entries,
-                            calendar: calendar,
-                            sleepIndex: data.sleepIndex
-                        ),
-                        previous: nil,
-                        select: openDay
-                    )
-
-                case .month:
-                    monthHeroCard
-                    PeriodOverviewGrid(
-                        current: PeriodReview(
-                            days: currentMonthDays,
-                            health: data.allHealth,
-                            naps: data.naps,
-                            entries: entries,
-                            calendar: calendar,
-                            sleepIndex: data.sleepIndex
-                        ),
-                        previous: previousMonthDays.isEmpty ? nil : PeriodReview(
-                            days: previousMonthDays,
-                            health: data.allHealth,
-                            naps: data.naps,
-                            entries: entries,
-                            calendar: calendar,
-                            sleepIndex: data.sleepIndex
-                        ),
-                        select: openDay
-                    )
+                } else {
+                    periodNavigator
+                    if let snapshot = data.analysis,
+                       calendar.isDate(snapshot.reportDate, inSameDayAs: reportDate) {
+                        switch period {
+                        case .week:
+                            PressureWeekSection(snapshot: snapshot, select: openDay)
+                        case .month:
+                            MonthlyReportSection(snapshot: snapshot, select: openDay)
+                        case .year:
+                            AnnualReportSection(report: snapshot.annual, select: openDay)
+                                .id(periodInterval?.start)
+                        case .day:
+                            EmptyView()
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 160)
+                    }
                 }
 
                 specialTopicsSection
@@ -164,6 +110,14 @@ struct InsightsView: View {
         .navigationTitle("洞察")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
+            if period != .day {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { sharing = true } label: {
+                        Label("生成海报", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(data.analysis.map { !calendar.isDate($0.reportDate, inSameDayAs: reportDate) } ?? true)
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: openQuickLog) {
                     Image(systemName: "plus")
@@ -171,6 +125,9 @@ struct InsightsView: View {
                 }
                 .accessibilityLabel("记录此刻感受")
             }
+        }
+        .sheet(isPresented: $sharing) {
+            StateSharePosterSheet(data: data, date: reportDate, initialPeriod: period)
         }
         .sensoryFeedback(.selection, trigger: navTick)
         .onChange(of: period) { _, _ in navTick += 1 }
@@ -182,7 +139,7 @@ struct InsightsView: View {
             Button { stepPeriod(by: -1) } label: {
                 Image(systemName: "chevron.left")
                     .font(.subheadline.weight(.semibold))
-                    .frame(width: 32, height: 32)
+                    .frame(width: 44, height: 44)
                     .background(Circle().fill(FGTheme.surface))
             }
             .accessibilityLabel("上一周期")
@@ -198,58 +155,13 @@ struct InsightsView: View {
             Button { stepPeriod(by: 1) } label: {
                 Image(systemName: "chevron.right")
                     .font(.subheadline.weight(.semibold))
-                    .frame(width: 32, height: 32)
+                    .frame(width: 44, height: 44)
                     .background(Circle().fill(FGTheme.surface))
             }
             .disabled(!canStepForward)
             .opacity(canStepForward ? 1 : 0.35)
             .accessibilityLabel("下一周期")
         }
-    }
-
-    private var monthHeroCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("\(reportDate.formatted(.dateTime.year().month())) · 月度对比")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(FGTheme.brand)
-            Text("逐维比较本期与上期变化")
-                .font(.system(size: 21, weight: .semibold))
-                .tracking(-0.3)
-            Text("各维度仅按实际有效天数统计均值与覆盖率，缺失记录不参与计算。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            FGTheme.surface,
-                            FGTheme.surface,
-                            FGTheme.brand.opacity(colorScheme == .dark ? 0.12 : 0.055)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .shadow(
-                    color: colorScheme == .dark ? .clear : Color.black.opacity(0.038),
-                    radius: 14, x: 0, y: 6
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [FGTheme.cardTopHighlight, FGTheme.cardStroke],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.75
-                )
-        )
     }
 
     private var specialTopicsSection: some View {
@@ -328,30 +240,34 @@ struct InsightsView: View {
         case .day:
             return reportDate.formatted(.dateTime.year().month().day().weekday())
         case .week:
-            guard let first = weekReview.days.first, let last = weekReview.days.last else { return "本周" }
+            guard let first = periodInterval?.start,
+                  let last = calendar.date(byAdding: .day, value: 6, to: first) else { return "本周" }
             return "\(first.formatted(.dateTime.month().day())) – \(last.formatted(.dateTime.month().day()))"
         case .month:
             return reportDate.formatted(.dateTime.year().month())
+        case .year:
+            return reportDate.formatted(.dateTime.year())
         }
     }
 
     private func stepPeriod(by delta: Int) {
-        let component: Calendar.Component = switch period {
-        case .day: .day
-        case .week: .weekOfYear
-        case .month: .month
-        }
-        guard let next = calendar.date(byAdding: component, value: delta, to: reportDate) else { return }
+        guard let next = calendar.date(byAdding: period.component, value: delta, to: reportDate) else { return }
         navTick += 1
         withAnimation(reduceMotion ? nil : FGMotion.standard) {
             reportDate = min(next, Date())
         }
     }
 
-    private func monthDates(containing date: Date) -> [Date] {
-        guard let interval = calendar.dateInterval(of: .month, for: date) else { return [] }
-        let count = calendar.dateComponents([.day], from: interval.start, to: interval.end).day ?? 0
-        return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: interval.start) }
+}
+
+private extension InsightPeriod {
+    var component: Calendar.Component {
+        switch self {
+        case .day: .day
+        case .week: .weekOfYear
+        case .month: .month
+        case .year: .year
+        }
     }
 }
 #endif

@@ -43,6 +43,7 @@ final class ReviewData {
     }
     private var loadedStart: Date?
     private var lastLoadedAt: Date?
+    private(set) var snapshotDate: Date?
     private var observerDirty = false
     private var stressDirty = false
     private(set) var stressInvalidation = 0
@@ -64,6 +65,7 @@ final class ReviewData {
         // 读取本机保护的健康聚合快照以实现零跳动冷启动；损坏时静默降级等待 HealthKit 覆盖。
         if let cached = try? snapshotFile.load() {
             health = cached.review
+            snapshotDate = cached.savedAt
             loadedStart = cached.loadedStart
             hasLocalSnapshot = !cached.sleep.isEmpty || !cached.readings.isEmpty || !cached.workouts.isEmpty
         }
@@ -102,7 +104,8 @@ final class ReviewData {
             let hk = healthKit
             let cacheStore = snapshotFile
             do {
-                let loaded = try await hk.load(from: targetStart, to: Date(), calendar: calendar)
+                let cutoff = Date()
+                let loaded = try await hk.load(from: targetStart, to: cutoff, calendar: calendar)
                 let currentManual = manual
                 let currentNaps = naps
                 // 在后台线程完成合并去重、睡眠区间索引与按日哈希索引，主线程只做原子赋值。
@@ -129,11 +132,12 @@ final class ReviewData {
                 }
                 loadedStart = targetStart
                 lastLoadedAt = Date()
+                snapshotDate = cutoff
                 hasLocalSnapshot = !loaded.sleep.isEmpty || !loaded.readings.isEmpty || !loaded.workouts.isEmpty
                 healthFailed = false
 
                 // 后台低优先级异步落盘最新加密快照，绝不阻塞主线程与动画帧。
-                let snapshot = HealthSnapshotCache(review: loaded, loadedStart: targetStart)
+                let snapshot = HealthSnapshotCache(review: loaded, loadedStart: targetStart, savedAt: cutoff)
                 Task.detached(priority: .utility) {
                     try? cacheStore.save(snapshot)
                 }

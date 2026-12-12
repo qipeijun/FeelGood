@@ -2,7 +2,7 @@
 import SwiftUI
 import FeelingJournal
 
-/// 独立「两周校准」专题页（从「洞察」推入）：严格区分未开始 / 进行中 / 已退出 / 期满报告四态。
+/// 独立「习惯校准计划」专题页（从「洞察」推入）：严格区分未开始 / 进行中 / 已退出 / 期满报告四态。
 struct StressCalibrationView: View {
     let calibration: StressCalibration?
     let onStart: (Range<Int>) throws -> Void
@@ -47,9 +47,9 @@ struct StressCalibrationView: View {
             .padding(.bottom, 36)
         }
         .background(FGSatinBackdrop())
-        .navigationTitle("两周校准")
+        .navigationTitle("习惯校准计划")
         .navigationBarTitleDisplayMode(.large)
-        .alert("提前退出本次两周校准？", isPresented: $showExitConfirm) {
+        .alert("提前退出本次习惯校准计划？", isPresented: $showExitConfirm) {
             Button("确认退出", role: .destructive) {
                 do {
                     try onExit()
@@ -91,7 +91,7 @@ struct StressCalibrationView: View {
                     }
                 }
 
-                Text("工作日随机盲答，对照您的个人常态")
+                Text("工作日随机记录真实感受")
                     .font(.title3.weight(.semibold))
 
                 Text(model.sampleSufficiencyNote)
@@ -99,7 +99,7 @@ struct StressCalibrationView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("说明：校准答复采用盲答方式（作答前不会显示任何自动评估结果），且独立于既有周报的下午自评统计。")
+                Text("回答前不会显示自动评估结果。回答不计入周报的下午自评。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -145,7 +145,7 @@ struct StressCalibrationView: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
 
-                FGSheetPrimaryButton(title: "我已了解，自愿开始两周校准") {
+                FGSheetPrimaryButton(title: "自愿开始 14 天计划") {
                     do {
                         try onStart(workStartHour..<workEndHour)
                     } catch {
@@ -164,7 +164,7 @@ struct StressCalibrationView: View {
                 Text("重新开始将创建独立的新周期与全新计数，不会继承上一期已回答或已配对的数字。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                FGSheetPrimaryButton(title: "开始新一期两周校准（\(String(format: "%02d:00–%02d:00", workStartHour, workEndHour))）") {
+                FGSheetPrimaryButton(title: "重新开始（\(String(format: "%02d:00–%02d:00", workStartHour, workEndHour))）") {
                     do {
                         try onStart(workStartHour..<workEndHour)
                     } catch {

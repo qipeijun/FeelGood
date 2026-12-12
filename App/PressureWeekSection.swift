@@ -2,132 +2,89 @@
 import SwiftUI
 import FeelingJournal
 
-/// 编辑式周报：先给核心观察与双对照数据盒，再以零基比例尺睡眠横条给出可溯源配对日期。
 struct PressureWeekSection: View {
-    let review: WeeklyPressureReview
-    let rhythmDays: [WeeklyRhythmDay]
-    let revision: ReportRevision?
+    let snapshot: ReviewAnalysis
     let select: (Date) -> Void
-
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.calendar) private var calendar
 
-    private var presentation: WeeklyInsightPresentation {
-        WeeklyInsightPresentation.build(from: review)
-    }
-
-    private var weekRangeTitle: String {
-        guard let first = review.days.first, let last = review.days.last else { return "本周回顾" }
-        return "本周回顾 · \(first.formatted(.dateTime.month().day()))–\(last.formatted(.dateTime.month().day()))"
-    }
+    private var review: WeeklyPressureReview { snapshot.weekReview }
+    private var rhythmDays: [WeeklyRhythmDay] { snapshot.weeklyRhythm }
 
     var body: some View {
-        let model = presentation
-        VStack(alignment: .leading, spacing: 14) {
-            // 1. 编辑级洞察主卡
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(weekRangeTitle)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FGTheme.brand)
-                    Spacer()
-                    if revision?.wasRecomputed == true {
-                        SemanticBadge(text: "已随更正重算", tint: FGTheme.brand, isEmphasized: true)
-                    } else {
-                        Text("\(review.pairs.count)/\(review.days.count) 天配对")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Text(model.headline)
-                    .font(.system(size: 21, weight: .semibold))
-                    .tracking(-0.3)
-                    .foregroundStyle(.primary)
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text("按起床日夜间主睡眠，配对当日 12:00–18:00 前最后一次自觉压力；午睡单列不改变主睡眠口径。")
+        let model = WeeklyInsightPresentation.build(from: review)
+        let metrics: [ComparisonMetric] = [.sleep, .hrv, .highPressure, .steps]
+        FGCard {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("本周回顾").font(.headline)
+                ReportMetricGrid(comparisons: metrics.compactMap { snapshot.report[.week]?[$0] })
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                HStack(spacing: 10) {
-                    compareStatBox(title: "较短睡眠组", value: model.shorterGroupText, tint: FGTheme.feelingCoral)
-                    compareStatBox(title: "较长睡眠组", value: model.longerGroupText, tint: FGTheme.brand)
-                }
-                .padding(.top, 4)
+                Text("高压天数来自自觉压力记录，不含自动估算。与今年比较时按高压日占比计算。")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                FGTheme.surface,
-                                FGTheme.surface,
-                                FGTheme.feelingCoral.opacity(colorScheme == .dark ? 0.12 : 0.055)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .shadow(
-                        color: colorScheme == .dark ? .clear : Color.black.opacity(0.038),
-                        radius: 14, x: 0, y: 6
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [FGTheme.cardTopHighlight, FGTheme.cardStroke],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.75
-                    )
-            )
-
-            // 2. 零基比例尺配对依据清单
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("配对依据（点按查看当日原话）")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text("参考竖线 7h")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 4)
-
-                FGCard(padding: 0, cornerRadius: 20) {
-                    if model.bars.isEmpty {
-                        VStack(spacing: 6) {
-                            Text("本周缺少同时含主睡眠与下午压力的日期")
-                                .font(.subheadline.weight(.medium))
-                            Text("仍可点下方日期直接翻查单日时间线。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(20)
-                        .frame(maxWidth: .infinity)
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(Array(model.bars.enumerated()), id: \.element.id) { idx, bar in
-                                pairBarRow(bar, markerRatio: model.sevenHourMarkerRatio)
-                                if idx < model.bars.count - 1 {
-                                    Divider().padding(.leading, 14)
-                                }
-                            }
-                        }
+        }
+        FGCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("睡眠与压力对照").font(.headline)
+                Text(model.headline).font(.subheadline.weight(.medium))
+                if !model.bars.isEmpty {
+                    Text("主睡眠按起床日配对当日 12:00 至 18:00 前最后一次自评，不含午睡。虚线为 7 小时。")
+                        .font(.caption).foregroundStyle(.secondary)
+                    pairTable(model)
+                    if review.comparison != nil {
+                        Divider()
+                        LabeledContent("睡得较短", value: model.shorterGroupText)
+                        LabeledContent("睡得较长", value: model.longerGroupText)
                     }
                 }
             }
+            .font(.subheadline)
+        }
+        weeklyRhythmMatrixSection
+    }
 
-            // 3. 本周 7 天四维节律矩阵（睡眠 / 压力 / 心情 / 活动，点按任意列看当日时间线）
-            weeklyRhythmMatrixSection
+    private func pairTable(_ model: WeeklyInsightPresentation) -> some View {
+        // 四列固定两侧文本宽度，所有日期共用同一条 7 小时参考线。
+        let dateWidth: CGFloat = 38
+        let durationWidth: CGFloat = 76
+        let pressureWidth: CGFloat = 42
+        let gap: CGFloat = 6
+        return VStack(spacing: 0) {
+            ForEach(model.bars) { bar in
+                let feeling = bar.pair.entry.feeling
+                Button { select(bar.pair.day) } label: {
+                    HStack(spacing: gap) {
+                        Text(bar.pair.day, format: .dateTime.weekday(.abbreviated))
+                            .frame(width: dateWidth, alignment: .leading)
+                        GeometryReader { proxy in
+                            Capsule().fill(FGTheme.surfaceSubtle)
+                            Capsule().fill(FGTheme.brand.opacity(feeling == .pressureHigh ? 0.42 : 0.82))
+                                .frame(width: proxy.size.width * bar.normalizedRatio)
+                        }
+                        .frame(height: 9)
+                        Text(bar.durationText).monospacedDigit().frame(width: durationWidth, alignment: .trailing)
+                        Text(feeling.descriptor.title)
+                            .foregroundStyle(feeling == .pressureHigh ? FGTheme.feelingCoral : Color.secondary)
+                            .frame(width: pressureWidth, alignment: .trailing)
+                    }
+                    .font(.caption.weight(.medium))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(bar.pair.day.formatted(.dateTime.month().day()))，主睡眠 \(bar.durationText)，下午自觉压力 \(feeling.descriptor.title)")
+            }
+        }
+        .overlay {
+            GeometryReader { proxy in
+                let width = max(0, proxy.size.width - dateWidth - durationWidth - pressureWidth - gap * 3)
+                let x = dateWidth + gap + width * model.sevenHourMarkerRatio
+                Path { path in
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: proxy.size.height))
+                }
+                .stroke(Color.primary.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+            .allowsHitTesting(false)
         }
     }
 
@@ -138,10 +95,7 @@ struct PressureWeekSection: View {
                 Text("本周四维节律")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Spacer()
-                Text("点按日期看单日")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+
             }
             .padding(.horizontal, 4)
 
@@ -211,6 +165,7 @@ struct PressureWeekSection: View {
                             Circle()
                                 .fill(FGTheme.color(for: feeling))
                                 .frame(width: 11, height: 11)
+                                .accessibilityLabel(feeling.descriptor.title)
                         } else {
                             emptyMatrixDot
                         }
@@ -219,9 +174,8 @@ struct PressureWeekSection: View {
                     // 行 3：心情
                     matrixRow(label: "心情", tint: FGTheme.feelingGreen) { item in
                         if let feeling = item.mood {
-                            Circle()
-                                .fill(FGTheme.color(for: feeling))
-                                .frame(width: 11, height: 11)
+                            FGMoodGlyph(feeling: feeling).frame(width: 18, height: 18)
+                                .accessibilityLabel(feeling.descriptor.title)
                         } else {
                             emptyMatrixDot
                         }
@@ -230,11 +184,11 @@ struct PressureWeekSection: View {
                     // 行 4：活动（步数比例 + 训练标识）
                     matrixRow(label: "活动", tint: FGTheme.feelingGreen) { item in
                         if let steps = item.steps {
-                            let ratio = min(1.0, max(0.22, steps / maxSteps))
+                            let ratio = min(1.0, max(0, steps / maxSteps))
                             ZStack(alignment: .topTrailing) {
                                 RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                                     .fill(FGTheme.feelingGreen.opacity(0.82))
-                                    .frame(width: 14, height: max(5, 18 * ratio))
+                                    .frame(width: 14, height: steps == 0 ? 1 : max(2, 18 * ratio))
                                 if item.hasWorkout {
                                     Circle()
                                         .fill(FGTheme.brand)
@@ -287,72 +241,5 @@ struct PressureWeekSection: View {
             .frame(width: 9, height: 9)
     }
 
-    private func compareStatBox(title: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(size: 19, weight: .semibold))
-                .tracking(-0.4)
-                .monospacedDigit()
-                .foregroundStyle(tint)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(FGTheme.surfaceSubtle))
-    }
-
-    private func pairBarRow(_ bar: WeeklyInsightPresentation.PairBar, markerRatio: Double) -> some View {
-        let feeling = bar.pair.entry.feeling
-        let tint = FGTheme.color(for: feeling)
-        return Button { select(bar.pair.day) } label: {
-            HStack(spacing: 10) {
-                Text(bar.pair.day, format: .dateTime.weekday(.abbreviated))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 38, alignment: .leading)
-
-                GeometryReader { proxy in
-                    let width = proxy.size.width
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(FGTheme.surfaceSubtle)
-                        Capsule()
-                            .fill(
-                                LinearGradient(
-                                    colors: [FGTheme.brand, FGTheme.brand.opacity(0.75)],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .frame(width: max(8, width * bar.normalizedRatio))
-                        Rectangle()
-                            .fill(Color.secondary.opacity(0.4))
-                            .frame(width: 1)
-                            .offset(x: width * markerRatio)
-                    }
-                }
-                .frame(height: 9)
-
-                Text(bar.durationText)
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.primary)
-                    .frame(width: 68, alignment: .trailing)
-
-                SemanticBadge(text: feeling.descriptor.title, tint: tint, isEmphasized: true)
-                    .frame(width: 48)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 13)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(bar.pair.day.formatted(.dateTime.month().day().weekday()))，主睡眠 \(bar.durationText)，下午自觉压力 \(feeling.descriptor.title)")
-    }
 }
 #endif

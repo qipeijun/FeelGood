@@ -56,6 +56,12 @@ public struct PeriodComparisonIndex: Sendable {
     public let calendar: Calendar
     public let latestWeight: HealthReading?
     private var values: [ComparisonMetric: [Date: Double]] = [:]
+    private(set) var nights: [Date: TimeInterval] = [:]
+    private var moods: [Date: Feeling] = [:]
+
+    public func mood(on date: Date) -> Feeling? {
+        moods[calendar.startOfDay(for: date)]
+    }
 
     public init(health: HealthReview, entries: [FeelingEntry], naps: [Nap] = [], now: Date, calendar: Calendar) {
         self.now = now
@@ -89,13 +95,16 @@ public struct PeriodComparisonIndex: Sendable {
         let naps = naps.filter { $0.end <= now }
         let sleep = SleepReview(samples: samples, naps: naps)
         for day in Set((samples.map(\.end) + naps.map(\.end)).map(calendar.startOfDay(for:))) {
-            values[.sleep, default: [:]][day] = sleep.day(day, calendar: calendar).totalDuration
+            let result = sleep.day(day, calendar: calendar)
+            values[.sleep, default: [:]][day] = result.totalDuration
+            nights[day] = result.mainDuration
         }
         // 全天心情优先；同类即时感受以最后一次为准。
         let reports = Self.currentEntries(entries, now: now)
         for (day, group) in Dictionary(grouping: reports, by: { calendar.startOfDay(for: $0.occurredAt) }) {
             let moods = group.filter { $0.feeling.descriptor.kind == .mood }
             if let mood = moods.last(where: { $0.allDay == true }) ?? moods.last {
+                self.moods[day] = mood.feeling
                 values[.goodMood, default: [:]][day] = [.happy, .veryHappy].contains(mood.feeling) ? 100 : 0
             }
             if let pressure = group.last(where: { $0.feeling.descriptor.kind == .pressure }) {
@@ -117,6 +126,13 @@ public struct PeriodComparisonIndex: Sendable {
             }
             return $0.occurredAt == $1.occurredAt ? $0.recordedAt < $1.recordedAt : $0.occurredAt < $1.occurredAt
         }
+    }
+
+    /// 昨夜卡片仅比较主睡眠；不改变其他报告中包含午睡的全天总量。
+    func mainSleepComparison() -> PeriodComparison {
+        var overnight = self
+        overnight.values[.sleep] = nights
+        return overnight.comparison(.sleep, period: .week, containing: now)
     }
 
     /// 图表原始日值保留当天进行中的步数。
@@ -183,8 +199,12 @@ public struct PeriodComparisonIndex: Sendable {
                 return ComparisonChange(label: label, reference: reference, difference: nil,
                                         percent: nil, isImprovement: nil)
             }
-            let difference = value - base
-            let percent = base == 0 ? nil : difference / base * 100
+            // 周报的上周对照采用实际天数，全年参照仍然使用占比。
+            let useDays = metric == .highPressure && period == .week && range == prior
+            let numerator = useDays ? (value * Double(current.validDays) / 100).rounded() : value
+            let denominator = useDays ? (base * Double(reference.validDays) / 100).rounded() : base
+            let difference = numerator - denominator
+            let percent = denominator == 0 ? nil : difference / denominator * 100
             let improvement: Bool? = switch metric {
             case .weight: nil
             case .highPressure, .restingHeartRate: difference < 0

@@ -26,6 +26,7 @@ struct DayTimelineView: View {
     @State private var sleepExpanded = false
     @State private var expandedCardiacIDs: Set<String> = []
     @State private var showDatePicker = false
+    @State private var draftDate = Date()
     @State private var selectionTick = 0
 
     private var canStepNextWeek: Bool {
@@ -37,18 +38,37 @@ struct DayTimelineView: View {
         data.sleep(on: selectedDate, calendar: calendar)
     }
 
-    private var events: [TimelineEvent] {
-        TimelineEvent.buildDay(
-            selectedDate,
-            sleep: sleepDay,
-            health: data.allHealth,
-            entries: entries,
-            calendar: calendar,
-            dayIndex: data.dayIndex,
-            stressAssessments: stressJournal.history,
-            stressCorrections: stressJournal.corrections,
-            relaxations: Array(stressJournal.relaxations.values)
-        )
+    private struct TimelineInput: Equatable, Sendable {
+        let day: Date
+        let calendar: Calendar
+        let revision: Int
+        let entries: [FeelingEntry]
+        let history: [StressAssessment]
+        let corrections: [Date: String]
+        let relaxations: [UUID: Relaxation]
+    }
+
+    @State private var loadedDay: Date?
+    @State private var rows: [PulseTimelineRow] = []
+    @State private var feelingDays: Set<Date> = []
+
+    private func loadRows(_ input: TimelineInput) async {
+        let sleep = sleepDay
+        let health = data.allHealth
+        let index = data.dayIndex
+        let snapshot = await Task.detached(priority: .userInitiated) {
+            let events = TimelineEvent.buildDay(
+                input.day, sleep: sleep, health: health, entries: input.entries, calendar: input.calendar,
+                dayIndex: index, stressAssessments: input.history, stressCorrections: input.corrections,
+                relaxations: Array(input.relaxations.values)
+            )
+            let days = Set(input.entries.map { input.calendar.startOfDay(for: $0.occurredAt) })
+            return (PulseTimelineRow.build(events, calendar: input.calendar), days)
+        }.value
+        guard !Task.isCancelled, calendar.isDate(selectedDate, inSameDayAs: input.day) else { return }
+        rows = snapshot.0
+        feelingDays = snapshot.1
+        loadedDay = input.day
     }
 
     private var weekDays: [Date] {
@@ -74,15 +94,11 @@ struct DayTimelineView: View {
                     .padding(.bottom, 36)
             }
             .background(FGSatinBackdrop())
-            .navigationTitle(selectedDate.formatted(.dateTime.month().day().weekday()))
-            .navigationBarTitleDisplayMode(.large)
+            .navigationTitle("当日时间线")
+            .navigationBarTitleDisplayMode(.inline)
             .sensoryFeedback(.selection, trigger: selectionTick)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { showDatePicker = true } label: {
-                        Image(systemName: "calendar")
-                    }
-                    .accessibilityLabel("选择回顾日期")
 
                     Menu {
                         Button("记录感受", systemImage: "square.and.pencil") { addFeeling(selectedDate) }
@@ -94,33 +110,69 @@ struct DayTimelineView: View {
                     .accessibilityLabel("补记当日记录")
                 }
             }
-            .sheet(isPresented: $showDatePicker) {
-                datePickerSheet
-            }
-            .onChange(of: selectedDate) { _, _ in
-                sleepExpanded = false
-                expandedCardiacIDs.removeAll()
-            }
         }
     }
 
     private var timelineBody: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let input = TimelineInput(
+            day: calendar.startOfDay(for: selectedDate), calendar: calendar, revision: data.revision,
+            entries: entries, history: stressJournal.history, corrections: stressJournal.corrections,
+            relaxations: stressJournal.relaxations
+        )
+        return VStack(alignment: .leading, spacing: 14) {
             weekStripCard
 
             if let steps = todayStepsSummary {
                 dayOverviewRibbon(steps: steps)
             }
 
-            if events.isEmpty {
+            if loadedDay != input.day || (rows.isEmpty && data.loading) {
+                ProgressView().frame(maxWidth: .infinity)
+            } else if rows.isEmpty && todayStepsSummary == nil {
                 emptyDayCard
             } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
-                        timelineRow(event, isLast: index == events.count - 1)
+                LazyVStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        if let summary = row.summary, let first = row.events.first {
+                            let expanded = expandedCardiacIDs.contains(row.id)
+                            timelineRow(first, isLast: !expanded && row.id == rows.last?.id) {
+                                Button {
+                                    selectionTick += 1
+                                    if expanded {
+                                        expandedCardiacIDs.remove(row.id)
+                                    } else {
+                                        expandedCardiacIDs.insert(row.id)
+                                    }
+                                } label: {
+                                    FGCard(padding: 14) {
+                                        HStack {
+                                            Text(summary).font(.subheadline.weight(.semibold))
+                                            Spacer()
+                                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                                .font(.caption)
+                                        }
+                                    }
+                                }
+                                .buttonStyle(FGPressButtonStyle())
+                                .accessibilityValue(expanded ? "已展开" : "已收起")
+                            }
+                        }
+                        if row.summary == nil || expandedCardiacIDs.contains(row.id) {
+                            ForEach(row.events) { event in
+                                timelineRow(event, isLast: event.id == rows.last?.events.last?.id) {
+                                    eventCard(event)
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
+        .task(id: input) { await loadRows(input) }
+        .sheet(isPresented: $showDatePicker) { datePickerSheet }
+        .onChange(of: selectedDate) { _, _ in
+            sleepExpanded = false
+            expandedCardiacIDs.removeAll()
         }
     }
 
@@ -139,31 +191,23 @@ struct DayTimelineView: View {
 
                     Spacer()
 
-                    if !embedded, let origin = originDate, !calendar.isDate(origin, inSameDayAs: selectedDate) {
-                        Button("回到原日期 (\(origin.formatted(.dateTime.month().day())))") {
+                    Button {
+                        draftDate = selectedDate
+                        showDatePicker = true
+                    } label: {
+                        Label(selectedDate.formatted(.dateTime.year().month().day()), systemImage: "calendar")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(.primary)
+
+                    let target = originDate ?? Date()
+                    if !calendar.isDate(target, inSameDayAs: selectedDate) {
+                        Button(originDate == nil ? "今天" : "原日期") {
                             selectionTick += 1
-                            withAnimation(reduceMotion ? nil : FGMotion.snappy) {
-                                selectedDate = origin
-                            }
+                            selectedDate = target
                         }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FGTheme.brand)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(FGTheme.brandSoft))
-                    } else if !calendar.isDateInToday(selectedDate) {
-                        Button("回到今天") {
-                            selectionTick += 1
-                            withAnimation(reduceMotion ? nil : FGMotion.snappy) {
-                                selectedDate = Date()
-                            }
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FGTheme.brand)
-                    } else if let first = weekDays.first, let last = weekDays.last {
-                        Text("\(first.formatted(.dateTime.month().day())) – \(last.formatted(.dateTime.month().day()))")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
                     }
 
                     Spacer()
@@ -185,7 +229,7 @@ struct DayTimelineView: View {
                         let isSelected = calendar.isDate(day, inSameDayAs: selectedDate)
                         let isFuture = calendar.startOfDay(for: day) > calendar.startOfDay(for: Date())
                         let hasSleep = data.sleep(on: day, calendar: calendar).totalDuration != nil
-                        let hasFeeling = entries.contains { calendar.isDate($0.occurredAt, inSameDayAs: day) }
+                        let hasFeeling = feelingDays.contains(day)
 
                         Button {
                             selectionTick += 1
@@ -227,6 +271,7 @@ struct DayTimelineView: View {
                         .disabled(isFuture)
                         .buttonStyle(FGPressButtonStyle())
                         .accessibilityLabel(day.formatted(.dateTime.month().day().weekday()))
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
                 }
             }
@@ -250,7 +295,6 @@ struct DayTimelineView: View {
                         .foregroundStyle(.secondary)
                     Text("\(Int(steps).formatted()) 步")
                         .font(.system(size: 17, weight: .semibold))
-                        .tracking(-0.3)
                         .monospacedDigit()
                 }
                 if let total = sleepDay.totalDuration {
@@ -261,7 +305,6 @@ struct DayTimelineView: View {
                             .foregroundStyle(.secondary)
                         Text(DurationFormat.text(total))
                             .font(.system(size: 17, weight: .semibold))
-                            .tracking(-0.3)
                             .monospacedDigit()
                     }
                 }
@@ -278,10 +321,6 @@ struct DayTimelineView: View {
                     .foregroundStyle(.tertiary)
                 Text("当天暂无可读记录")
                     .font(.headline)
-                Text("未佩戴手表或尚未填写感受时保持空白，不自动补零。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
                 Button("补记这一天的感受") { addFeeling(selectedDate) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FGTheme.onBrand)
@@ -294,13 +333,17 @@ struct DayTimelineView: View {
         }
     }
 
-    private func timelineRow(_ event: TimelineEvent, isLast: Bool) -> some View {
+    private func timelineRow<Content: View>(
+        _ event: TimelineEvent, isLast: Bool, @ViewBuilder content: () -> Content
+    ) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Text(event.occurredAt, format: .dateTime.hour().minute())
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .frame(width: 42, alignment: .trailing)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .frame(width: 58, alignment: .trailing)
                 .padding(.top, 14)
 
             VStack(spacing: 0) {
@@ -316,7 +359,7 @@ struct DayTimelineView: View {
             }
             .frame(width: 16)
 
-            eventCard(event)
+            content()
                 .padding(.bottom, isLast ? 0 : 12)
         }
     }
@@ -597,48 +640,32 @@ struct DayTimelineView: View {
                 now: Date(),
                 calendar: calendar
             )
-            let tint = FGTheme.color(for: evidence.badge)
             Button {
                 openEvidence?(row)
             } label: {
-                FGCard(padding: 14, cornerRadius: 18) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 7) {
-                            Image(systemName: evidence.badge.symbolName)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(tint)
-                            Text("日间生理 · \(evidence.badge.title)")
+                FGCard(padding: 14) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack {
+                            Text(row.samples.contains { $0.metric == .pulse }
+                                 ? "心率 · \(evidence.pulseValueText)" : "恢复力 · \(evidence.hrvValueText)")
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
+                                .monospacedDigit()
                             Spacer()
                             if openEvidence != nil {
-                                Text("依据 ›")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(FGTheme.brand)
-                            }
-                        }
-
-                        HStack(spacing: 6) {
-                            SemanticBadge(text: "心率 \(evidence.pulseValueText)")
-                            SemanticBadge(text: "HRV \(evidence.hrvValueText)")
-                            if evidence.isLate {
-                                SemanticBadge(text: "延迟补传", tint: FGTheme.feelingAmber, isEmphasized: true)
-                            }
-                        }
-
-                        if let note = correction, !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            HStack(spacing: 0) {
-                                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                    .fill(FGTheme.brand.opacity(0.65))
-                                    .frame(width: 3)
-                                Text("情境补充：\(note)")
+                                Image(systemName: "chevron.right")
                                     .font(.caption)
-                                    .foregroundStyle(.primary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .foregroundStyle(.secondary)
                             }
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(FGTheme.surfaceSubtle))
+                        }
+                        Text(row.publishedTier == nil ? row.pulseExplanation : evidence.badge.title)
+                            .font(.footnote)
+                        Text(evidence.sourceLabel)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if let note = correction, !note.isEmpty {
+                            Text("本人补充：\(note)")
+                                .font(.footnote)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
@@ -677,11 +704,12 @@ struct DayTimelineView: View {
     private var datePickerSheet: some View {
         FGSheetContainer(title: "选择日期", detentStyle: .comfortable) {
             FGCard(padding: 10, cornerRadius: 22) {
-                DatePicker("选择回顾日期", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
+                DatePicker("选择回顾日期", selection: $draftDate, in: ...Date(), displayedComponents: .date)
                     .datePickerStyle(.graphical)
             }
         } footer: {
             FGSheetPrimaryButton(title: "查看这一天") {
+                selectedDate = min(draftDate, Date())
                 showDatePicker = false
             }
         }

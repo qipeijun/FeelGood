@@ -232,9 +232,10 @@ struct JournalView: View {
         .task(id: trendAnchorDate) { await data.refresh(around: trendAnchorDate, calendar: calendar, force: false) }
         .task(id: reportDate) { await data.refresh(around: reportDate, calendar: calendar, force: false) }
         .task(id: activeDayDate) { await data.refresh(around: activeDayDate, calendar: calendar, force: false) }
-        .task(id: tab == .insights ? generation : nil) {
-            guard tab == .insights, !data.loading, !data.healthFailed, !journalFailed else { return }
-            updateRevision()
+        .task(id: revisionInput) {
+            reportRevision = nil
+            guard let input = revisionInput else { return }
+            await updateRevision(input)
         }
         .onChange(of: watch.revision) { _, _ in reloadJournal() }
         .onChange(of: data.stressInvalidation) { _, _ in
@@ -440,18 +441,6 @@ struct JournalView: View {
         }
     }
 
-    private var week: WeeklyPressureReview {
-        WeeklyPressureReview(containing: reportDate, calendar: calendar, entries: entries) {
-            data.sleep(on: $0, calendar: calendar).mainDuration
-        }
-    }
-
-    private func dates(_ component: Calendar.Component, containing date: Date) -> [Date] {
-        guard let interval = calendar.dateInterval(of: component, for: date) else { return [] }
-        let count = calendar.dateComponents([.day], from: interval.start, to: interval.end).day ?? 0
-        return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: interval.start) }
-    }
-
     private func reloadJournal() {
         do {
             entries = try journal.allEntries()
@@ -537,35 +526,74 @@ struct JournalView: View {
         }
     }
 
-    private var generation: Generation {
+    private struct RevisionInput: Equatable, Sendable {
+        let period: InsightPeriod
+        let date: Date
+        let calendar: Calendar
+        let revision: Int
+        let entries: [FeelingEntry]
+    }
+
+    private var revisionInput: RevisionInput? {
+        guard tab == .insights, !data.loading, !data.healthFailed, !journalFailed else { return nil }
+        return RevisionInput(period: reportPeriod, date: reportDate, calendar: calendar,
+                             revision: data.revision, entries: entries)
+    }
+
+    private nonisolated static func generation(
+        _ request: RevisionInput, index: HealthDayIndex, sleep: SleepReview
+    ) -> Generation {
+        var calendar = request.calendar
+        calendar.firstWeekday = 2
+        let reportDate = request.date
+        let reportPeriod = request.period
+        func dates(_ component: Calendar.Component, containing date: Date) -> [Date] {
+            guard let interval = calendar.dateInterval(of: component, for: date) else { return [] }
+            let count = calendar.dateComponents([.day], from: interval.start, to: interval.end).day ?? 0
+            return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: interval.start) }
+        }
         let selection: [Date]
         switch reportPeriod {
         case .day: selection = [calendar.startOfDay(for: reportDate)]
-        case .week: selection = week.days
+        case .week: selection = dates(.weekOfYear, containing: reportDate)
         case .month: selection = dates(.month, containing: reportDate)
+        case .year: selection = dates(.year, containing: reportDate)
         }
         let previousDay = selection.first.flatMap { calendar.date(byAdding: .day, value: -1, to: $0) }
-        let prior = reportPeriod == .month ? previousDay.map { dates(.month, containing: $0) } ?? [] : []
+        let prior: [Date]
+        switch reportPeriod {
+        case .day: prior = []
+        case .week: prior = previousDay.map { dates(.weekOfYear, containing: $0) } ?? []
+        case .month: prior = [-1, -2].compactMap {
+            calendar.date(byAdding: .month, value: $0, to: reportDate)
+        }.flatMap { dates(.month, containing: $0) }
+        case .year: prior = previousDay.map { dates(.year, containing: $0) } ?? []
+        }
         let relevantDays = Set(prior + selection).sorted()
         let relevant = Set(relevantDays)
         let metrics = relevantDays
-            .flatMap { data.dayIndex.readings(on: $0, calendar: calendar) }
+            .flatMap { index.readings(on: $0, calendar: calendar) }
             .sorted { $0.id < $1.id }
         let workouts = relevantDays
-            .flatMap { data.dayIndex.workouts(on: $0, calendar: calendar) }
+            .flatMap { index.workouts(on: $0, calendar: calendar) }
             .sorted { $0.id.uuidString < $1.id.uuidString }
         return Generation(
             key: "\(reportPeriod.rawValue)-\(selection.first?.timeIntervalSinceReferenceDate ?? 0)",
-            entries: entries.filter { relevant.contains(calendar.startOfDay(for: $0.occurredAt)) }.sorted { $0.id.uuidString < $1.id.uuidString },
-            sleep: relevantDays.map { data.sleep(on: $0, calendar: calendar) },
+            entries: request.entries.filter { relevant.contains(calendar.startOfDay(for: $0.occurredAt)) }.sorted { $0.id.uuidString < $1.id.uuidString },
+            sleep: relevantDays.map { sleep.day($0, calendar: calendar) },
             metrics: metrics,
             workouts: workouts,
-            readingInProgress: data.loading
+            readingInProgress: false
         )
     }
 
-    private func updateRevision() {
-        let input = generation
+    private func updateRevision(_ request: RevisionInput) async {
+        let index = data.dayIndex
+        let sleep = data.sleepIndex
+        let input = await Task.detached(priority: .utility) {
+            Self.generation(request, index: index, sleep: sleep)
+        }.value
+        guard !Task.isCancelled, revisionInput == request else { return }
         do {
             reportRevision = try history.reconcile(
                 key: input.key,
@@ -579,7 +607,7 @@ struct JournalView: View {
         }
     }
 
-    private struct Generation: Equatable, Encodable {
+    private struct Generation: Sendable, Encodable {
         let key: String
         let entries: [FeelingEntry]
         let sleep: [SleepDay]

@@ -2,259 +2,262 @@
 import SwiftUI
 import FeelingJournal
 
-/// 月报 / 周期五维对比网格：有效天数与上期变化清晰可读。
-struct PeriodOverviewGrid: View {
-    let current: PeriodReview
-    let previous: PeriodReview?
-    let select: (Date) -> Void
+import Charts
 
-    private var sleepMean: TimeInterval? {
-        let durations = current.sleepDurations()
-        guard !durations.isEmpty else { return nil }
-        return durations.reduce(0, +) / Double(durations.count)
+struct ReportMetricGrid: View {
+    let comparisons: [PeriodComparison]
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 126), spacing: 12)], alignment: .leading, spacing: 16) {
+            ForEach(comparisons, id: \.metric) { comparison in
+                MetricReading(result: comparison)
+            }
+        }
     }
+}
 
-    private var previousSleepMean: TimeInterval? {
-        guard let previous else { return nil }
-        let durations = previous.sleepDurations()
-        guard !durations.isEmpty else { return nil }
-        return durations.reduce(0, +) / Double(durations.count)
-    }
+private struct MetricReading: View {
+    let result: PeriodComparison
+    var months: [ComparisonSample] = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                metricCard(
-                    title: "全天睡眠",
-                    tint: FGTheme.sleepCore,
-                    value: DurationFormat.text(sleepMean),
-                    delta: sleepDeltaBadge,
-                    detail: sleepCoverageDetail
-                )
-
-                metricCard(
-                    title: "步数均值",
-                    tint: FGTheme.feelingGreen,
-                    value: current.dailyMean(.steps).map { "\(Int($0.mean.rounded()).formatted()) 步" } ?? "暂无记录",
-                    delta: numericDeltaBadge(for: .steps, unit: "步", precision: 0),
-                    detail: coverageDetail(for: .steps)
-                )
-
-                metricCard(
-                    title: "自觉压力",
-                    tint: FGTheme.feelingCoral,
-                    value: "\(current.feedbackDates(.pressure).count)/\(current.days.count) 天",
-                    delta: nil,
-                    detail: pressureDetail
-                )
-
-                metricCard(
-                    title: "训练时长",
-                    tint: FGTheme.brand,
-                    value: current.workoutDates().isEmpty ? "暂无记录" : DurationFormat.text(current.workoutMinutes() * 60),
-                    delta: workoutDeltaBadge,
-                    detail: workoutCoverageDetail
-                )
-
-                metricCard(
-                    title: "HRV · SDNN",
-                    tint: FGTheme.cardiacRose,
-                    value: current.dailyMean(.hrv).map { "\($0.mean.formatted(.number.precision(.fractionLength(0...1)))) ms" } ?? "暂无记录",
-                    delta: numericDeltaBadge(for: .hrv, unit: "ms", precision: 1),
-                    detail: coverageDetail(for: .hrv)
-                )
-
-                metricCard(
-                    title: "静息心率",
-                    tint: FGTheme.cardiacRose,
-                    value: current.dailyMean(.restingHeartRate).map { "\($0.mean.formatted(.number.precision(.fractionLength(0...1)))) 次/分" } ?? "暂无记录",
-                    delta: numericDeltaBadge(for: .restingHeartRate, unit: "次/分", precision: 1),
-                    detail: coverageDetail(for: .restingHeartRate)
-                )
-            }
-
-            weightBySourceCard
-            moodSummaryCard
+        VStack(alignment: .leading, spacing: 6) {
+            Text(result.metric.title).font(.subheadline.weight(.medium))
+            if !months.isEmpty { microBars }
+            Text(result.valueText).font(.headline)
+            Text("\(result.current.validDays)/\(result.current.totalDays) \(result.metric == .steps ? "完整日" : "天")")
+                .font(.caption2).foregroundStyle(.secondary)
+            delta(result.previous)
+            if result.period != .year { delta(result.secondary) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func metricCard(
-        title: String,
-        tint: Color,
-        value: String,
-        delta: (text: String, positive: Bool)?,
-        detail: String
-    ) -> some View {
-        FGCard(padding: 16, cornerRadius: 22) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(tint)
-                Text(value)
-                    .font(.system(size: 21, weight: .semibold))
-                    .tracking(-0.4)
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.78)
-                    .lineLimit(1)
-                if let delta {
-                    SemanticBadge(
-                        text: delta.text,
-                        tint: delta.positive ? FGTheme.feelingGreen : FGTheme.feelingAmber,
-                        isEmphasized: true
-                    )
-                }
-                Text(detail)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .frame(minHeight: 92, alignment: .topLeading)
-        }
+    private func delta(_ change: ComparisonChange) -> some View {
+        Text(change.label + "  ").foregroundColor(.secondary)
+            + Text(result.changeText(change)).foregroundColor(change.tint).bold()
     }
 
-    private var sleepCoverageDetail: String {
-        let count = current.sleepDurations().count
-        return count > 0 ? "有效 \(count) 天" : "暂无睡眠样本"
-    }
-
-    private var sleepDeltaBadge: (text: String, positive: Bool)? {
-        guard let cur = sleepMean, let prev = previousSleepMean else { return nil }
-        let diffMin = Int(((cur - prev) / 60).rounded())
-        guard diffMin != 0 else { return ("较上期持平", true) }
-        return ("较上期 \(diffMin > 0 ? "+" : "")\(diffMin)分", diffMin > 0)
-    }
-
-    private var pressureDetail: String {
-        let high = current.reportedDates(.pressureHigh).count
-        let prev = previous?.feedbackDates(.pressure).count
-        var parts = ["偏高 \(high) 天"]
-        if let prev { parts.append("上期 \(prev) 天") }
-        return parts.joined(separator: " · ")
-    }
-
-    private var workoutCoverageDetail: String {
-        let days = current.workoutDates().count
-        return days > 0 ? "\(days) 天有训练" : "无训练记录"
-    }
-
-    private var workoutDeltaBadge: (text: String, positive: Bool)? {
-        guard !current.workoutDates().isEmpty, let previous, !previous.workoutDates().isEmpty else { return nil }
-        let diff = Int((current.workoutMinutes() - previous.workoutMinutes()).rounded())
-        return ("较上期 \(diff >= 0 ? "+" : "")\(diff)分", diff >= 0)
-    }
-
-    private func coverageDetail(for metric: HealthMetric) -> String {
-        guard let cur = current.dailyMean(metric) else { return "暂无可读样本" }
-        return "有效 \(cur.count) 天"
-    }
-
-    private func numericDeltaBadge(for metric: HealthMetric, unit: String, precision: Int) -> (text: String, positive: Bool)? {
-        guard let cur = current.dailyMean(metric), let prev = previous?.dailyMean(metric) else { return nil }
-        let diff = cur.mean - prev.mean
-        let formatted = diff.formatted(.number.precision(.fractionLength(precision)))
-        let positive = metric == .restingHeartRate ? diff <= 0 : diff >= 0
-        return ("较上期 \(diff >= 0 ? "+" : "")\(formatted) \(unit)", positive)
-    }
-
-    @ViewBuilder
-    private var weightBySourceCard: some View {
-        let weightGrouped = Dictionary(grouping: current.readings(.weight), by: \.sourceKey)
-        let fatGrouped = Dictionary(grouping: current.readings(.bodyFat), by: \.sourceKey)
-        if !weightGrouped.isEmpty || !fatGrouped.isEmpty {
-            FGCard(padding: 14, cornerRadius: 18) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("体重与体脂（分来源对比）")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-
-                    ForEach(weightGrouped.keys.sorted(), id: \.self) { key in
-                        if let source = weightGrouped[key]?.first?.source,
-                           let mean = current.dailyMean(.weight, sourceKey: key) {
-                            sourceCompareRow(
-                                title: "体重 · \(source)",
-                                current: "\(mean.mean.formatted(.number.precision(.fractionLength(1)))) kg · \(mean.count) 天",
-                                previous: previous?.dailyMean(.weight, sourceKey: key).map {
-                                    "上期 \($0.mean.formatted(.number.precision(.fractionLength(1)))) kg · \($0.count) 天"
-                                }
-                            )
+    private var microBars: some View {
+        let peak = months.compactMap(\.average).max() ?? 0
+        return HStack(alignment: .bottom, spacing: 6) {
+            ForEach(months, id: \.days.lowerBound) { month in
+                VStack(spacing: 4) {
+                    ZStack(alignment: .bottom) {
+                        if let value = month.average {
+                            Capsule()
+                                .fill(month == result.current ? FGTheme.brand : FGTheme.brand.opacity(0.34))
+                                .frame(width: 12, height: peak > 0 ? max(1, value / peak * 26) : 1)
+                        } else {
+                            Text("–").foregroundStyle(.tertiary)
                         }
                     }
-
-                    ForEach(fatGrouped.keys.sorted(), id: \.self) { key in
-                        if let source = fatGrouped[key]?.first?.source,
-                           let mean = current.dailyMean(.bodyFat, sourceKey: key) {
-                            sourceCompareRow(
-                                title: "体脂率 · \(source)",
-                                current: "\(mean.mean.formatted(.number.precision(.fractionLength(1)))) % · \(mean.count) 天",
-                                previous: previous?.dailyMean(.bodyFat, sourceKey: key).map {
-                                    "上期 \($0.mean.formatted(.number.precision(.fractionLength(1)))) % · \($0.count) 天"
-                                }
-                            )
-                        }
-                    }
+                    .frame(height: 26, alignment: .bottom)
+                    Text(month.days.lowerBound, format: .dateTime.month(.defaultDigits))
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(month.average.map { result.metric == .sleep ? DurationFormat.text($0) : "\($0.formatted()) \(result.metric.unit)" } ?? "无记录")
             }
         }
     }
+}
 
-    private func sourceCompareRow(title: String, current: String, previous: String?) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Text(current)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if let previous {
-                Text(previous)
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
+struct MonthlyReportSection: View {
+    let snapshot: ReviewAnalysis
+    let select: (Date) -> Void
+    @Environment(\.calendar) private var calendar
 
-    private var moodSummaryCard: some View {
-        let instantCount = current.feedbackDates(.mood, allDay: false).count
-        let allDayCount = current.feedbackDates(.mood, allDay: true).count
-        let activeDates = Array(Set(current.feedbackDates(.mood, allDay: false) + current.feedbackDates(.mood, allDay: true))).sorted(by: >)
-
-        return FGCard(padding: 14, cornerRadius: 18) {
-            VStack(alignment: .leading, spacing: 8) {
+    var body: some View {
+        let report = snapshot.monthly
+        let mood = report.goodMood
+        FGCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(report.comparableCount == 0 ? "暂无可判断改善的对照" : "较上月变好 \(report.improvedCount) 项")
+                    .font(.title3.bold())
                 HStack {
-                    Text("心情记录覆盖")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    Text("好心情占比 · " + mood.valueText)
                     Spacer()
-                    Text("即时 \(instantCount) 天 · 全天 \(allDayCount) 天")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    Text(mood.changeText(mood.previous)).foregroundStyle(mood.previous.tint)
                 }
-
-                if activeDates.isEmpty {
-                    Text("本周期暂无心情记录。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } else {
+                .font(.subheadline)
+                if mood.current.validDays > 0 {
+                    Text("心情记录 \(mood.current.validDays) 天").font(.caption).foregroundStyle(.secondary)
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(activeDates.prefix(10), id: \.self) { day in
-                                Button { select(day) } label: {
-                                    Text(day, format: .dateTime.month().day())
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(FGTheme.brand)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(Capsule().fill(FGTheme.brandSoft))
+                        HStack {
+                            ForEach(0..<mood.current.totalDays, id: \.self) { offset in
+                                if let day = calendar.date(byAdding: .day, value: offset, to: mood.current.days.lowerBound),
+                                   snapshot.index.value(.goodMood, on: day) != nil {
+                                    Button { select(day) } label: {
+                                        Text(day, format: .dateTime.month().day()).font(.caption)
+                                            .padding(.horizontal, 8).frame(minHeight: 44)
+                                    }
                                 }
-                                .buttonStyle(FGPressButtonStyle())
                             }
                         }
                     }
                 }
+            }
+        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: 12)], spacing: 12) {
+            ForEach(report.cards, id: \.comparison.metric) { card in
+                FGCard(padding: 14) {
+                    MetricReading(result: card.comparison, months: card.months).font(.caption)
+                }
+            }
+        }
+    }
+}
+
+struct AnnualReportSection: View {
+    let report: AnnualSummary
+    let select: (Date) -> Void
+    @State private var selected: ComparisonMetric = .goodMood
+
+    var body: some View {
+        FGCard {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("年度回顾 · 已记录 \(report.recordedDayCount) 天").font(.headline)
+                Picker("全年走势", selection: $selected) {
+                    ForEach(report.cards, id: \.comparison.metric) { card in
+                        Text(card.comparison.metric.title).tag(card.comparison.metric)
+                    }
+                }
+                .pickerStyle(.segmented)
+                if let card = report.cards.first(where: { $0.comparison.metric == selected }) {
+                    AnnualCurve(card: card).id(selected)
+                }
+                ReportMetricGrid(comparisons: report.cards.map(\.comparison)).font(.caption)
+            }
+        }
+        FGCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("年度高光").font(.headline)
+                Text("睡得最稳的月份").bold()
+                Text("平均睡眠时长不能说明作息是否稳定，暂不排名。").foregroundStyle(.secondary)
+                Divider()
+                Text("最活跃单日 · 按完整日步数").bold()
+                if report.mostActiveDays.isEmpty {
+                    Text("暂无可评选的完整日步数。").foregroundStyle(.secondary)
+                }
+                ForEach(report.mostActiveDays, id: \.date) { day in
+                    Button { select(day.date) } label: {
+                        HStack {
+                            Text(day.date, format: .dateTime.month().day())
+                            Spacer()
+                            Text("\(Int(day.steps.rounded()).formatted()) 步")
+                            Image(systemName: "chevron.right")
+                        }
+                        .frame(minHeight: 44)
+                    }
+                }
+                Divider()
+                Text("个人规律").bold()
+                Text("单周对照还不足以确认长期规律。").foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+        }
+    }
+}
+
+private struct AnnualCurve: View {
+    let card: AnnualSummary.Card
+    @State private var locked: Int?
+    @ScaledMetric private var slotHeight: CGFloat = 44
+
+    private var comparable: Bool {
+        card.months.contains { $0.current.average != nil && $0.previous.average != nil }
+    }
+
+    private func reading(_ sample: ComparisonSample) -> String {
+        guard let value = sample.average else { return "无记录" }
+        if card.comparison.metric == .sleep { return DurationFormat.text(value) }
+        return value.formatted(.number.precision(.fractionLength(0...1))) + " " + card.comparison.metric.unit
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                if let locked {
+                    let month = card.months[locked]
+                    VStack(alignment: .leading) {
+                        Text("\(locked + 1) 月 · \(reading(month.current))")
+                        Text("去年同期 · \(reading(month.previous))").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button { self.locked = nil } label: {
+                        Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("取消选中")
+                } else {
+                    Text(comparable ? "全年走势 · 虚线为去年同期" : "全年走势 · 暂无同期对照")
+                }
+            }
+            .font(.caption)
+            .frame(height: slotHeight, alignment: .leading)
+            if card.comparison.current.average == nil {
+                Text("本年度暂无该项记录").foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 140)
+            } else {
+                chart.frame(height: 140)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: locked)
+    }
+
+    private var chart: some View {
+        Chart {
+            series(previous: false)
+            if comparable { series(previous: true) }
+            if let locked {
+                RuleMark(x: .value("选中", Double(locked)))
+                    .foregroundStyle(Color.secondary.opacity(0.5))
+            }
+        }
+        .chartXScale(domain: -0.5...11.5)
+        .chartXAxis {
+            AxisMarks(values: [0.0, 3.0, 6.0, 9.0, 11.0]) { value in
+                if let n = value.as(Double.self) { AxisValueLabel { Text("\(Int(n) + 1)月") } }
+            }
+        }
+        .chartYAxis(.hidden)
+        .chartPlotStyle { $0.clipped() }
+        .chartOverlay { proxy in
+            GeometryReader { geo in
+                if let anchor = proxy.plotFrame {
+                    let frame = geo[anchor]
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .onTapGesture { point in
+                            guard let n: Double = proxy.value(atX: point.x - frame.minX) else { return }
+                            let index = min(11, max(0, Int(n.rounded())))
+                            locked = locked == index ? nil : index
+                        }
+                        .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { drag in
+                            guard abs(drag.translation.width) > abs(drag.translation.height),
+                                  let n: Double = proxy.value(atX: drag.location.x - frame.minX) else { return }
+                            locked = min(11, max(0, Int(n.rounded())))
+                        })
+                }
+            }
+        }
+    }
+
+    @ChartContentBuilder
+    private func series(previous: Bool) -> some ChartContent {
+        let samples = card.months.map { previous ? $0.previous : $0.current }
+        let tint = previous ? Color.secondary : FGTheme.brand
+        ForEach(samples.indices, id: \.self) { i in
+            if let value = samples[i].average {
+                // 缺测月份切开曲线，避免插值穿过没有记录的时段。
+                let segment = samples[..<i].lastIndex { $0.average == nil } ?? -1
+                LineMark(x: .value("月", Double(i)), y: .value("数值", value),
+                         series: .value("区段", "\(previous)-\(segment)"))
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: previous ? 1 : 2, dash: previous ? [4, 3] : []))
+                    .foregroundStyle(tint)
+                PointMark(x: .value("月", Double(i)), y: .value("数值", value))
+                    .symbolSize(locked == i ? 42 : 12)
+                    .foregroundStyle(tint.opacity(locked == nil || locked == i ? 1 : 0.35))
             }
         }
     }

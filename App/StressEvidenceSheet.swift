@@ -2,7 +2,7 @@
 import SwiftUI
 import FeelingJournal
 
-/// 单条生理记录的「判断依据详情」与情境纠正弹层（遵循 ADR-0003 统一弹窗与底部安全区规范）。
+/// 本人补充只绑定当前测量，不改写原始指标或主观压力记录。
 struct StressEvidenceSheet: View {
     let assessment: StressAssessment
     let initialCorrection: String?
@@ -48,93 +48,64 @@ struct StressEvidenceSheet: View {
 
     var body: some View {
         let model = presentation
-        let tint = FGTheme.color(for: model.badge)
 
         FGSheetContainer(
-            title: "判断依据",
+            title: "心率记录说明",
             detentStyle: .comfortable,
             preventDismiss: hasUnsavedContextDraft
         ) {
             VStack(alignment: .leading, spacing: 14) {
-                // 1. 状态与时间头卡
-                FGCard(padding: 18, cornerRadius: 22) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
-                            Image(systemName: model.badge.symbolName)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(tint)
-                            Text(model.badge.title)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if model.isHistorical {
-                                SemanticBadge(text: "历史记录", tint: FGTheme.moodCalm, isEmphasized: true)
-                            } else if model.isLate {
-                                SemanticBadge(text: "延迟补传", tint: FGTheme.feelingAmber, isEmphasized: true)
-                            }
+                FGCard(padding: 18) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(assessment.publishedTier == nil ? assessment.pulseExplanation : model.badge.title)
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        detailRow(label: "测量时间", value: model.measuredAt.formatted(.dateTime.year().month().day().hour().minute()))
+                        if let received = assessment.samples.map(\.received).max() {
+                            detailRow(label: "收到时间", value: received.formatted(.dateTime.year().month().day().hour().minute()))
                         }
-
-                        Text(model.methodDescription)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-
-                        Divider().opacity(0.45)
-
-                        VStack(spacing: 6) {
-                            detailRow(label: "采样时间", value: model.measuredAt.formatted(.dateTime.month().day().hour().minute()))
-                            detailRow(label: "收到时间", value: model.receivedAt.formatted(.dateTime.month().day().hour().minute()))
+                        if assessment.unavailable != .mixedSources {
                             detailRow(label: "数据来源", value: model.sourceLabel)
                         }
-                    }
-                }
-
-                // 2. 实际使用的指标与个人参照
-                FGCard(padding: 18, cornerRadius: 22) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("实际读取的指标与个人参照")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-
-                        HStack(spacing: 10) {
-                            metricBox(title: "静止心率", value: model.pulseValueText, tint: FGTheme.cardiacRose)
-                            metricBox(title: "HRV (SDNN)", value: model.hrvValueText, tint: FGTheme.brand)
+                        Divider()
+                        HStack(alignment: .top, spacing: 10) {
+                            metricBox(title: "心率", value: model.pulseValueText, tint: .primary)
+                            metricBox(title: "恢复力 · HRV", value: model.hrvValueText, tint: .primary)
                         }
-
-                        if let pulseRef = model.pulseReferenceText {
-                            referenceNote(title: "心率参照", detail: pulseRef)
-                        } else {
-                            referenceNote(title: "心率参照", detail: "当前设备近 28 天相近时段有效日不足 7 天，暂未建立个人参照。")
+                        if let pulse = assessment.pulseReference {
+                            referenceNote(title: "平时的心率", detail: "\(Int(pulse.median.rounded())) 次/分 · 近 28 天相近时段，记录了 \(pulse.days) 天")
                         }
-
-                        if let sdnnRef = model.sdnnReferenceText {
-                            referenceNote(title: "HRV 参照", detail: sdnnRef)
-                        } else if model.hrvValueText == "未采集" {
-                            referenceNote(title: "HRV 参照", detail: "本时间窗未采集 HRV，缺测留空不补零。")
-                        } else {
-                            referenceNote(title: "HRV 参照", detail: "近 28 天相近时段有效 HRV 不足 7 天。")
+                        if let hrv = assessment.sdnnReference {
+                            referenceNote(title: "平时的恢复力", detail: "\(Int(hrv.median.rounded())) ms · 近 28 天相近时段，记录了 \(hrv.days) 天")
                         }
-                    }
-                }
-
-                // 3. 说明与限制
-                FGCard(padding: 16, cornerRadius: 20) {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "info.circle")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 1)
-                        Text(model.limitationNote)
+                        if assessment.samples.count > 1 {
+                            DisclosureGroup("查看 \(assessment.samples.count) 条测量") {
+                                ForEach(assessment.samples) { sample in
+                                    let unit = sample.metric == .pulse ? "次/分" : "ms"
+                                    let value = sample.value.formatted(.number.precision(.fractionLength(0...2)))
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        detailRow(label: sample.measured.formatted(.dateTime.hour().minute().second()),
+                                                  value: "\(value) \(unit)")
+                                        Text(formatStressSourceName(sample.source))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .padding(.vertical, 4)
+                                }
+                            }
+                            .font(.footnote)
+                            .tint(.primary)
+                        }
+                        Text("心率会随活动和休息而变化，不能单凭它判断心情或压力。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
-                // 4. 情境纠正（独立附加记录，绑定 assessment.id，不改写原始测量）
-                FGCard(padding: 18, cornerRadius: 22) {
+                FGCard(padding: 18) {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("补充或纠正当时情境")
+                            Text("补充当时状态")
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
                             if initialCorrection != nil && !isEditingContext {
@@ -145,7 +116,7 @@ struct StressEvidenceSheet: View {
                             }
                         }
 
-                        Text("情境补充仅绑定这条记录，不会改写原始心率、HRV 或您的自觉压力。")
+                        Text("只为这条记录添加备注，不会更改测量值和自觉压力。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -190,7 +161,7 @@ struct StressEvidenceSheet: View {
             }
         } footer: {
             if hasUnsavedContextDraft {
-                FGSheetPrimaryButton(title: "保存情境说明") {
+                FGSheetPrimaryButton(title: trimmedInput.isEmpty ? "撤销补充" : "保存补充") {
                     commitCorrection(trimmedInput.isEmpty ? nil : trimmedInput)
                 }
                 if isEditingContext {
@@ -206,7 +177,7 @@ struct StressEvidenceSheet: View {
             }
         }
         .sensoryFeedback(.success, trigger: savedTick)
-        .alert("未能保存情境补充", isPresented: $saveFailed) {
+        .alert("未能保存补充", isPresented: $saveFailed) {
             Button("好", role: .cancel) {}
         } message: {
             Text("上次记录保持不变，请稍后重试。")
@@ -258,6 +229,7 @@ struct StressEvidenceSheet: View {
             noteText = value ?? ""
             isEditingContext = false
             savedTick += 1
+            dismiss()
         } catch {
             saveFailed = true
         }

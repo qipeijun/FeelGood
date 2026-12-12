@@ -92,4 +92,15 @@ struct AnnualSummaryTests {
         #expect(steps?.comparison.current.average == 400)
         #expect(steps?.comparison.previous.difference == nil)
     }
+
+    @Test func weekSnapshotFollowsSelectedReportDateNotToday() {
+        let now = day(2024, 3, 18)
+        let selected = day(2024, 2, 29)
+        let analysis = ReviewAnalysis(health: HealthReview(readings: [reading(.steps, selected, 480)]),
+                                      naps: [], entries: [], calendar: calendar, now: now,
+                                      trendDate: now, reportDate: selected)
+        #expect(analysis.weekReview.days.first == day(2024, 2, 26))
+        #expect(analysis.weeklyRhythm.map(\.day) == analysis.weekReview.days)
+        #expect(analysis.weeklyRhythm.first { $0.day == selected }?.steps == 480)
+    }
 }

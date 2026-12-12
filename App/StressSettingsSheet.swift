@@ -4,23 +4,25 @@ import UIKit
 import UserNotifications
 import FeelingJournal
 
-/// 提醒与两周校准设置弹层（ADR-0003 温润卡片风 + 底部安全区栏）：如实反映系统通知权限与高压提醒观察状态。
 struct StressSettingsSheet: View {
     let calibration: StressCalibration?
     let onOpenCalibration: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.calendar) private var calendar
-    @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var notificationStatus: UNAuthorizationStatus?
 
     private var calibrationPresentation: CalibrationPresentation {
         CalibrationPresentation.build(calibration: calibration, now: Date(), calendar: calendar)
     }
 
     var body: some View {
-        FGSheetContainer(title: "压力与提醒设置", detentStyle: .comfortable) {
+        FGSheetContainer(title: "设置", detentStyle: .comfortable) {
             VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("通知与提醒")
+                sectionHeader("版本更新")
+                UpdateSettingsSection()
+                sectionHeader("压力与提醒")
 
                 FGCard(padding: 0, cornerRadius: 22) {
                     VStack(spacing: 0) {
@@ -42,7 +44,7 @@ struct StressSettingsSheet: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            if !notificationAuthorized {
+                            if notificationStatus != nil {
                                 Button("前往设置") {
                                     if let url = URL(string: UIApplication.openSettingsURLString) {
                                         UIApplication.shared.open(url)
@@ -64,9 +66,9 @@ struct StressSettingsSheet: View {
                                 Text("高压自动提醒")
                                     .font(.subheadline.weight(.semibold))
                                 Spacer()
-                                SemanticBadge(text: "观察中 · 暂未开放", tint: FGTheme.moodCalm, isEmphasized: true)
+                                SemanticBadge(text: "暂未开放", tint: FGTheme.moodCalm, isEmphasized: true)
                             }
-                            Text("正式高压提醒须在分设备独立验证延迟、误打扰与耗电后才开放；目前系统不会推送高压通知，但不影响查看记录、快记与随时放松。")
+                            Text("暂不推送高压通知，仍可查看记录、快记或练习放松。")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -74,7 +76,7 @@ struct StressSettingsSheet: View {
                     }
                 }
 
-                sectionHeader("自愿校准实验")
+                sectionHeader("个人习惯")
 
                 Button {
                     dismiss()
@@ -89,7 +91,7 @@ struct StressSettingsSheet: View {
                                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(FGTheme.brandSoft))
 
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("两周校准")
+                                Text("习惯校准计划")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.primary)
                                 Text(calibrationSummaryText)
@@ -105,7 +107,7 @@ struct StressSettingsSheet: View {
                 }
                 .buttonStyle(FGPressButtonStyle())
 
-                Text("两周校准完全自愿，独立于日常压力报告与既有周报，可随时提前退出。")
+                Text("计划持续 14 天，完全自愿，独立于日常压力报告与既有周报，可随时提前退出。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
@@ -115,7 +117,8 @@ struct StressSettingsSheet: View {
                 dismiss()
             }
         }
-        .task {
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
             notificationStatus = await withCheckedContinuation { continuation in
                 UNUserNotificationCenter.current().getNotificationSettings { settings in
                     continuation.resume(returning: settings.authorizationStatus)
@@ -136,7 +139,8 @@ struct StressSettingsSheet: View {
     }
 
     private var notificationStatusText: String {
-        switch notificationStatus {
+        guard let notificationStatus else { return "正在读取权限" }
+        return switch notificationStatus {
         case .authorized: "已授权通知"
         case .provisional: "临时静默通知已开启"
         case .denied: "未开启系统通知（不影响记录查看与自主放松）"

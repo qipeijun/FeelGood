@@ -5,12 +5,16 @@ public struct ReviewAnalysis: Sendable {
     public typealias Comparisons = [ComparisonMetric: PeriodComparison]
     public let index: PeriodComparisonIndex
     public let recent: RecentSummary
+    public let homeHealth: HomeHealth
     public let home: Comparisons
     public let trendDate: Date
     public let trend: [ComparisonPeriod: Comparisons]
+    public let plots: [ComparisonPeriod: [ComparisonMetric: TrendPlot]]
     public let reportDate: Date
     public let report: [ComparisonPeriod: Comparisons]
     public let monthly: MonthlySummary
+    public let weekReview: WeeklyPressureReview
+    public let weeklyRhythm: [WeeklyRhythmDay]
     public let annual: AnnualSummary
 
     public init(health: HealthReview, naps: [Nap], entries: [FeelingEntry], calendar: Calendar,
@@ -23,13 +27,26 @@ public struct ReviewAnalysis: Sendable {
         }
         index = source
         recent = RecentSummary(index: source, health: health, entries: entries)
+        homeHealth = HomeHealth(index: source)
         home = comparisons(.month, now)
         self.trendDate = trendDate
         trend = Dictionary(uniqueKeysWithValues: ComparisonPeriod.allCases.map { ($0, comparisons($0, trendDate)) })
+        plots = trend.mapValues { comparisons in
+            comparisons.mapValues { TrendPlot(index: source, comparison: $0) }
+        }
         self.reportDate = reportDate
         report = [.week: comparisons(.week, reportDate), .month: comparisons(.month, reportDate),
                   .year: comparisons(.year, reportDate)]
         monthly = MonthlySummary(index: source, containing: reportDate)
+        let sleep = SleepReview(samples: health.sleep, naps: naps)
+        let review = WeeklyPressureReview(containing: reportDate, calendar: calendar, entries: entries) {
+            sleep.day($0, calendar: calendar).mainDuration
+        }
+        weekReview = review
+        weeklyRhythm = WeeklyRhythmDay.buildWeek(
+            days: review.days, sleepOn: { sleep.day($0, calendar: calendar) },
+            dayIndex: HealthDayIndex(health: health, calendar: calendar), entries: entries, calendar: calendar
+        )
         annual = AnnualSummary(index: source, containing: reportDate)
     }
 }

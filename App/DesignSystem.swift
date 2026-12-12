@@ -3,6 +3,13 @@ import SwiftUI
 import UIKit
 import FeelingJournal
 
+extension ComparisonChange {
+    var tint: Color {
+        guard let isImprovement else { return .secondary }
+        return isImprovement ? FGTheme.feelingGreen : FGTheme.feelingAmber
+    }
+}
+
 /// 极简琉璃：内容层无彩，颜色只承载有含义的数据。
 enum FGTheme {
     private static func adaptive(_ dark: UInt32, _ light: UInt32) -> Color {
