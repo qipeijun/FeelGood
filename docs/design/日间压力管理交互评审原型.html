@@ -1,0 +1,3382 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>好状态 FeelGood · 日间压力管理双端交互评审原型 (v1.1-review)</title>
+<style>
+  :root {
+    --stage-bg: #eae9e4;
+    --stage-card: #ffffff;
+    --stage-border: rgba(24, 24, 27, 0.085);
+    --stage-ink: #18181b;
+    --stage-muted: #5d646e;
+
+    /* 精确对齐 App/DesignSystem.swift FGTheme（静谧温润视觉体系） */
+    --fg-canvas: #f6f5f2;
+    --fg-surface: #ffffff;
+    --fg-surface-subtle: #f2f1ee;
+    --fg-surface-pressed: #e8e6e1;
+    --fg-stroke: rgba(31, 28, 23, 0.068);
+    --fg-highlight: rgba(255, 255, 255, 0.92);
+    --fg-shadow: 0 4px 12px rgba(20, 18, 14, 0.036), 0 1px 2px rgba(20, 18, 14, 0.028);
+    --fg-shadow-hero: 0 8px 20px rgba(20, 18, 14, 0.048);
+
+    --ink-primary: #14171a;
+    --ink-secondary: #5f6972;
+    --ink-tertiary: #8d969f;
+    --hairline: rgba(24, 28, 32, 0.08);
+
+    --brand: #0f766e;
+    --brand-soft: rgba(15, 118, 110, 0.11);
+    --coral: #c4512d;
+    --coral-soft: rgba(196, 81, 45, 0.11);
+    --amber: #b57618;
+    --amber-soft: rgba(181, 118, 24, 0.12);
+    --green: #227b58;
+    --green-soft: rgba(34, 123, 88, 0.11);
+    --rose: #c23b58;
+    --rose-soft: rgba(194, 59, 88, 0.11);
+    --calm: #6e7a86;
+    --calm-soft: rgba(110, 122, 134, 0.12);
+
+    --sleep-deep: #2c2e70;
+    --sleep-core: #2e5fa8;
+    --sleep-rem: #3b9cb8;
+    --sleep-awake: #d16b54;
+
+    /* Liquid Glass 仅用于底部悬浮导航胶囊、独立快记球与轻提示胶囊 */
+    --lg-fill: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.58) 55%, rgba(242, 248, 247, 0.74) 100%);
+    --lg-rim-top: rgba(255, 255, 255, 0.96);
+    --lg-rim-bottom: rgba(15, 23, 42, 0.09);
+    --lg-shadow: 0 12px 28px rgba(18, 24, 28, 0.13), 0 2px 6px rgba(18, 24, 28, 0.05);
+    --lg-tint-fill: linear-gradient(145deg, rgba(17, 138, 128, 0.92), rgba(15, 118, 110, 0.98));
+
+    --ease-std: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang SC", sans-serif;
+    --type-scale: 1;
+  }
+
+  body.dark {
+    --stage-bg: #0b0c0e;
+    --stage-card: #15171b;
+    --stage-border: rgba(255, 255, 255, 0.09);
+    --stage-ink: #f4f6f8;
+    --stage-muted: #98a2ad;
+
+    --fg-canvas: #000000;
+    --fg-surface: #16171a;
+    --fg-surface-subtle: #202227;
+    --fg-surface-pressed: #292c33;
+    --fg-stroke: rgba(255, 255, 255, 0.085);
+    --fg-highlight: rgba(255, 255, 255, 0.145);
+    --fg-shadow: none;
+    --fg-shadow-hero: none;
+
+    --ink-primary: #f5f7fa;
+    --ink-secondary: #98a2ab;
+    --ink-tertiary: #68727c;
+    --hairline: rgba(255, 255, 255, 0.09);
+
+    --brand: #2dd4bf;
+    --brand-soft: rgba(45, 212, 191, 0.15);
+    --coral: #ee845d;
+    --coral-soft: rgba(238, 132, 93, 0.16);
+    --amber: #eab44b;
+    --amber-soft: rgba(234, 180, 75, 0.16);
+    --green: #52c792;
+    --green-soft: rgba(82, 199, 146, 0.15);
+    --rose: #f26480;
+    --rose-soft: rgba(242, 100, 128, 0.16);
+    --calm: #96a3b0;
+    --calm-soft: rgba(150, 163, 176, 0.16);
+
+    --sleep-deep: #7f86ee;
+    --sleep-core: #5b92e5;
+    --sleep-rem: #66cbe0;
+    --sleep-awake: #ee8a73;
+
+    --lg-fill: linear-gradient(155deg, rgba(44, 46, 52, 0.80) 0%, rgba(26, 28, 32, 0.68) 55%, rgba(22, 42, 41, 0.74) 100%);
+    --lg-rim-top: rgba(255, 255, 255, 0.22);
+    --lg-rim-bottom: rgba(255, 255, 255, 0.06);
+    --lg-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+    --lg-tint-fill: linear-gradient(145deg, rgba(45, 212, 191, 0.92), rgba(15, 118, 110, 0.96));
+    color-scheme: dark;
+  }
+
+  body.large-type { --type-scale: 1.15; }
+  body.grayscale-check .device-stage { filter: grayscale(1); }
+  body.reduce-trans .lg-chrome {
+    background: var(--fg-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--hairline) !important;
+  }
+  body.reduce-trans .lg-fab { background: var(--brand) !important; backdrop-filter: none !important; }
+  body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--stage-bg);
+    color: var(--stage-ink);
+    line-height: 1.45;
+  }
+
+  /* 顶部评审控制台（正常文档流，避免遮挡真机框与截图顶部） */
+  .stage-header {
+    background: var(--stage-card);
+    border-bottom: 1px solid var(--stage-border);
+    padding: 11px 20px;
+  }
+  .stage-top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    max-width: 1360px;
+    margin: 0 auto 9px;
+  }
+  .stage-brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .stage-brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.2px; }
+  .pill-tag {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand);
+  }
+  .pill-tag.warn { background: var(--amber-soft); color: var(--amber); }
+  .control-groups { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ctrl-btn {
+    appearance: none;
+    border: 1px solid var(--stage-border);
+    background: var(--stage-card);
+    color: var(--stage-ink);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.14s var(--ease-std);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ctrl-btn:hover { border-color: var(--brand); }
+  .ctrl-btn.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  body.dark .ctrl-btn.active { color: #051614; font-weight: 600; }
+
+  .scenario-bar {
+    max-width: 1360px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  }
+  .scenario-label { font-size: 11px; font-weight: 600; color: var(--stage-muted); margin-right: 4px; }
+  .sc-chip {
+    appearance: none; border: 1px solid var(--stage-border); background: var(--stage-card); color: var(--stage-ink);
+    font-size: 11.5px; font-weight: 500; padding: 4px 9px; border-radius: 999px; cursor: pointer;
+    transition: all 0.14s var(--ease-std);
+  }
+  .sc-chip:hover { border-color: var(--brand); }
+  .sc-chip.active { background: var(--stage-ink); color: var(--stage-card); border-color: var(--stage-ink); }
+
+  .scenario-banner {
+    max-width: 1360px; margin: 10px auto 0; padding: 9px 13px; border-radius: 12px;
+    background: var(--stage-card); border: 1px solid var(--stage-border);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; font-size: 12px;
+  }
+  .scenario-banner strong { color: var(--brand); margin-right: 5px; }
+  .console-status {
+    max-width: 1360px; margin: 7px auto 0; padding: 6px 12px; border-radius: 10px;
+    background: var(--amber-soft); color: var(--amber); font-size: 11.5px; font-weight: 600;
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .console-status.show { display: flex; }
+
+  /* 主评审舞台 */
+  .device-stage {
+    max-width: 1360px;
+    margin: 18px auto 40px;
+    padding: 0 20px;
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 980px) { .device-stage { grid-template-columns: 1fr; justify-items: center; } }
+
+  /* iPhone 真机框 */
+  .iphone-bezel {
+    width: 396px; height: 822px; border-radius: 54px; background: #141518; padding: 11px;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.24), inset 0 0 0 2px rgba(255, 255, 255, 0.12);
+    position: relative;
+  }
+  .iphone-screen {
+    width: 100%; height: 100%; border-radius: 44px; background: var(--fg-canvas); color: var(--ink-primary);
+    overflow: hidden; position: relative; display: flex; flex-direction: column;
+  }
+  .iphone-atmosphere {
+    position: absolute; top: 0; left: 0; right: 0; height: 240px;
+    background: radial-gradient(circle at 86% 4%, var(--atmo-tint, rgba(15, 118, 110, 0.09)), transparent 68%);
+    pointer-events: none; z-index: 0;
+  }
+  body.dark .iphone-atmosphere {
+    background: radial-gradient(circle at 86% 4%, var(--atmo-tint, rgba(45, 212, 191, 0.15)), transparent 68%);
+  }
+  .iphone-statusbar {
+    height: 46px; padding: 13px 26px 0; display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; position: relative; z-index: 10; flex-shrink: 0;
+  }
+  .dynamic-island {
+    width: 104px; height: 28px; border-radius: 20px; background: #000;
+    position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+  }
+  .iphone-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 18px 6px; position: relative; z-index: 9; flex-shrink: 0; min-height: 40px;
+  }
+  .nav-back-btn {
+    appearance: none; border: none; background: transparent; color: var(--brand);
+    font-size: calc(15px * var(--type-scale)); font-weight: 600;
+    display: inline-flex; align-items: center; gap: 3px; padding: 4px 0; cursor: pointer;
+  }
+  .nav-actions { display: flex; gap: 8px; align-items: center; }
+  .nav-icon-btn {
+    width: 32px; height: 32px; border-radius: 999px; border: 0.75px solid var(--fg-stroke);
+    background: var(--fg-surface); color: var(--ink-primary);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative; font-size: 14px; transition: transform 0.11s ease-out;
+  }
+  .nav-icon-btn:active { transform: scale(0.94); }
+  .nav-badge-dot {
+    position: absolute; top: 4px; right: 4px; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--amber); border: 1.5px solid var(--fg-surface);
+  }
+  .iphone-scroll {
+    flex: 1; overflow-y: auto; padding: 0 16px 104px; position: relative; z-index: 2; scrollbar-width: none;
+  }
+  .iphone-scroll::-webkit-scrollbar { display: none; }
+
+  .page-date-sub { font-size: calc(12.5px * var(--type-scale)); font-weight: 500; color: var(--ink-secondary); margin: 0 2px 2px; }
+  .page-large-title { font-size: calc(30px * var(--type-scale)); font-weight: 700; letter-spacing: -0.6px; margin: 0 2px 14px; line-height: 1.15; }
+  .section-heading { font-size: calc(12.5px * var(--type-scale)); font-weight: 600; color: var(--ink-secondary); margin: 14px 4px 8px; }
+
+  /* FGCard 原生卡片 */
+  .fg-card {
+    background: var(--fg-surface); border-radius: 22px; padding: 16px; margin-bottom: 12px;
+    border: 0.75px solid var(--fg-stroke);
+    box-shadow: var(--fg-shadow), inset 0 1px 0 var(--fg-highlight);
+  }
+  .fg-card.hero { border-radius: 24px; padding: 18px; box-shadow: var(--fg-shadow-hero), inset 0 1px 0 var(--fg-highlight); }
+  .fg-card.subtle-tint-brand { background: linear-gradient(145deg, var(--fg-surface) 58%, var(--brand-soft) 100%); }
+  .fg-card.subtle-tint-coral { background: linear-gradient(145deg, var(--fg-surface) 58%, var(--coral-soft) 100%); }
+  .fg-card.subtle-tint-amber { background: linear-gradient(145deg, var(--fg-surface) 58%, var(--amber-soft) 100%); }
+  .fg-card.dashed-gate { border: 1px dashed var(--calm); background: var(--fg-surface); }
+
+  .card-row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .meta-caption { font-size: calc(11.5px * var(--type-scale)); color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+    font-size: calc(11px * var(--type-scale)); font-weight: 600;
+    background: var(--fg-surface-subtle); color: var(--ink-secondary); white-space: nowrap;
+  }
+  .badge.teal { background: var(--brand-soft); color: var(--brand); }
+  .badge.green { background: var(--green-soft); color: var(--green); }
+  .badge.amber { background: var(--amber-soft); color: var(--amber); }
+  .badge.coral { background: var(--coral-soft); color: var(--coral); }
+  .badge.rose { background: var(--rose-soft); color: var(--rose); }
+  .badge.dashed { background: var(--fg-surface-subtle); color: var(--calm); border: 1px dashed var(--calm); }
+
+  /* 视觉形状区分（非颜色可辨识） */
+  .track-icon-ring {
+    width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor;
+    background: var(--fg-surface); display: inline-block; flex-shrink: 0;
+  }
+  .track-icon-dot {
+    width: 9px; height: 9px; border-radius: 50%; background: currentColor; display: inline-block; flex-shrink: 0;
+  }
+  .track-icon-dashed {
+    width: 10px; height: 10px; border-radius: 50%; border: 1.5px dashed var(--calm); display: inline-block; flex-shrink: 0;
+  }
+
+  .stress-dual-box { display: flex; flex-direction: column; gap: 12px; }
+  .stress-track-btn { width: 100%; text-align: left; appearance: none; border: none; background: transparent; color: inherit; padding: 0; cursor: pointer; }
+  .stress-tier-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .stress-tier-main { display: flex; align-items: center; gap: 9px; }
+  .tier-glyph {
+    width: 32px; height: 32px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+  }
+  .tier-title { font-size: calc(22px * var(--type-scale)); font-weight: 700; letter-spacing: -0.4px; line-height: 1.18; }
+  .hairline-div { height: 1px; background: var(--hairline); margin: 2px 0; }
+  .sub-track-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--fg-surface-subtle); padding: 10px 12px; border-radius: 14px;
+  }
+  .action-pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .action-pill {
+    flex: 1; min-width: 88px; appearance: none; border: 0.75px solid var(--fg-stroke);
+    background: var(--fg-surface-subtle); color: var(--ink-primary);
+    font-size: calc(12.5px * var(--type-scale)); font-weight: 600;
+    padding: 9px 10px; border-radius: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 0.11s ease-out;
+  }
+  .action-pill:active { transform: scale(0.97); }
+  .action-pill.primary { background: var(--brand); color: #fff; border-color: transparent; }
+  body.dark .action-pill.primary { color: #051614; }
+  .action-pill.soft-teal { background: var(--brand-soft); color: var(--brand); border-color: transparent; }
+
+  .bento-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 12px; }
+  .bento-tile {
+    background: var(--fg-surface); border-radius: 20px; padding: 14px;
+    border: 0.75px solid var(--fg-stroke); box-shadow: var(--fg-shadow), inset 0 1px 0 var(--fg-highlight);
+    cursor: pointer; text-align: left; color: inherit;
+  }
+  .hero-num { font-family: var(--font-rounded); font-size: calc(25px * var(--type-scale)); font-weight: 700; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+  .sleep-strip { display: flex; height: 10px; border-radius: 6px; overflow: hidden; gap: 2px; margin-top: 10px; }
+
+  /* 专题报告入口卡（洞察页独立于时间维度分段） */
+  .topic-card {
+    background: var(--fg-surface); border-radius: 20px; padding: 14px 15px; margin-bottom: 10px;
+    border: 0.75px solid var(--fg-stroke); box-shadow: var(--fg-shadow), inset 0 1px 0 var(--fg-highlight);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    cursor: pointer; width: 100%; text-align: left; color: inherit;
+    transition: transform 0.11s ease-out;
+  }
+  .topic-card:active { transform: scale(0.985); }
+  .topic-icon {
+    width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 17px;
+  }
+
+  .segmented {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    background: var(--fg-surface-subtle); padding: 3px; border-radius: 12px; margin-bottom: 12px;
+  }
+  .seg-btn {
+    appearance: none; border: none; background: transparent; color: var(--ink-secondary);
+    font-size: calc(12.5px * var(--type-scale)); font-weight: 600; padding: 6px 4px; border-radius: 9px;
+    cursor: pointer; transition: all 0.16s var(--ease-std);
+  }
+  .seg-btn.active { background: var(--fg-surface); color: var(--ink-primary); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+
+  .chip-scroll { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+  .chip-scroll::-webkit-scrollbar { display: none; }
+  .axis-chip {
+    appearance: none; border: 0.75px solid var(--fg-stroke); background: var(--fg-surface); color: var(--ink-secondary);
+    font-size: calc(12px * var(--type-scale)); font-weight: 600; padding: 6px 12px; border-radius: 999px; white-space: nowrap; cursor: pointer;
+  }
+  .axis-chip.active { background: var(--brand); color: #fff; border-color: transparent; }
+  body.dark .axis-chip.active { color: #051614; }
+
+  .fixed-readout-slot {
+    min-height: 50px; padding: 8px 10px; border-radius: 13px; background: var(--fg-surface-subtle);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 10px;
+  }
+
+  /* 时间线 */
+  .timeline-list { display: flex; flex-direction: column; }
+  .tl-item { display: grid; grid-template-columns: 44px 18px 1fr; gap: 8px; align-items: stretch; }
+  .tl-time { font-size: calc(12px * var(--type-scale)); font-weight: 600; color: var(--ink-secondary); font-variant-numeric: tabular-nums; padding-top: 12px; text-align: right; }
+  .tl-rail { display: flex; flex-direction: column; align-items: center; }
+  .tl-node-wrap { height: 36px; display: flex; align-items: center; justify-content: center; }
+  .tl-line { width: 1.5px; flex: 1; background: var(--hairline); min-height: 16px; }
+  .tl-card {
+    background: var(--fg-surface); border: 0.75px solid var(--fg-stroke); border-radius: 18px;
+    padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--fg-shadow); position: relative;
+  }
+  .tl-card.clickable { cursor: pointer; }
+  .tl-menu-btn {
+    appearance: none; border: none; background: var(--fg-surface-subtle); color: var(--ink-secondary);
+    width: 28px; height: 22px; border-radius: 8px; font-size: 13px; cursor: pointer; letter-spacing: 1px;
+  }
+  .context-popover {
+    position: absolute; right: 12px; top: 38px; z-index: 25; width: 164px;
+    border-radius: 14px; background: var(--fg-surface); border: 1px solid var(--hairline);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18); padding: 4px;
+  }
+  .pop-item {
+    width: 100%; text-align: left; appearance: none; border: none; background: transparent;
+    color: var(--ink-primary); font-size: 12.5px; font-weight: 500; padding: 8px 10px; border-radius: 9px; cursor: pointer;
+  }
+  .pop-item:hover { background: var(--fg-surface-subtle); }
+  .pop-item.danger { color: var(--coral); }
+
+  /* 底部 Liquid Glass 悬浮 TabBar */
+  .iphone-bottom-bar {
+    position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 20;
+    display: flex; align-items: center; gap: 10px; pointer-events: none;
+  }
+  .lg-tab-capsule {
+    flex: 1; height: 58px; border-radius: 999px; background: var(--lg-fill);
+    backdrop-filter: blur(22px) saturate(165%); -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 1px solid var(--lg-rim-bottom); box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-rim-top);
+    display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; pointer-events: auto;
+  }
+  .tab-btn {
+    appearance: none; border: none; background: transparent; color: var(--ink-secondary);
+    border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.2s var(--ease-std);
+  }
+  .tab-btn.active { background: var(--brand-soft); color: var(--brand); }
+  .lg-fab {
+    width: 58px; height: 58px; border-radius: 50%; border: none; background: var(--lg-tint-fill);
+    color: #fff; font-size: 26px; font-weight: 400; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: var(--lg-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    pointer-events: auto; transition: transform 0.12s ease-out;
+  }
+  body.dark .lg-fab { color: #041816; }
+  .lg-fab:active { transform: scale(0.93); }
+
+  .iphone-toast {
+    position: absolute; top: 52px; left: 20px; right: 20px; z-index: 45;
+    padding: 10px 14px; border-radius: 999px; background: var(--lg-fill);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--lg-rim-bottom); box-shadow: var(--lg-shadow);
+    display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600;
+    opacity: 0; transform: translateY(-10px); pointer-events: none; transition: all 0.22s var(--ease-std);
+  }
+  .iphone-toast.show { opacity: 1; transform: translateY(0); }
+
+  /* iPhone Sheet */
+  .sheet-backdrop {
+    position: absolute; inset: 0; z-index: 35; background: rgba(0, 0, 0, 0.36);
+    display: none; align-items: flex-end;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet-panel {
+    width: 100%; max-height: 86%; background: var(--fg-canvas);
+    border-radius: 28px 28px 0 0; padding: 10px 16px 26px; overflow-y: auto;
+    box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.22); animation: sheetUp 0.24s var(--ease-drawer);
+  }
+  @keyframes sheetUp { from { transform: translateY(38px); } to { transform: translateY(0); } }
+  .sheet-handle { width: 36px; height: 4px; border-radius: 999px; background: var(--ink-tertiary); opacity: 0.45; margin: 0 auto 12px; }
+
+  /* 呼吸环动画（iPhone & Watch 均支持减弱动效降级） */
+  .breath-orb-wrap { width: 160px; height: 160px; margin: 12px auto; position: relative; display: flex; align-items: center; justify-content: center; }
+  .breath-ring {
+    position: absolute; inset: 14px; border-radius: 50%;
+    background: radial-gradient(circle, var(--brand-soft), transparent 70%);
+    border: 2px solid var(--brand); transition: transform 1.8s ease-in-out;
+  }
+  .breath-ring.inhale { transform: scale(1.15); }
+  .breath-ring.hold { transform: scale(1.15); }
+  .breath-ring.exhale { transform: scale(0.75); }
+  body.reduce-motion .breath-orb-wrap, body.reduce-motion .w-breath-orb-wrap { display: none !important; }
+  .reduce-motion-bar { display: none; margin: 12px 0; }
+  body.reduce-motion .reduce-motion-bar { display: block !important; }
+
+  .ripple-pad {
+    height: 168px; border-radius: 22px; background: var(--fg-surface-subtle); border: 1px solid var(--fg-stroke);
+    position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none;
+  }
+  .ripple-wave {
+    position: absolute; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--brand);
+    transform: translate(-50%, -50%) scale(1); opacity: 0.75; animation: rippleOut 1.8s ease-out forwards; pointer-events: none;
+  }
+  @keyframes rippleOut { to { transform: translate(-50%, -50%) scale(8); opacity: 0; } }
+
+  /* 右栏：Apple Watch + 表盘复杂功能 */
+  .right-column { display: flex; flex-direction: column; gap: 18px; }
+  .panel-card { background: var(--stage-card); border: 1px solid var(--stage-border); border-radius: 20px; padding: 18px; }
+  .panel-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .panel-title-row h2 { margin: 0; font-size: 15px; font-weight: 700; }
+
+  .watch-showcase { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .watch-hardware { display: flex; align-items: center; gap: 12px; }
+  .watch-case {
+    background: #17191d; border-radius: 44px; padding: 12px;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28), inset 0 0 0 2px rgba(255, 255, 255, 0.14);
+    position: relative; transition: width 0.2s var(--ease-std), height 0.2s var(--ease-std);
+  }
+  .watch-case.s5 { width: 206px; height: 246px; border-radius: 40px; }
+  .watch-case.s10 { width: 240px; height: 286px; border-radius: 48px; }
+  .watch-crown {
+    width: 10px; height: 38px; border-radius: 5px;
+    background: linear-gradient(180deg, #3a3f47, #1c1f24);
+    position: absolute; right: -10px; top: 56px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .watch-screen {
+    width: 100%; height: 100%; border-radius: 30px; background: #000; color: #fff;
+    overflow: hidden; position: relative; display: flex; flex-direction: column;
+  }
+  .watch-case.s10 .watch-screen { border-radius: 38px; }
+  .watch-top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 11px 2px; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; flex-shrink: 0;
+  }
+  .watch-body { flex: 1; overflow-y: auto; padding: 4px 10px 10px; scrollbar-width: none; }
+  .watch-body::-webkit-scrollbar { display: none; }
+  .watch-case.s5 .watch-body { padding: 3px 8px 8px; }
+  .watch-dots { display: flex; flex-direction: column; gap: 6px; }
+  .w-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(128, 128, 128, 0.35); border: none; padding: 0; cursor: pointer; }
+  .w-dot.active { background: var(--brand); transform: scale(1.25); }
+
+  .w-btn {
+    width: 100%; appearance: none; border: none; border-radius: 12px; padding: 8px 9px; min-height: 36px;
+    background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 12px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .w-btn.primary { background: #2dd4bf; color: #041816; justify-content: center; }
+  .w-btn.compact { min-height: 30px; padding: 5px 8px; font-size: 11px; justify-content: center; }
+  .w-btn.ghost { background: transparent; color: #98a2ab; min-height: 24px; padding: 3px 6px; font-size: 10.5px; justify-content: center; }
+
+  .watch-overlay {
+    position: absolute; inset: 0; background: #000; z-index: 20; padding: 8px 10px;
+    display: none; flex-direction: column; justify-content: space-between; overflow-y: auto;
+  }
+  .watch-overlay.open { display: flex; }
+  .w-breath-orb-wrap {
+    width: 78px; height: 78px; margin: 4px auto; position: relative; display: flex; align-items: center; justify-content: center;
+  }
+  .w-breath-ring {
+    position: absolute; inset: 4px; border-radius: 50%; border: 2px solid #2dd4bf;
+    background: radial-gradient(circle, rgba(45, 212, 191, 0.25), transparent 72%);
+    transition: transform 0.9s ease-in-out;
+  }
+  .w-breath-ring.inhale { transform: scale(1.14); }
+  .w-breath-ring.hold { transform: scale(1.14); }
+  .w-breath-ring.exhale { transform: scale(0.72); }
+
+  .haptic-cue {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    font-size: 9.5px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(45, 212, 191, 0.16); color: #2dd4bf; font-weight: 600;
+  }
+
+  /* 表盘复杂功能 */
+  .complications-box { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 10px; }
+  .watch-face-preview { background: #0a0b0d; color: #f8fafc; border-radius: 22px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.1); }
+  .comp-grid { display: grid; grid-template-columns: 74px 1fr; gap: 10px; margin-top: 10px; align-items: center; }
+  .comp-circular {
+    width: 68px; height: 68px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); border: 2px solid #2dd4bf;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; text-align: center;
+  }
+  .comp-rect { background: rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 9px 11px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.08); }
+  .comp-corner {
+    margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.06);
+    font-size: 11px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  }
+
+  .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; }
+  @media (max-width: 680px) { .check-grid { grid-template-columns: 1fr; } }
+  .check-item { background: var(--fg-surface-subtle); color: var(--ink-primary); border-radius: 12px; padding: 10px 12px; border: 1px solid var(--fg-stroke); }
+  .check-item h4 { margin: 0 0 4px; font-size: 12px; color: var(--brand); }
+  .check-item p { margin: 0; font-size: 11.5px; color: var(--ink-secondary); }
+
+  .bar-track { height: 8px; border-radius: 999px; background: var(--fg-surface-subtle); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--hairline); font-size: calc(12.5px * var(--type-scale)); }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-label { color: var(--ink-secondary); flex-shrink: 0; }
+  .kv-val { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .toggle-switch {
+    width: 44px; height: 26px; border-radius: 999px; background: var(--ink-tertiary);
+    position: relative; border: none; cursor: pointer; transition: background 0.16s; flex-shrink: 0;
+  }
+  .toggle-switch.on { background: var(--brand); }
+  .toggle-switch.disabled { opacity: 0.4; cursor: not-allowed; }
+  .toggle-switch::after {
+    content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+    top: 2px; left: 2px; transition: transform 0.16s var(--ease-std);
+  }
+  .toggle-switch.on::after { transform: translateX(18px); }
+  .tl-svg-point { cursor: pointer; }
+</style>
+</head>
+<body>
+
+<header class="stage-header">
+  <div class="stage-top-row">
+    <div class="stage-brand">
+      <h1>好状态 FeelGood · 日间压力管理双端交互评审原型</h1>
+      <span class="pill-tag">v1.1-review · 工单 01</span>
+      <span class="pill-tag warn">虚构设计样例 · 不含真实个人健康数据</span>
+    </div>
+    <div class="control-groups">
+      <button class="ctrl-btn" id="btnGateMode" onclick="cycleGateMode()">评审状态：已开放（无分数）</button>
+      <button class="ctrl-btn" id="btnTheme" onclick="toggleTheme()">深色模式</button>
+      <button class="ctrl-btn" id="btnWatchSize" onclick="toggleWatchSize()">Watch: S5 40mm</button>
+      <button class="ctrl-btn" id="btnLargeType" onclick="toggleClass('large-type','btnLargeType')">大字号</button>
+      <button class="ctrl-btn" id="btnGray" onclick="toggleClass('grayscale-check','btnGray')">灰度检验</button>
+      <button class="ctrl-btn" id="btnMotion" onclick="toggleClass('reduce-motion','btnMotion')">减弱动效</button>
+      <button class="ctrl-btn" id="btnTrans" onclick="toggleClass('reduce-trans','btnTrans')">降低透明度</button>
+    </div>
+  </div>
+
+  <div class="scenario-bar" id="scenarioBar"></div>
+
+  <div class="scenario-banner">
+    <div id="scenarioBrief"></div>
+    <div class="control-groups">
+      <button class="ctrl-btn" id="btnTriggerAlert" onclick="triggerWatchAlert()">触发 Watch 高压提醒</button>
+      <button class="ctrl-btn" id="btnTriggerCal" onclick="triggerWatchCalibration()">触发 Watch 校准盲答</button>
+      <button class="ctrl-btn" onclick="openSheet('measure')">iPhone 主动测压</button>
+      <button class="ctrl-btn" onclick="openSheet('settings')">提醒与校准设置</button>
+    </div>
+  </div>
+  <div class="console-status" id="consoleStatus">
+    <span id="consoleStatusText"></span>
+    <button class="ctrl-btn" onclick="hideConsoleStatus()">知道了</button>
+  </div>
+</header>
+
+<main class="device-stage">
+  <!-- 左侧：iPhone 原生可交互真机框 -->
+  <section aria-label="iPhone 原生界面交互预览">
+    <div class="iphone-bezel">
+      <div class="iphone-screen" id="iphoneScreen">
+        <div class="iphone-atmosphere" id="iphoneAtmo"></div>
+        <div class="dynamic-island"></div>
+        <div class="iphone-statusbar">
+          <span>14:26</span>
+          <span>5G · 84%</span>
+        </div>
+
+        <div class="iphone-nav" id="iphoneNav"></div>
+        <div class="iphone-scroll" id="iphoneScroll"></div>
+
+        <!-- 底部 Liquid Glass 悬浮导航 + 独立快记球 -->
+        <div class="iphone-bottom-bar" id="iphoneBottomBar">
+          <nav class="lg-tab-capsule lg-chrome" aria-label="主导航">
+            <button class="tab-btn active" data-tab="today" onclick="switchTab('today')">
+              <span style="font-size:16px">☀︎</span><span>今天</span>
+            </button>
+            <button class="tab-btn" data-tab="trends" onclick="switchTab('trends')">
+              <span style="font-size:16px">∿</span><span>趋势</span>
+            </button>
+            <button class="tab-btn" data-tab="insights" onclick="switchTab('insights')">
+              <span style="font-size:16px">✦</span><span>洞察</span>
+            </button>
+          </nav>
+          <button class="lg-fab" aria-label="记录此刻感受" onclick="openSheet('quicklog')">+</button>
+        </div>
+
+        <div class="iphone-toast lg-chrome" id="iphoneToast" role="status" aria-live="polite"></div>
+
+        <div class="sheet-backdrop" id="sheetBackdrop" onclick="closeSheetOnBackdrop(event)">
+          <div class="sheet-panel" id="sheetPanel"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右侧：Apple Watch + 表盘复杂功能 + 评审核对清单 -->
+  <section class="right-column">
+    <div class="panel-card">
+      <div class="panel-title-row">
+        <h2>Apple Watch 端与表盘复杂功能（统一数据源实时联动）</h2>
+        <div class="control-groups">
+          <button class="ctrl-btn" onclick="setWatchPage(0)">P1 压力</button>
+          <button class="ctrl-btn" onclick="setWatchPage(1)">P2 快记</button>
+          <button class="ctrl-btn" onclick="setWatchPage(2)">P3 放松/测压</button>
+          <button class="ctrl-btn" onclick="setWatchPage(3)">P4 睡眠</button>
+        </div>
+      </div>
+
+      <div class="watch-showcase">
+        <div class="watch-hardware">
+          <div class="watch-case s5" id="watchCase">
+            <div class="watch-crown" title="点按模拟表冠纵向翻页" onclick="nextWatchPage()"></div>
+            <div class="watch-screen">
+              <div class="watch-top">
+                <span id="watchTopTitle" style="color:#2dd4bf">日间压力</span>
+                <span>14:26</span>
+              </div>
+              <div class="watch-body" id="watchBody"></div>
+              <div class="watch-overlay" id="watchOverlay"></div>
+            </div>
+          </div>
+          <div class="watch-dots" id="watchDots" aria-label="Watch 页面指示"></div>
+        </div>
+
+        <div class="complications-box">
+          <div class="watch-face-preview">
+            <div class="card-row-between">
+              <span style="font-size:11px;color:#98a2ab;font-weight:600">表盘复杂功能（点按直达 Watch P1）</span>
+              <span style="font-size:12px;font-weight:700;font-variant-numeric:tabular-nums">14:26</span>
+            </div>
+            <div class="comp-grid" id="complicationPreview"></div>
+          </div>
+          <div style="font-size:12px;color:var(--stage-muted);line-height:1.55">
+            <strong>v1.1 重点核对：</strong><br>
+            • Watch 1 分钟呼吸支持 60 秒真实倒计时、吸气/停顿/呼气动画、触感节奏提示，并严格区分「中途退出」与「正常完成」。<br>
+            • Watch 主动测压支持完整 5 态，成功后双端与表盘即时同步。<br>
+            • iPhone 退出两周校准会立即失效并关闭 Watch 旧邀请。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title-row">
+        <h2>设计评审核对清单</h2>
+        <span class="pill-tag" id="contractStateTag">T04</span>
+      </div>
+      <div class="check-grid" id="reviewChecklist"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ======================== 语义常量（面向用户，无内部研发术语） ========================
+const TIERS = {
+  relaxed:  { key: 'relaxed',  label: '放松', glyph: '❀', cls: 'green', colorVar: 'var(--green)',  watchColor: '#52c792', desc: '最近一次有效估算处于较低负荷' },
+  steady:   { key: 'steady',   label: '平稳', glyph: '⊜', cls: 'teal',  colorVar: 'var(--brand)',  watchColor: '#2dd4bf', desc: '最近一次有效估算接近个人常态' },
+  elevated: { key: 'elevated', label: '偏高', glyph: 'ⓘ', cls: 'amber', colorVar: 'var(--amber)',  watchColor: '#eab44b', desc: '出现值得留意的上升变化（单次不代表持续）' },
+  veryHigh: { key: 'veryHigh', label: '很高', glyph: '△', cls: 'coral', colorVar: 'var(--coral)',  watchColor: '#ee845d', desc: '优先确认当下状态与所处情境' }
+};
+
+const DATA_STATES = {
+  noData:     { label: '尚无可读记录',       short: '无记录',   glyph: '◌', desc: '暂未读到可用于估算的新记录（不代表未佩戴或拒绝授权）' },
+  baseline:   { label: '个人参照积累中',     short: '积累中',   glyph: '◔', desc: '当前设备的可比历史仍在积累中，不套用通用人群标准' },
+  unsuitable: { label: '当前情境不适合评估', short: '暂不评估', glyph: '⊘', desc: '当前处于运动或恢复阶段，不作为清醒静止压力样本' },
+  stale:      { label: '仅有历史结果',       short: '已过期',   glyph: '◷', desc: '已超过有效时限，保留原采样日期与时刻，不标作当前状态' }
+};
+
+const FEELING_PRESSURE = {
+  low:  { key: 'low',  label: '较低', cls: 'green', color: 'var(--green)', watchColor: '#52c792' },
+  mid:  { key: 'mid',  label: '一般', cls: 'amber', color: 'var(--amber)', watchColor: '#eab44b' },
+  high: { key: 'high', label: '偏高', cls: 'coral', color: 'var(--coral)', watchColor: '#ee845d' }
+};
+
+// 评审台外部能力状态开关（仅显示在设备外顶部评审条，不泄露内部代号到 App 内）
+const GATE_MODES = [
+  { id: 'verifying', label: '验证中（仅心率未放行 / 无分数 / 提醒静默）', modelBReleased: false, scoreReleased: false, alertReleased: false },
+  { id: 'released',  label: '已放行（双路径可用 / 无分数 / 提醒开放）',   modelBReleased: true,  scoreReleased: false, alertReleased: true  },
+  { id: 'scored',    label: '含验证后分数（演示）',                       modelBReleased: true,  scoreReleased: true,  alertReleased: true  }
+];
+
+// ======================== 全局 UI 状态 + 唯一统一数据源 store ========================
+let store = null;
+
+let ui = {
+  scenarioId: 'T04',
+  gateIndex: 1,
+  watchSize: 's5',
+  watchPage: 0,
+  watchKind: 'pressure',
+  watchSavedMsg: null,
+  watchOverlay: null, // null | 'alert' | 'calibration' | 'relax' | 'relaxExited' | 'relaxFeedback' | 'measure'
+  watchMeasurePhase: 'idle', // idle | unsupported | waiting | success | failed | cancelled
+  watchBreathRunning: false,
+  watchBreathSec: 60,
+  watchBreathFast: false,
+  watchBreathExitedElapsed: 0,
+
+  tab: 'today',
+  trendsAxis: 'pressure',
+  trendsWindow: '周',
+  trendsTimelineDay: '2026-12-12',
+  lockedAssessmentId: null,
+  insightsPeriod: 'week', // 严格保持时间维度：'day' | 'week' | 'month'
+  insightsTopic: null,    // 独立专题入口：null | 'stressReport' | 'calibration'
+  pushedDay: null,        // { date, originLabel, initialDate }
+  openMenuId: null,
+
+  // iPhone 弹层上下文
+  sheetType: null,
+  sheetAssessmentId: null,
+  iphoneMeasurePhase: 'idle',
+  relaxMode: 'breath', // breath | ripple
+  relaxRunning: false,
+  relaxSec: 60,
+  relaxFast: false,
+  relaxStep: 'practice', // practice | exited | feedback
+  relaxExitedElapsed: 0,
+  rippleCount: 0
+};
+
+let iphoneBreathTimer = null;
+let watchBreathTimer = null;
+let toastTimer = null;
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+// ======================== 统一基础历史日（供所有场景复用与 T09 跨页验证） ========================
+function makeBaseHistoryDays() {
+  return {
+    '2026-12-10': {
+      date: '2026-12-10',
+      label: '12月10日 周四',
+      shortLabel: '12月10日',
+      weekday: '周四',
+      sleep: { totalText: '6小时05分', range: '01:05 – 07:10', mainMinutes: 365 },
+      assessments: [
+        {
+          id: 'a-1210-1105', date: '2026-12-10', hour: 11.08, time: '11:05', sortMin: 665,
+          sampledAt: '12月10日 11:05', receivedAt: '12月10日 11:06',
+          device: 'Apple Watch S5', kind: 'level', tier: 'steady', sustainedCount: 1,
+          isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+          hr: 71, hrv: 44, context: '办公静坐',
+          baselineText: '个人上午静坐参考：心率 62–73 bpm，HRV 38–54 ms',
+          limitations: ['仅反映当下生理负荷，不作为健康总分或诊断'],
+          verifiedScore: 45
+        },
+        {
+          id: 'a-1210-1610', date: '2026-12-10', hour: 16.17, time: '16:10', sortMin: 970,
+          sampledAt: '12月10日 16:10', receivedAt: '12月10日 16:11',
+          device: 'Apple Watch S5', kind: 'level', tier: 'elevated', sustainedCount: 2,
+          isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+          hr: 86, hrv: 27, context: '办公静坐（周四下午）',
+          baselineText: '个人下午静坐参考：心率 65–76 bpm，HRV 36–52 ms',
+          limitations: ['18:00 后未佩戴手表，晚间留白不视作放松'],
+          verifiedScore: 76
+        }
+      ],
+      feelings: [
+        {
+          id: 'f-1210-1620', date: '2026-12-10', time: '16:20', sortMin: 980,
+          kind: 'pressure', valueKey: 'high', label: '偏高',
+          note: '周四上线前联调略紧张', device: 'Apple Watch', sourceType: 'quickLog'
+        }
+      ],
+      relaxations: [
+        {
+          id: 'r-1210-1625', date: '2026-12-10', time: '16:25', sortMin: 985,
+          mode: 'breath', durationSec: 60, completed: true, feedback: '轻松一些', device: 'Watch'
+        }
+      ],
+      corrections: []
+    },
+    '2026-12-11': {
+      date: '2026-12-11',
+      label: '12月11日 昨天',
+      shortLabel: '昨天',
+      weekday: '周五',
+      sleep: { totalText: '7小时25分', range: '23:50 – 07:15', mainMinutes: 445 },
+      assessments: [
+        {
+          id: 'a-1211-1020', date: '2026-12-11', hour: 10.33, time: '10:20', sortMin: 620,
+          sampledAt: '12月11日 10:20', receivedAt: '12月11日 10:21',
+          device: 'Apple Watch S5', kind: 'level', tier: 'relaxed', sustainedCount: 1,
+          isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+          hr: 64, hrv: 53, context: '办公静坐',
+          baselineText: '个人上午静坐参考：心率 62–73 bpm，HRV 38–54 ms',
+          limitations: ['仅反映当下生理负荷变化'],
+          verifiedScore: 28
+        },
+        {
+          id: 'a-1211-1640', date: '2026-12-11', hour: 16.67, time: '16:40', sortMin: 1000,
+          sampledAt: '昨天 16:40', receivedAt: '昨天 16:41',
+          device: 'Apple Watch S5', kind: 'level', tier: 'steady', sustainedCount: 1,
+          isStale: true, isBackfilled: false, basisType: 'hr_hrv',
+          hr: 70, hrv: 45, context: '办公静坐',
+          baselineText: '个人下午静坐参考：心率 65–76 bpm，HRV 36–52 ms',
+          limitations: ['来自昨日佩戴记录，跨日后仅供回顾'],
+          verifiedScore: 44
+        }
+      ],
+      feelings: [
+        {
+          id: 'f-1211-1510', date: '2026-12-11', time: '15:10', sortMin: 910,
+          kind: 'pressure', valueKey: 'low', label: '较低',
+          note: '周五节奏较平稳', device: 'iPhone', sourceType: 'quickLog'
+        }
+      ],
+      relaxations: [],
+      corrections: []
+    }
+  };
+}
+
+// ======================== T01–T09 虚构场景构造器 ========================
+const SCENARIO_META = {
+  T01: {
+    chip: 'T01 首戴无基线',
+    brief: '<strong>T01 · 工作日上午刚戴表（无睡眠、无基线）：</strong>无四档估算、不报低压；睡眠区优雅收紧不阻断；Watch 与 iPhone 均可直接快记和自主放松。',
+    gateIndex: 0,
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: null,
+        assessments: [
+          {
+            id: 'a-t01-0940', date: '2026-12-12', hour: 9.67, time: '09:40', sortMin: 580,
+            sampledAt: '今天 09:40', receivedAt: '今天 09:41',
+            device: 'Apple Watch S5', kind: 'dataState', dataStateKey: 'baseline',
+            isStale: false, isBackfilled: false, basisType: 'none',
+            hr: 71, hrv: null, context: '清醒静坐',
+            baselineText: '个人参照积累中（当前设备尚无足够可比日间记录）',
+            limitations: ['个人参照尚未建立，不套用人群阈值，不默认报低压', '暂无昨夜睡眠记录，不影响日间使用']
+          }
+        ],
+        feelings: [], relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S5',
+        notifAuthorized: true, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'notStarted', day: 0, total: 14, startDate: '—', endDate: '—', planned: 0, delivered: 0, undelivered: 0, answered: 0, paired: 0, unpairedReasons: { noPhysioWindow: 0, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 09:41', revisionCount: 0 },
+        days
+      };
+    }
+  },
+
+  T02: {
+    chip: 'T02 缺HRV(74bpm)',
+    brief: '<strong>T02 · 静止心率 74 bpm 可用但缺 HRV（文档与原型统一）：</strong>默认「验证中」时趋势图绝不将 11:30 绘制在四档纵轴上，而是置于底部中性原始记录区；切换顶部「评审状态」至「已放行」可对比放行后呈现。',
+    gateIndex: 0,
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: { totalText: '6小时50分', range: '00:25 – 07:15', mainMinutes: 410 },
+        assessments: [
+          {
+            id: 'a-t02-0930', date: '2026-12-12', hour: 9.5, time: '09:30', sortMin: 570,
+            sampledAt: '今天 09:30', receivedAt: '今天 09:31',
+            device: 'Apple Watch S5', kind: 'level', tier: 'steady', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 65, hrv: 46, context: '办公静坐',
+            baselineText: '个人上午静坐参考：心率 58–68 bpm，HRV 38–54 ms',
+            limitations: ['仅反映当下生理负荷变化'], verifiedScore: 42
+          },
+          {
+            id: 'a-t02-1130', date: '2026-12-12', hour: 11.5, time: '11:30', sortMin: 690,
+            sampledAt: '今天 11:30', receivedAt: '今天 11:31',
+            device: 'Apple Watch S5', kind: 'modelB', tier: 'elevated', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_only',
+            hr: 74, hrv: null, context: '办公静坐（最近 10 分钟低活动）',
+            baselineText: '个人上午静坐心率参考：58–68 bpm（Watch S5）',
+            limitations: ['本次未采集到同窗 HRV（缺失不补零）', '静息心率估算方式尚未开放时，仅展示可核实的原始心率，不生成正式档位或提醒'],
+            verifiedScore: 66
+          }
+        ],
+        feelings: [
+          {
+            id: 'f-t02-1135', date: '2026-12-12', time: '11:35', sortMin: 695,
+            kind: 'pressure', valueKey: 'mid', label: '一般',
+            note: '上午临时加会', device: 'Apple Watch', sourceType: 'quickLog'
+          }
+        ],
+        relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S5',
+        notifAuthorized: true, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'notStarted', day: 0, total: 14, startDate: '—', endDate: '—', planned: 0, delivered: 0, undelivered: 0, answered: 0, paired: 0, unpairedReasons: { noPhysioWindow: 0, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 11:35', revisionCount: 0 },
+        days
+      };
+    }
+  },
+
+  T03: {
+    chip: 'T03 重复与补传',
+    brief: '<strong>T03 · 同条记录刷新 3 次 + 离线补传：</strong>10:15 重复读取 3 次仍仅计 1 次且已过期（不标当前）；09:30 离线补传落回原时刻并标注补传；点击「触发 Watch 高压提醒」会被拦截（过期/补传不追发）。',
+    gateIndex: 1,
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: null,
+        assessments: [
+          {
+            id: 'a-t03-0930', date: '2026-12-12', hour: 9.5, time: '09:30', sortMin: 570,
+            sampledAt: '今天 09:30', receivedAt: '今天 13:50（离线补传）',
+            device: 'Apple Watch S5', kind: 'level', tier: 'elevated', sustainedCount: 1,
+            isStale: true, isBackfilled: true, basisType: 'hr_hrv',
+            hr: 80, hrv: 32, context: '办公静坐（历史补传）',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['该样本系离线补传，已放回原采样时刻 09:30，按规则不追发高压提醒'], verifiedScore: 69
+          },
+          {
+            id: 'a-t03-1015', date: '2026-12-12', hour: 10.25, time: '10:15', sortMin: 615,
+            sampledAt: '今天 10:15', receivedAt: '今天 10:16（重复读取 3 次已去重）',
+            device: 'Apple Watch S5', kind: 'dataState', dataStateKey: 'stale', staleTier: 'elevated',
+            sustainedCount: 1, isStale: true, isBackfilled: false, dedupReadCount: 3, basisType: 'hr_hrv',
+            hr: 81, hrv: 31, context: '办公静坐 · 已超有效时限',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['同一条样本被重复读取 3 次，仍仅计 1 次有效评估，不构成持续变化', '已超过有效时限，保留原采样时间 10:15，不标为当前'], verifiedScore: 71
+          }
+        ],
+        feelings: [], relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S5',
+        notifAuthorized: true, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'notStarted', day: 0, total: 14, startDate: '—', endDate: '—', planned: 0, delivered: 0, undelivered: 0, answered: 0, paired: 0, unpairedReasons: { noPhysioWindow: 0, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 13:50', revisionCount: 0 },
+        days
+      };
+    }
+  },
+
+  T04: {
+    chip: 'T04 提醒→完整呼吸(路径A)',
+    brief: '<strong>T04 · 路径 A（提醒 → Watch 完整 60 秒呼吸 → 手机回顾）：</strong>Watch 已弹出单端去重提醒（再次点击「触发 Watch 高压提醒」将拦截防重）；进入 1 分钟呼吸可体验完整 60s 倒计时、10x 快进、中途退出与完成后可选反馈。',
+    gateIndex: 1,
+    autoTriggerAlert: true,
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: { totalText: '7小时10分', range: '00:10 – 07:20', mainMinutes: 430 },
+        assessments: [
+          {
+            id: 'a-t04-0912', date: '2026-12-12', hour: 9.2, time: '09:12', sortMin: 552,
+            sampledAt: '今天 09:12', receivedAt: '今天 09:13',
+            device: 'Apple Watch S5', kind: 'level', tier: 'relaxed', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 65, hrv: 51, context: '办公静坐',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['仅反映当下生理负荷变化'], verifiedScore: 30
+          },
+          {
+            id: 'a-t04-1030', date: '2026-12-12', hour: 10.5, time: '10:30', sortMin: 630,
+            sampledAt: '今天 10:30', receivedAt: '今天 10:31',
+            device: 'Apple Watch S5', kind: 'level', tier: 'steady', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 70, hrv: 45, context: '办公静坐',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['仅反映当下生理负荷变化'], verifiedScore: 46
+          },
+          {
+            id: 'a-t04-1405', date: '2026-12-12', hour: 14.08, time: '14:05', sortMin: 845,
+            sampledAt: '今天 14:05', receivedAt: '今天 14:06',
+            device: 'Apple Watch S5', kind: 'level', tier: 'elevated', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 82, hrv: 31, context: '办公静坐（第 1 次偏高观察）',
+            baselineText: '个人下午参考：心率 65–76 bpm，HRV 36–52 ms',
+            limitations: ['单次偏高仅观察，不立即触发打扰'], verifiedScore: 70
+          },
+          {
+            id: 'a-t04-1420', date: '2026-12-12', hour: 14.33, time: '14:20', sortMin: 860,
+            sampledAt: '今天 14:20', receivedAt: '今天 14:21',
+            device: 'Apple Watch S5', kind: 'level', tier: 'elevated', sustainedCount: 2,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 84, hrv: 29, context: '办公静坐（连续 2 次独立新证据）',
+            baselineText: '个人下午参考：心率 65–76 bpm，HRV 36–52 ms',
+            limitations: ['本事件仅在 Watch 提醒一次，手机端不重复推送', '不构成医学或心理诊断'], verifiedScore: 74
+          }
+        ],
+        feelings: [
+          {
+            id: 'f-t04-1240', date: '2026-12-12', time: '12:40', sortMin: 760,
+            kind: 'pressure', valueKey: 'mid', label: '一般',
+            note: '午饭后准备评审稿', device: 'iPhone', sourceType: 'quickLog'
+          }
+        ],
+        relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S5',
+        notifAuthorized: true, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'notStarted', day: 0, total: 14, startDate: '—', endDate: '—', planned: 0, delivered: 0, undelivered: 0, answered: 0, paired: 0, unpairedReasons: { noPhysioWindow: 0, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 14:21', revisionCount: 0 },
+        days
+      };
+    }
+  },
+
+  T05: {
+    chip: 'T05 身心不一致与联动更正',
+    brief: '<strong>T05 · 自动偏高 vs 本人自评较低（含多端联动）：</strong>打开今日时间线将 15:14「较低」更正为「偏高」或删除，首页、Watch P1 与表盘会立即同步更新（删除最新条后自动回退至上一条 11:20「一般」）。',
+    gateIndex: 1,
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: null,
+        assessments: [
+          {
+            id: 'a-t05-1000', date: '2026-12-12', hour: 10.0, time: '10:00', sortMin: 600,
+            sampledAt: '今天 10:00', receivedAt: '今天 10:01',
+            device: 'Apple Watch S5', kind: 'level', tier: 'steady', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 69, hrv: 46, context: '办公静坐',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['仅反映当下生理负荷变化'], verifiedScore: 45
+          },
+          {
+            id: 'a-t05-1510', date: '2026-12-12', hour: 15.17, time: '15:10', sortMin: 910,
+            sampledAt: '今天 15:10', receivedAt: '今天 15:11',
+            device: 'Apple Watch S5', kind: 'level', tier: 'elevated', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 83, hrv: 30, context: '办公静坐（喝完冰美式后 20 分钟）',
+            baselineText: '个人下午参考：心率 65–76 bpm，HRV 36–52 ms',
+            limitations: ['咖啡因或专注投入可能导致心率偏高，但主观感受轻松', '生理估算与本人自评独立保留，互不覆盖'], verifiedScore: 71
+          }
+        ],
+        feelings: [
+          {
+            id: 'f-t05-1120', date: '2026-12-12', time: '11:20', sortMin: 680,
+            kind: 'pressure', valueKey: 'mid', label: '一般',
+            note: '上午处理日常需求', device: 'iPhone', sourceType: 'quickLog'
+          },
+          {
+            id: 'f-t05-1514', date: '2026-12-12', time: '15:14', sortMin: 914,
+            kind: 'pressure', valueKey: 'low', label: '较低',
+            note: '刚喝完咖啡，心情挺轻松', device: 'Apple Watch', sourceType: 'quickLog'
+          }
+        ],
+        relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S5',
+        notifAuthorized: true, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'notStarted', day: 0, total: 14, startDate: '—', endDate: '—', planned: 0, delivered: 0, undelivered: 0, answered: 0, paired: 0, unpairedReasons: { noPhysioWindow: 0, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 15:14', revisionCount: 0 },
+        days
+      };
+    }
+  },
+
+  T06: {
+    chip: 'T06 双端测压5态(路径B)',
+    brief: '<strong>T06 · 路径 B（Watch 与 iPhone 完整 5 态主动测压）：</strong>可在 Watch 与 iPhone 完整体验「等待新样本 / 测量成功 / 未取得新样本失败 / 主动取消 / 设备暂不支持」；成功后双端与表盘同步更新，失败或取消绝不产生新评估。',
+    gateIndex: 1,
+    autoOpenWatchMeasure: true,
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: null,
+        assessments: [
+          {
+            id: 'a-t06-1015', date: '2026-12-12', hour: 10.25, time: '10:15', sortMin: 615,
+            sampledAt: '今天 10:15', receivedAt: '今天 10:16',
+            device: 'Apple Watch S5', kind: 'dataState', dataStateKey: 'stale', staleTier: 'steady',
+            sustainedCount: 1, isStale: true, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 71, hrv: 44, context: '历史有效估算 · 已超有效时限',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['主动测压必须取得发起后的新有效样本，仅同步旧记录不算成功'], verifiedScore: 44
+          }
+        ],
+        feelings: [], relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S5',
+        notifAuthorized: true, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'notStarted', day: 0, total: 14, startDate: '—', endDate: '—', planned: 0, delivered: 0, undelivered: 0, answered: 0, paired: 0, unpairedReasons: { noPhysioWindow: 0, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 10:16', revisionCount: 0 },
+        days
+      };
+    }
+  },
+
+  T07: {
+    chip: 'T07 两周校准与退出失效',
+    brief: '<strong>T07 · 两周校准（退出同步关闭旧邀请 + 作答与配对独立计次）：</strong>Watch 已收到校准邀请；若在 iPhone 点击「提前退出校准」，Watch 旧邀请立即关闭失效且拒绝作答；作答时仅在存在可配对生理样本时才增加有效配对数。',
+    gateIndex: 0,
+    autoTab: 'insights',
+    autoTopic: 'calibration',
+    autoTriggerCal: true,
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: { totalText: '7小时05分', range: '00:15 – 07:20', mainMinutes: 425 },
+        assessments: [
+          {
+            id: 'a-t07-1018', date: '2026-12-12', hour: 10.3, time: '10:18', sortMin: 618,
+            sampledAt: '今天 10:18', receivedAt: '今天 10:19',
+            device: 'Apple Watch S5', kind: 'level', tier: 'relaxed', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 65, hrv: 53, context: '办公静坐',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['仅反映当下生理负荷变化'], verifiedScore: 29
+          },
+          {
+            id: 'a-t07-1120', date: '2026-12-12', hour: 11.33, time: '11:20', sortMin: 680,
+            sampledAt: '今天 11:20', receivedAt: '今天 11:21',
+            device: 'Apple Watch S5', kind: 'level', tier: 'steady', sustainedCount: 1,
+            isStale: true, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 69, hrv: 47, context: '办公静坐（距离当前 14:26 已超配对窗）',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['校准答复单独标明来源，未确认前不自动混入首版周报'], verifiedScore: 42
+          }
+        ],
+        feelings: [
+          {
+            id: 'f-t07-1020', date: '2026-12-12', time: '10:20', sortMin: 620,
+            kind: 'pressure', valueKey: 'low', label: '较低',
+            note: '', device: 'Apple Watch', sourceType: 'calibration'
+          }
+        ],
+        relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S5',
+        notifAuthorized: true, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'active', day: 6, total: 14, startDate: '12月7日', endDate: '12月20日', planned: 9, delivered: 8, undelivered: 1, answered: 6, paired: 5, unpairedReasons: { noPhysioWindow: 1, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 11:21', revisionCount: 0 },
+        days
+      };
+    }
+  },
+
+  T08: {
+    chip: 'T08 权限/运动/换表S10',
+    brief: '<strong>T08 · 无通知权限 + 运动中 + 切换 S10：</strong>点击「触发 Watch 高压提醒」会被严格拦截并给出全部原因；不继承 S5 基线；自主放松、快记与查看历史全部可用。',
+    gateIndex: 1,
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: null,
+        assessments: [
+          {
+            id: 'a-t08-1418', date: '2026-12-12', hour: 14.3, time: '14:18', sortMin: 858,
+            sampledAt: '今天 14:18', receivedAt: '今天 14:19',
+            device: 'Apple Watch S10', kind: 'dataState', dataStateKey: 'unsuitable',
+            isStale: false, isBackfilled: false, basisType: 'none',
+            hr: 112, hrv: null, context: '户外快走 / 运动中',
+            baselineText: 'Apple Watch S10 个人参照仍在积累（不继承 S5 历史参照）',
+            limitations: ['运动或恢复期间不作为清醒静止压力样本', '切换新设备后单独积累个人参照，不继承旧表状态', '系统通知未开启仅影响主动推送，不影响查看历史与自主放松']
+          }
+        ],
+        feelings: [], relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S10',
+        notifAuthorized: false, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'active', day: 6, total: 14, startDate: '12月7日', endDate: '12月20日', planned: 9, delivered: 7, undelivered: 2, answered: 5, paired: 4, unpairedReasons: { noPhysioWindow: 1, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 14:19', revisionCount: 0 },
+        days
+      };
+    }
+  },
+
+  T09: {
+    chip: 'T09 历史依据/纠正/跨页溯源',
+    brief: '<strong>T09 · 报告与趋势进入 12月10日 + 精确依据与情境纠正：</strong>从「洞察 → 压力报告」或「趋势 → 12月10日」选 16:10 点「查看依据」与「纠正情境」均精确绑定 12月10日 16:10 记录（绝不影响今天），更正/删除记录后返回原页同步重算。',
+    gateIndex: 1,
+    autoTab: 'insights',
+    autoTopic: 'stressReport',
+    build() {
+      const days = makeBaseHistoryDays();
+      days['2026-12-12'] = {
+        date: '2026-12-12', label: '12月12日 今天', shortLabel: '今天', weekday: '周六',
+        sleep: { totalText: '7小时10分', range: '00:10 – 07:20', mainMinutes: 430 },
+        assessments: [
+          {
+            id: 'a-t09-0930', date: '2026-12-12', hour: 9.5, time: '09:30', sortMin: 570,
+            sampledAt: '今天 09:30', receivedAt: '今天 09:31',
+            device: 'Apple Watch S5', kind: 'level', tier: 'relaxed', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 65, hrv: 52, context: '办公静坐',
+            baselineText: '个人上午参考：心率 62–73 bpm，HRV 38–54 ms',
+            limitations: ['仅反映当下生理负荷变化'], verifiedScore: 28
+          },
+          {
+            id: 'a-t09-1415', date: '2026-12-12', hour: 14.25, time: '14:15', sortMin: 855,
+            sampledAt: '今天 14:15', receivedAt: '今天 14:16',
+            device: 'Apple Watch S5', kind: 'level', tier: 'steady', sustainedCount: 1,
+            isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+            hr: 70, hrv: 45, context: '办公静坐',
+            baselineText: '个人下午参考：心率 65–76 bpm，HRV 36–52 ms',
+            limitations: ['仅反映当下生理负荷变化'], verifiedScore: 46
+          }
+        ],
+        feelings: [
+          {
+            id: 'f-t09-1400', date: '2026-12-12', time: '14:00', sortMin: 840,
+            kind: 'pressure', valueKey: 'low', label: '较低',
+            note: '节奏顺畅', device: 'iPhone', sourceType: 'quickLog'
+          }
+        ],
+        relaxations: [], corrections: []
+      };
+      return {
+        todayKey: '2026-12-12', currentDevice: 'Apple Watch S5',
+        notifAuthorized: true, alertUserEnabled: true, alertSensitivity: 'standard',
+        alertedEventIds: [],
+        calibration: { phase: 'notStarted', day: 0, total: 14, startDate: '—', endDate: '—', planned: 0, delivered: 0, undelivered: 0, answered: 0, paired: 0, unpairedReasons: { noPhysioWindow: 0, unsuitableContext: 0 }, activeInviteId: null },
+        reportMeta: { recomputed: false, updatedAt: '今天 14:16', revisionCount: 0 },
+        days
+      };
+    }
+  }
+};
+
+// ======================== 统一数据源查询与派生逻辑 ========================
+function getGate() { return GATE_MODES[ui.gateIndex]; }
+
+function findAssessmentById(id) {
+  if (!id || !store) return null;
+  for (const d of Object.values(store.days)) {
+    const hit = d.assessments.find(a => a.id === id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function getLatestAssessment(dateKey) {
+  const day = store.days[dateKey];
+  if (!day || !day.assessments.length) return null;
+  return [...day.assessments].sort((a, b) => b.sortMin - a.sortMin)[0];
+}
+
+function getLatestSelfPressure(dateKey) {
+  const day = store.days[dateKey];
+  if (!day) return null;
+  const list = day.feelings.filter(f => f.kind === 'pressure').sort((a, b) => b.sortMin - a.sortMin);
+  return list[0] || null;
+}
+
+function getCorrectionsForAssessment(assessmentId) {
+  const list = [];
+  for (const d of Object.values(store.days)) {
+    for (const c of d.corrections) {
+      if (c.targetAssessmentId === assessmentId) list.push(c);
+    }
+  }
+  return list;
+}
+
+function isAssessmentReleasedTier(a) {
+  if (!a) return false;
+  const gate = getGate();
+  if (a.kind === 'level') return true;
+  if (a.kind === 'modelB' && gate.modelBReleased) return true;
+  return false;
+}
+
+// 将单条评估记录映射为用户界面显示模型（清理内部研发术语）
+function resolveAssessmentDisplay(a) {
+  const gate = getGate();
+  if (!a) {
+    const ds = DATA_STATES.noData;
+    return {
+      assessmentId: null, isDataState: true, isStale: false, isVerifyingOnly: false,
+      title: ds.label, shortTitle: ds.short, glyph: ds.glyph, cls: 'dashed',
+      colorVar: 'var(--calm)', watchColor: '#96a3b0', sampledAt: '暂无时间',
+      device: store.currentDevice, basisSummary: '等待新的可读记录', desc: ds.desc,
+      hr: null, hrv: null, score: null, corrections: []
+    };
+  }
+  const corrs = getCorrectionsForAssessment(a.id);
+
+  if (a.kind === 'dataState') {
+    const ds = DATA_STATES[a.dataStateKey];
+    return {
+      assessmentId: a.id, isDataState: true, isStale: a.dataStateKey === 'stale', isVerifyingOnly: false,
+      title: ds.label, shortTitle: ds.short, glyph: ds.glyph, cls: 'dashed',
+      colorVar: 'var(--calm)', watchColor: '#96a3b0',
+      staleTierLabel: a.staleTier ? TIERS[a.staleTier].label : null,
+      sampledAt: a.sampledAt, device: a.device,
+      basisSummary: a.dataStateKey === 'stale' ? '历史估算 · 已超有效时限' : '暂不生成压力档位',
+      desc: ds.desc, hr: a.hr, hrv: a.hrv, score: null, corrections: corrs
+    };
+  }
+
+  if (a.kind === 'modelB' && !gate.modelBReleased) {
+    return {
+      assessmentId: a.id, isDataState: false, isStale: false, isVerifyingOnly: true,
+      title: `静止心率 ${a.hr} bpm`, shortTitle: `${a.hr} bpm`, glyph: '◌', cls: 'dashed',
+      colorVar: 'var(--calm)', watchColor: '#96a3b0',
+      sampledAt: a.sampledAt, device: a.device,
+      basisSummary: '缺少 HRV · 仅展示原始记录',
+      desc: '未采集到同窗 HRV，当前仅保留可核实的静止心率，暂不生成压力档位',
+      hr: a.hr, hrv: null, score: null, corrections: corrs
+    };
+  }
+
+  const tier = TIERS[a.tier];
+  return {
+    assessmentId: a.id, isDataState: false, isStale: !!a.isStale, isVerifyingOnly: false,
+    title: tier.label, shortTitle: tier.label, glyph: tier.glyph, cls: tier.cls,
+    colorVar: tier.colorVar, watchColor: tier.watchColor,
+    sampledAt: a.sampledAt, device: a.device,
+    basisSummary: a.basisType === 'hr_only' ? '基于静止心率估算（未采集 HRV）' : '基于心率与 HRV 综合估算',
+    desc: tier.desc, hr: a.hr, hrv: a.hrv,
+    score: gate.scoreReleased && a.verifiedScore != null ? a.verifiedScore : null,
+    corrections: corrs
+  };
+}
+
+function getBasisDetailLabel(a) {
+  const gate = getGate();
+  if (a.basisType === 'hr_hrv') return '完整评估方式（心率 + HRV + 静止状态）';
+  if (a.basisType === 'hr_only') {
+    return gate.modelBReleased ? '静息心率方式（缺少 HRV，已启用）' : '静息心率方式（缺少 HRV，验证中暂未出档）';
+  }
+  return '暂未进入压力评估';
+}
+
+// ======================== P1-5 完整压力提醒触发条件校验 ========================
+function evaluateAlertTrigger() {
+  const gate = getGate();
+  const reasons = [];
+  if (!gate.alertReleased) reasons.push('高压提醒能力仍在观察阶段，尚未开放');
+  if (!store.notifAuthorized) reasons.push('系统通知权限未开启');
+  if (!store.alertUserEnabled) reasons.push('用户已关闭高压提醒开关');
+
+  const latest = getLatestAssessment(store.todayKey);
+  if (!latest) {
+    reasons.push('今日尚无有效压力评估');
+  } else {
+    if (latest.isStale || latest.kind === 'dataState') reasons.push('当前记录已过期或情境不适合评估');
+    if (latest.isBackfilled) reasons.push('离线补传记录按规则不追发提醒');
+    if (latest.kind === 'modelB' && !gate.modelBReleased) reasons.push('当前仅静息心率记录尚未开放正式档位与提醒');
+    if (isAssessmentReleasedTier(latest) && !latest.isStale && !latest.isBackfilled) {
+      const qualifies = (latest.tier === 'veryHigh') || (latest.tier === 'elevated' && (latest.sustainedCount || 1) >= 2);
+      if (!qualifies) reasons.push('未达到持续偏高或很高确认条件');
+    }
+    if (store.alertedEventIds.includes(latest.id)) reasons.push('同一事件已在 Watch 提醒过一次（双端去重，不重复打扰）');
+  }
+  return { allowed: reasons.length === 0, reasons, assessment: latest };
+}
+
+function showConsoleStatus(msg) {
+  document.getElementById('consoleStatusText').textContent = msg;
+  document.getElementById('consoleStatus').classList.add('show');
+}
+function hideConsoleStatus() {
+  document.getElementById('consoleStatus').classList.remove('show');
+}
+
+// ======================== 场景加载 ========================
+function loadScenario(id) {
+  stopAllBreathTimers();
+  hideConsoleStatus();
+  const meta = SCENARIO_META[id];
+  ui.scenarioId = id;
+  ui.gateIndex = meta.gateIndex;
+  store = meta.build();
+
+  ui.pushedDay = null;
+  ui.openMenuId = null;
+  ui.lockedAssessmentId = null;
+  ui.trendsTimelineDay = store.todayKey;
+  ui.tab = meta.autoTab || 'today';
+  ui.insightsPeriod = 'week';
+  ui.insightsTopic = meta.autoTopic || null;
+  ui.watchPage = 0;
+  ui.watchOverlay = null;
+  ui.watchMeasurePhase = 'idle';
+  ui.iphoneMeasurePhase = 'idle';
+  ui.watchSavedMsg = null;
+  closeSheet();
+
+  if (meta.autoTriggerAlert) {
+    const check = evaluateAlertTrigger();
+    if (check.allowed) {
+      store.alertedEventIds.push(check.assessment.id);
+      ui.watchOverlay = 'alert';
+    }
+  } else if (meta.autoTriggerCal) {
+    store.calibration.activeInviteId = 'inv-init-' + Date.now();
+    ui.watchOverlay = 'calibration';
+  } else if (meta.autoOpenWatchMeasure) {
+    ui.watchOverlay = 'measure';
+    ui.watchMeasurePhase = 'waiting';
+  }
+
+  renderAll();
+}
+
+// ======================== 顶部评审台渲染 ========================
+function renderHeader() {
+  document.getElementById('scenarioBar').innerHTML =
+    `<span class="scenario-label">验收场景一键切换：</span>` +
+    Object.entries(SCENARIO_META).map(([id, m]) =>
+      `<button class="sc-chip ${ui.scenarioId === id ? 'active' : ''}" onclick="loadScenario('${id}')">${m.chip}</button>`
+    ).join('');
+
+  document.getElementById('scenarioBrief').innerHTML = SCENARIO_META[ui.scenarioId].brief;
+  const gate = getGate();
+  const btnGate = document.getElementById('btnGateMode');
+  btnGate.textContent = `评审状态：${gate.label}`;
+  btnGate.classList.toggle('active', ui.gateIndex === 0);
+}
+
+function cycleGateMode() {
+  ui.gateIndex = (ui.gateIndex + 1) % GATE_MODES.length;
+  ui.lockedAssessmentId = null;
+  renderAll();
+  showToast(`已切换评审状态`, '✦');
+}
+
+function toggleTheme() {
+  document.body.classList.toggle('dark');
+  const dark = document.body.classList.contains('dark');
+  const btn = document.getElementById('btnTheme');
+  btn.textContent = dark ? '浅色模式' : '深色模式';
+  btn.classList.toggle('active', dark);
+}
+
+function toggleWatchSize() {
+  ui.watchSize = ui.watchSize === 's5' ? 's10' : 's5';
+  document.getElementById('watchCase').className = `watch-case ${ui.watchSize}`;
+  document.getElementById('btnWatchSize').textContent = ui.watchSize === 's5' ? 'Watch: S5 40mm' : 'Watch: S10 46mm';
+  renderWatch();
+}
+
+function toggleClass(cls, btnId) {
+  document.body.classList.toggle(cls);
+  document.getElementById(btnId).classList.toggle('active', document.body.classList.contains(cls));
+}
+
+// ======================== iPhone 渲染 ========================
+function renderIPhone() {
+  const latestA = getLatestAssessment(store.todayKey);
+  const disp = resolveAssessmentDisplay(latestA);
+  const atmo = document.getElementById('iphoneAtmo');
+  const tintMap = { coral: 'rgba(196,81,45,0.12)', amber: 'rgba(181,118,24,0.10)', green: 'rgba(34,123,88,0.10)', teal: 'rgba(15,118,110,0.10)', dashed: 'rgba(110,122,134,0.09)' };
+  atmo.style.setProperty('--atmo-tint', tintMap[disp.cls] || tintMap.teal);
+
+  const hideBottomBar = Boolean(ui.pushedDay || (ui.tab === 'insights' && ui.insightsTopic));
+  document.getElementById('iphoneBottomBar').style.display = hideBottomBar ? 'none' : 'flex';
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
+
+  const nav = document.getElementById('iphoneNav');
+  const scroll = document.getElementById('iphoneScroll');
+
+  if (ui.pushedDay) {
+    nav.innerHTML = `
+      <button class="nav-back-btn" onclick="popDayTimeline()">‹ ${ui.pushedDay.originLabel}</button>
+      <div class="nav-actions">
+        <button class="nav-icon-btn" title="补记感受" onclick="openSheet('quicklog')">+</button>
+      </div>`;
+    scroll.innerHTML = renderDayTimelineView(ui.pushedDay.date, false);
+    return;
+  }
+
+  if (ui.tab === 'insights' && ui.insightsTopic === 'stressReport') {
+    nav.innerHTML = `
+      <button class="nav-back-btn" onclick="ui.insightsTopic=null;renderIPhone()">‹ 洞察</button>
+      <div class="nav-actions">
+        <button class="nav-icon-btn" title="提醒与校准设置" onclick="openSheet('settings')">⚙︎</button>
+      </div>`;
+    scroll.innerHTML = renderStressReportPage();
+    return;
+  }
+
+  if (ui.tab === 'insights' && ui.insightsTopic === 'calibration') {
+    nav.innerHTML = `
+      <button class="nav-back-btn" onclick="ui.insightsTopic=null;renderIPhone()">‹ 洞察</button>
+      <div class="nav-actions">
+        <button class="nav-icon-btn" title="提醒与校准设置" onclick="openSheet('settings')">⚙︎</button>
+      </div>`;
+    scroll.innerHTML = renderCalibrationPage();
+    return;
+  }
+
+  if (ui.tab === 'today') {
+    nav.innerHTML = `
+      <span class="meta-caption" style="font-weight:600">好状态 · 虚构样例</span>
+      <div class="nav-actions">
+        <button class="nav-icon-btn" aria-label="提醒与校准设置" onclick="openSheet('settings')">
+          ${store.notifAuthorized ? '🔔' : '🔕'}
+          ${!store.notifAuthorized ? '<span class="nav-badge-dot"></span>' : ''}
+        </button>
+      </div>`;
+    scroll.innerHTML = renderTodayView();
+  } else if (ui.tab === 'trends') {
+    nav.innerHTML = `
+      <span class="meta-caption" style="font-weight:600">多周期回顾</span>
+      <div class="nav-actions">
+        <button class="nav-icon-btn" aria-label="打开 12月10日 时间线" onclick="pushDay('2026-12-10','趋势')">📅</button>
+      </div>`;
+    scroll.innerHTML = renderTrendsView();
+  } else {
+    nav.innerHTML = `
+      <span class="meta-caption" style="font-weight:600">周期回顾与专题</span>
+      <div class="nav-actions">
+        <button class="nav-icon-btn" aria-label="提醒与校准设置" onclick="openSheet('settings')">⚙︎</button>
+      </div>`;
+    scroll.innerHTML = renderInsightsView();
+  }
+}
+
+function renderTodayView() {
+  const today = store.days[store.todayKey];
+  const latestA = getLatestAssessment(store.todayKey);
+  const disp = resolveAssessmentDisplay(latestA);
+  const latestP = getLatestSelfPressure(store.todayKey);
+  const selfP = latestP ? FEELING_PRESSURE[latestP.valueKey] : null;
+  const gate = getGate();
+  const mismatch = !disp.isDataState && !disp.isVerifyingOnly && selfP &&
+    ((latestA.tier === 'elevated' || latestA.tier === 'veryHigh') && latestP.valueKey === 'low');
+
+  const notifBanner = !store.notifAuthorized ? `
+    <div class="fg-card" style="padding:12px 14px;border-color:var(--amber)">
+      <div class="card-row-between">
+        <div>
+          <div style="font-size:13px;font-weight:600">系统通知未开启</div>
+          <div class="meta-caption">仅影响主动推送，查看历史、主动测压与自主放松仍正常可用。</div>
+        </div>
+        <button class="ctrl-btn" onclick="openSheet('settings')">设置</button>
+      </div>
+    </div>` : '';
+
+  const calBanner = store.calibration.phase === 'active' ? `
+    <div class="fg-card" style="padding:12px 14px;cursor:pointer" onclick="openInsightsTopic('calibration')">
+      <div class="card-row-between">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="badge teal">两周校准 · 第 ${store.calibration.day}/${store.calibration.total} 天</span>
+          <span class="meta-caption">已作答 ${store.calibration.answered} 次</span>
+        </div>
+        <span class="meta-caption" style="color:var(--brand);font-weight:600">查看 ›</span>
+      </div>
+    </div>` : '';
+
+  const sleepCard = today.sleep ? `
+    <div class="fg-card" style="cursor:pointer" onclick="switchTab('trends','sleep')">
+      <div class="card-row-between">
+        <span style="font-size:12.5px;font-weight:600;color:var(--sleep-core)">☾ 睡眠</span>
+        <span class="meta-caption">${today.sleep.range}</span>
+      </div>
+      <div style="display:flex;align-items:baseline;gap:8px;margin-top:6px">
+        <span class="hero-num">${today.sleep.totalText}</span>
+        <span class="badge green">夜间主睡眠</span>
+      </div>
+      <div class="sleep-strip">
+        <div style="width:22%;background:var(--sleep-deep)"></div>
+        <div style="width:48%;background:var(--sleep-core)"></div>
+        <div style="width:23%;background:var(--sleep-rem)"></div>
+        <div style="width:7%;background:var(--sleep-awake)"></div>
+      </div>
+    </div>` : `
+    <div class="fg-card" style="padding:13px 15px">
+      <div class="card-row-between">
+        <span style="font-size:12.5px;font-weight:600;color:var(--ink-secondary)">☾ 昨夜睡眠 · 暂无记录</span>
+        <span class="meta-caption">不影响日间使用</span>
+      </div>
+    </div>`;
+
+  const scorePill = disp.score !== null ? `<span class="badge teal">参考分 ${disp.score}</span>` : '';
+  const staleNote = disp.isStale ? `<span class="badge dashed">已过期 · 保留原时间</span>` : '';
+  const verifyBadge = disp.isVerifyingOnly ? `<span class="badge dashed">仅原始记录</span>` :
+    (!gate.alertReleased && !disp.isDataState ? `<span class="badge dashed">提醒观察中</span>` : '');
+  const corrBadge = disp.corrections.length ? `<span class="badge teal">已补充情境：${disp.corrections[disp.corrections.length - 1].tag}</span>` : '';
+
+  const previewEvents = buildDayTimelineEvents(store.todayKey).slice(0, 2);
+
+  return `
+    <div class="page-date-sub">12月12日 星期六</div>
+    <h2 class="page-large-title">今天</h2>
+
+    ${notifBanner}
+
+    <!-- 日间压力主卡（生理估算与本人感受各自独立，绝不混淆） -->
+    <div class="fg-card hero ${disp.isDataState || disp.isVerifyingOnly ? 'dashed-gate' : (disp.cls === 'amber' ? 'subtle-tint-amber' : (disp.cls === 'coral' ? 'subtle-tint-coral' : 'subtle-tint-brand'))}">
+      <div class="stress-dual-box">
+        <button class="stress-track-btn" onclick="openEvidence('${disp.assessmentId || ''}')" aria-label="查看生理估算依据详情">
+          <div class="card-row-between">
+            <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:${disp.colorVar}">
+              <span class="${disp.isDataState || disp.isVerifyingOnly ? 'track-icon-dashed' : 'track-icon-ring'}"></span>
+              生理估算
+            </span>
+            <span class="meta-caption">${disp.sampledAt} ›</span>
+          </div>
+
+          <div class="stress-tier-line">
+            <div class="stress-tier-main">
+              <span class="tier-glyph" style="background:${disp.isDataState || disp.isVerifyingOnly ? 'var(--fg-surface-subtle)' : `color-mix(in srgb, ${disp.colorVar} 14%, transparent)`};color:${disp.colorVar}">${disp.glyph}</span>
+              <div>
+                <div class="tier-title">${disp.title}${disp.staleTierLabel ? ` <span style="font-size:14px;font-weight:600;color:var(--ink-secondary)">(${disp.staleTierLabel})</span>` : ''}</div>
+                <div class="meta-caption">${disp.device} · ${disp.basisSummary}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              ${scorePill}${staleNote}${verifyBadge}${corrBadge}
+            </div>
+          </div>
+
+          <div class="meta-caption" style="margin-top:6px;line-height:1.45">${disp.desc}</div>
+        </button>
+
+        <div class="hairline-div"></div>
+
+        <!-- 本人自觉压力（独立保存，随统一数据源实时同步） -->
+        <div class="sub-track-row">
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:${selfP ? selfP.color : 'var(--ink-secondary)'}">
+              <span class="track-icon-dot"></span>本人自觉压力
+            </div>
+            <div style="margin-top:3px;font-size:15px;font-weight:700">
+              ${selfP ? `${selfP.label} <span class="meta-caption" style="font-weight:500">· ${latestP.time} · ${latestP.sourceType === 'calibration' ? '校准作答' : latestP.device}</span>` : '<span style="color:var(--ink-tertiary)">今日未记录</span>'}
+            </div>
+            ${mismatch ? '<div class="meta-caption" style="color:var(--brand);margin-top:2px">生理估算与本人感受不同 · 已各自保留，互不覆盖</div>' : ''}
+          </div>
+          <button class="ctrl-btn" onclick="openSheet('quicklog')">${selfP ? '再记' : '快记'}</button>
+        </div>
+
+        <div class="action-pill-row">
+          <button class="action-pill primary" onclick="openSheet('relax')">◌ 放松一下</button>
+          <button class="action-pill soft-teal" onclick="openSheet('measure')">◎ 主动测压</button>
+          ${disp.assessmentId && !disp.isDataState ? `<button class="action-pill" onclick="openCorrection('${disp.assessmentId}')">✎ 纠正情境</button>` : ''}
+        </div>
+      </div>
+    </div>
+
+    ${calBanner}
+    ${sleepCard}
+
+    <div class="bento-grid">
+      <button class="bento-tile" onclick="switchTab('trends','weight')">
+        <div class="meta-caption" style="color:var(--brand);font-weight:600">体重</div>
+        <div style="margin-top:6px"><span class="hero-num">71.8</span> <span class="meta-caption">kg</span></div>
+        <div class="meta-caption" style="margin-top:4px">7日均 72.0</div>
+      </button>
+      <button class="bento-tile" onclick="switchTab('trends','activity')">
+        <div class="meta-caption" style="color:var(--green);font-weight:600">活动</div>
+        <div style="margin-top:6px"><span class="hero-num">4,620</span> <span class="meta-caption">步</span></div>
+        <div class="meta-caption" style="margin-top:4px">未佩戴留空</div>
+      </button>
+    </div>
+
+    <div class="fg-card" style="padding:14px 16px">
+      <div class="card-row-between" style="margin-bottom:8px">
+        <span style="font-size:13px;font-weight:600;color:var(--ink-secondary)">今日时间线</span>
+        <button class="nav-back-btn" style="font-size:12.5px" onclick="pushDay('${store.todayKey}','今天')">全部记录 ›</button>
+      </div>
+      ${previewEvents.map(ev => `
+        <div class="card-row-between" style="padding:7px 0;border-bottom:1px solid var(--hairline);cursor:pointer"
+          onclick="${ev.assessmentId ? `openEvidence('${ev.assessmentId}')` : `pushDay('${store.todayKey}','今天')`}">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <span class="meta-caption" style="width:38px;flex-shrink:0">${ev.time}</span>
+            <span class="${ev.nodeClass}" style="color:${ev.nodeColor}"></span>
+            <span style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ev.title}</span>
+          </div>
+          <span class="meta-caption">›</span>
+        </div>`).join('')}
+    </div>
+  `;
+}
+
+// ======================== 趋势页（P0-1 精确依据 + P0-3 未放行不画在四档纵轴） ========================
+function renderTrendsView() {
+  const dayObj = store.days[ui.trendsTimelineDay] || store.days[store.todayKey];
+  const allAssess = [...dayObj.assessments].sort((a, b) => a.sortMin - b.sortMin);
+
+  // P0-3 核心隔离：仅已放行的四档记录画在纵轴；未放行或纯原始心率记录只画在下方中性区，绝不通过纵轴/颜色暗示档位！
+  const tierAssess = allAssess.filter(a => isAssessmentReleasedTier(a));
+  const rawOnlyAssess = allAssess.filter(a => !isAssessmentReleasedTier(a) && a.hr !== null);
+
+  const locked = allAssess.find(a => a.id === ui.lockedAssessmentId) || null;
+  const latestTodayA = getLatestAssessment(store.todayKey);
+
+  const axes = [
+    { id: 'pressure', label: '压力与心脏' },
+    { id: 'sleep', label: '睡眠' },
+    { id: 'mood', label: '情绪' },
+    { id: 'weight', label: '体重' },
+    { id: 'activity', label: '活动' }
+  ];
+
+  const yMap = { relaxed: 102, steady: 76, elevated: 48, veryHigh: 20 };
+  const xForHour = h => 24 + ((Math.min(22, Math.max(8, h)) - 8) / 14) * 278;
+
+  const svgTierPoints = tierAssess.map(a => {
+    const cx = xForHour(a.hour);
+    const cy = yMap[a.tier];
+    const col = TIERS[a.tier].colorVar;
+    const isSel = locked && locked.id === a.id;
+    const opacity = locked && !isSel ? 0.32 : 1;
+    return `
+      ${isSel ? `<line x1="${cx}" y1="12" x2="${cx}" y2="116" stroke="${col}" stroke-dasharray="3 2" stroke-width="1.2"/>` : ''}
+      <g class="tl-svg-point" opacity="${opacity}" onclick="lockAssessment('${a.id}')">
+        <circle cx="${cx}" cy="${cy}" r="${isSel ? 9 : 6.5}" fill="var(--fg-surface)" stroke="${col}" stroke-width="2.4"/>
+        ${a.isBackfilled ? `<text x="${cx}" y="${cy - 10}" text-anchor="middle" font-size="9" fill="var(--amber)">补传</text>` : ''}
+      </g>`;
+  }).join('');
+
+  // 独立底部中性轨道：未放行 / 原始心率记录（与四档 Y 轴完全解耦，独立成行不重叠标签）
+  const svgRawStrip = rawOnlyAssess.map(a => {
+    const cx = xForHour(a.hour);
+    const isSel = locked && locked.id === a.id;
+    const opacity = locked && !isSel ? 0.35 : 1;
+    return `
+      <g class="tl-svg-point" opacity="${opacity}" onclick="lockAssessment('${a.id}')">
+        <circle cx="${cx}" cy="158" r="${isSel ? 7.5 : 5.5}" fill="var(--fg-surface)" stroke="var(--calm)" stroke-width="1.8" stroke-dasharray="2.5 2"/>
+        <text x="${cx}" y="175" text-anchor="middle" font-size="9" fill="var(--ink-secondary)">${a.hr} bpm</text>
+      </g>`;
+  }).join('');
+
+  let fixedHeader = '';
+  if (locked) {
+    const ld = resolveAssessmentDisplay(locked);
+    fixedHeader = `
+      <div style="min-width:0">
+        <div style="font-size:12.5px;font-weight:700">${locked.time} · ${ld.title}</div>
+        <div class="meta-caption">${locked.device} · 心率 ${locked.hr ?? '—'} bpm · HRV ${locked.hrv === null ? '未采集' : locked.hrv + ' ms'}</div>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0">
+        <button class="ctrl-btn" onclick="openEvidence('${locked.id}')">查看依据</button>
+        <button class="ctrl-btn active" onclick="pushDay('${dayObj.date}','趋势')">看当日</button>
+        <button class="ctrl-btn" onclick="lockAssessment(null)">×</button>
+      </div>`;
+  } else {
+    fixedHeader = `
+      <div>
+        <div style="font-size:12.5px;font-weight:600">全天压力时间轴 · 有效评估 ${tierAssess.length} 次${rawOnlyAssess.length ? ` · 原始记录 ${rawOnlyAssess.length} 条` : ''}</div>
+        <div class="meta-caption">点选圆点核对依据；空白区为缺测或未佩戴，不填充为放松</div>
+      </div>
+      <button class="ctrl-btn" onclick="pushDay('${dayObj.date}','趋势')">看当日 ›</button>`;
+  }
+
+  const pressureFeelings = dayObj.feelings.filter(f => f.kind === 'pressure');
+
+  return `
+    <h2 class="page-large-title">趋势</h2>
+    <div class="segmented">
+      ${['周','月','季','年'].map(w => `<button class="seg-btn ${ui.trendsWindow === w ? 'active' : ''}" onclick="ui.trendsWindow='${w}';renderIPhone()">${w}</button>`).join('')}
+    </div>
+    <div class="chip-scroll">
+      ${axes.map(a => `<button class="axis-chip ${ui.trendsAxis === a.id ? 'active' : ''}" onclick="ui.trendsAxis='${a.id}';renderIPhone()">${a.label}</button>`).join('')}
+    </div>
+
+    ${ui.trendsAxis === 'pressure' ? `
+      <div class="fg-card">
+        <div class="card-row-between">
+          <span style="font-size:13.5px;font-weight:700">日内压力时间轴</span>
+          <div style="display:flex;gap:5px">
+            <button class="sc-chip ${ui.trendsTimelineDay === '2026-12-12' ? 'active' : ''}" onclick="selectTrendsDay('2026-12-12')">今天</button>
+            <button class="sc-chip ${ui.trendsTimelineDay === '2026-12-11' ? 'active' : ''}" onclick="selectTrendsDay('2026-12-11')">昨天</button>
+            <button class="sc-chip ${ui.trendsTimelineDay === '2026-12-10' ? 'active' : ''}" onclick="selectTrendsDay('2026-12-10')">12月10日</button>
+          </div>
+        </div>
+
+        <div class="fixed-readout-slot">${fixedHeader}</div>
+
+        <svg viewBox="0 0 330 ${rawOnlyAssess.length ? 186 : 138}" style="width:100%;height:auto;display:block" role="img" aria-label="全天压力时间轴，缺测留空不填充">
+          <line x1="20" y1="20"  x2="304" y2="20"  stroke="var(--hairline)" stroke-dasharray="2 3"/>
+          <line x1="20" y1="48"  x2="304" y2="48"  stroke="var(--hairline)" stroke-dasharray="2 3"/>
+          <line x1="20" y1="76"  x2="304" y2="76"  stroke="var(--hairline)" stroke-dasharray="2 3"/>
+          <line x1="20" y1="102" x2="304" y2="102" stroke="var(--hairline)" stroke-dasharray="2 3"/>
+          <text x="308" y="23"  font-size="9" fill="var(--ink-tertiary)">很高</text>
+          <text x="308" y="51"  font-size="9" fill="var(--ink-tertiary)">偏高</text>
+          <text x="308" y="79"  font-size="9" fill="var(--ink-tertiary)">平稳</text>
+          <text x="308" y="105" font-size="9" fill="var(--ink-tertiary)">放松</text>
+
+          <rect x="${xForHour(18)}" y="12" width="${xForHour(22) - xForHour(18)}" height="98" fill="var(--fg-surface-subtle)" opacity="0.65" rx="6"/>
+          <text x="${(xForHour(18)+xForHour(22))/2}" y="65" text-anchor="middle" font-size="9" fill="var(--ink-tertiary)">下班留白</text>
+
+          ${tierAssess.length === 0 ? `<text x="150" y="64" text-anchor="middle" font-size="10.5" fill="var(--ink-secondary)">当日暂无已出档的压力估算</text>` : svgTierPoints}
+
+          <text x="${xForHour(8)}"  y="124" text-anchor="middle" font-size="9" fill="var(--ink-tertiary)">08:00</text>
+          <text x="${xForHour(12)}" y="124" text-anchor="middle" font-size="9" fill="var(--ink-tertiary)">12:00</text>
+          <text x="${xForHour(16)}" y="124" text-anchor="middle" font-size="9" fill="var(--ink-tertiary)">16:00</text>
+          <text x="${xForHour(20)}" y="124" text-anchor="middle" font-size="9" fill="var(--ink-tertiary)">20:00</text>
+
+          ${rawOnlyAssess.length ? `
+            <line x1="16" y1="132" x2="314" y2="132" stroke="var(--hairline)"/>
+            <text x="18" y="144" font-size="9" fill="var(--calm)">仅原始记录（暂不出档，不参与四档统计）</text>
+            ${svgRawStrip}
+          ` : ''}
+        </svg>
+
+        <div class="hairline-div" style="margin:10px 0"></div>
+        <div class="card-row-between">
+          <span class="meta-caption">● 本人自觉压力（独立记录，不与自动估算合并）</span>
+          <span class="meta-caption">${pressureFeelings.length} 条</span>
+        </div>
+      </div>
+
+      <div class="fg-card">
+        <div class="card-row-between">
+          <span style="font-size:13.5px;font-weight:700;color:var(--rose)">HRV · SDNN（28 天个人参考区间）</span>
+          <span class="meta-caption">参考 36–52 ms</span>
+        </div>
+        <div style="margin:8px 0">
+          ${(!latestTodayA || latestTodayA.hrv === null)
+            ? '<span style="font-size:16px;font-weight:700;color:var(--ink-tertiary)">最近时段未采集 HRV（不补零）</span>'
+            : `<span class="hero-num">${latestTodayA.hrv}</span> <span class="meta-caption">ms · ${latestTodayA.device}</span>`}
+        </div>
+        <div class="meta-caption">心脏原始读数独立保留，进入单日时间线可核对采样时间与设备来源。</div>
+      </div>
+    ` : `
+      <div class="fg-card">
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px">已保留既有「${axes.find(x => x.id === ui.trendsAxis).label}」趋势视图</div>
+        <div class="meta-caption">本轮评审聚焦压力管理扩展，其余维度保持现行图表体验。</div>
+        <button class="action-pill soft-teal" style="margin-top:12px" onclick="ui.trendsAxis='pressure';renderIPhone()">切回「压力与心脏」</button>
+      </div>
+    `}
+  `;
+}
+
+function selectTrendsDay(d) {
+  ui.trendsTimelineDay = d;
+  ui.lockedAssessmentId = null;
+  renderIPhone();
+}
+function lockAssessment(id) {
+  ui.lockedAssessmentId = ui.lockedAssessmentId === id ? null : id;
+  renderIPhone();
+}
+
+// ======================== 洞察页（严格保持 日报/周报/月报 + 独立专题入口） ========================
+function openInsightsTopic(topic) {
+  ui.tab = 'insights';
+  ui.pushedDay = null;
+  ui.insightsTopic = topic;
+  renderIPhone();
+}
+
+function renderInsightsView() {
+  const periods = [
+    { id: 'day', label: '日报' },
+    { id: 'week', label: '周报' },
+    { id: 'month', label: '月报' }
+  ];
+
+  const stats = computeStressReportStats();
+  const cal = store.calibration;
+  const calBadge = cal.phase === 'active'
+    ? `第 ${cal.day}/${cal.total} 天`
+    : (cal.phase === 'completedLowSample' ? '期满报告' : (cal.phase === 'exitedEarly' ? '已退出' : '未开始'));
+
+  const topicEntries = `
+    <div class="section-heading">专题报告与实验</div>
+    <button class="topic-card" onclick="openInsightsTopic('stressReport')">
+      <div style="display:flex;align-items:center;gap:12px;min-width:0">
+        <div class="topic-icon" style="background:var(--brand-soft);color:var(--brand)">∿</div>
+        <div style="min-width:0">
+          <div style="font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:6px">
+            压力报告
+            ${store.reportMeta.recomputed ? '<span class="badge teal">已重算</span>' : ''}
+          </div>
+          <div class="meta-caption">近期 ${stats.totalValid} 次有效估算 · 时段、身心对照与解压反馈</div>
+        </div>
+      </div>
+      <span style="color:var(--ink-tertiary);font-size:16px">›</span>
+    </button>
+
+    <button class="topic-card" onclick="openInsightsTopic('calibration')">
+      <div style="display:flex;align-items:center;gap:12px;min-width:0">
+        <div class="topic-icon" style="background:var(--amber-soft);color:var(--amber)">●</div>
+        <div style="min-width:0">
+          <div style="font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:6px">
+            两周校准 <span class="badge ${cal.phase==='active'?'teal':''}">${calBadge}</span>
+          </div>
+          <div class="meta-caption">一次性自愿对照实验（独立于日常压力报告）</div>
+        </div>
+      </div>
+      <span style="color:var(--ink-tertiary);font-size:16px">›</span>
+    </button>
+  `;
+
+  let timeBody = '';
+  if (ui.insightsPeriod === 'day') {
+    timeBody = renderDayTimelineView(store.todayKey, true);
+  } else if (ui.insightsPeriod === 'week') {
+    timeBody = renderWeeklyReportSection() + topicEntries;
+  } else {
+    timeBody = `
+      <div class="fg-card hero subtle-tint-brand">
+        <div class="meta-caption" style="color:var(--brand);font-weight:600">2026年12月 · 月度回顾</div>
+        <div style="font-size:19px;font-weight:700;margin:6px 0">逐维比较本期与上期变化</div>
+        <div class="meta-caption">仅按实际有效天数统计均值与覆盖，缺失记录不参与计算。</div>
+      </div>` + topicEntries;
+  }
+
+  return `
+    <h2 class="page-large-title">洞察</h2>
+    <div class="segmented">
+      ${periods.map(p => `<button class="seg-btn ${ui.insightsPeriod === p.id ? 'active' : ''}" onclick="ui.insightsPeriod='${p.id}';renderIPhone()">${p.label}</button>`).join('')}
+    </div>
+    ${timeBody}
+  `;
+}
+
+// 周报：严格只取起床日 12:00（含）至 18:00（不含）最后一次主动自评，绝不混入自动估算或校准答复
+function getAfternoonActiveSelfPressure(dayObj) {
+  const list = dayObj.feelings.filter(f =>
+    f.kind === 'pressure' && f.sourceType === 'quickLog' && f.sortMin >= 720 && f.sortMin < 1080
+  ).sort((a, b) => b.sortMin - a.sortMin);
+  return list[0] || null;
+}
+
+function renderWeeklyReportSection() {
+  const weekDays = ['2026-12-10', '2026-12-11', '2026-12-12'].map(k => store.days[k]);
+  const paired = weekDays.filter(d => d.sleep && getAfternoonActiveSelfPressure(d));
+
+  return `
+    <div class="fg-card hero subtle-tint-coral">
+      <div class="card-row-between">
+        <span class="meta-caption" style="color:var(--brand);font-weight:600">本周回顾 · 12月7日–12月12日</span>
+        ${store.reportMeta.recomputed ? '<span class="badge teal">已随更正更新</span>' : `<span class="badge">${paired.length}/6 天配对</span>`}
+      </div>
+      <div style="font-size:19px;font-weight:700;margin:8px 0 4px">夜间主睡眠与下午自觉压力对照</div>
+      <div class="meta-caption">沿用既有口径：仅配对当日 12:00–18:00 最后一次主动自评，不计入自动估算或校准答复。</div>
+    </div>
+
+    <div class="fg-card">
+      ${weekDays.map(d => {
+        const p = getAfternoonActiveSelfPressure(d);
+        return `
+        <div class="kv-row" style="cursor:pointer" onclick="pushDay('${d.date}','洞察')">
+          <div>
+            <div style="font-weight:600">${d.label}</div>
+            <div class="meta-caption">${d.sleep ? `主睡眠 ${d.sleep.totalText}` : '暂无主睡眠'}</div>
+          </div>
+          <span class="badge ${p ? FEELING_PRESSURE[p.valueKey].cls : 'dashed'}">${p ? '下午' + p.label : '无下午主动自评'} ›</span>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+// 独立专题页：日常压力报告（全量从 store 实时计算）
+function computeStressReportStats() {
+  const counts = { relaxed: 0, steady: 0, elevated: 0, veryHigh: 0 };
+  let totalValid = 0, morning = 0, afternoon = 0, evening = 0;
+  let relaxTotal = 0, relaxLighter = 0, relaxSame = 0, relaxTenser = 0, relaxSkipped = 0;
+  let sleepDays = 0;
+
+  for (const d of Object.values(store.days)) {
+    if (d.sleep) sleepDays += 1;
+    for (const a of d.assessments) {
+      if (!isAssessmentReleasedTier(a)) continue;
+      counts[a.tier] += 1;
+      totalValid += 1;
+      if (a.hour < 12) morning += 1;
+      else if (a.hour < 18) afternoon += 1;
+      else evening += 1;
+    }
+    for (const r of d.relaxations) {
+      if (!r.completed) continue;
+      relaxTotal += 1;
+      if (r.feedback === '轻松一些') relaxLighter += 1;
+      else if (r.feedback === '差不多') relaxSame += 1;
+      else if (r.feedback === '更紧张') relaxTenser += 1;
+      else relaxSkipped += 1;
+    }
+  }
+  return { counts, totalValid, morning, afternoon, evening, relaxTotal, relaxLighter, relaxSame, relaxTenser, relaxSkipped, sleepDays };
+}
+
+function renderStressReportPage() {
+  const st = computeStressReportStats();
+  const rows = ['2026-12-10', '2026-12-11', '2026-12-12'].map(k => {
+    const d = store.days[k];
+    const latestA = getLatestAssessment(k);
+    const dispA = resolveAssessmentDisplay(latestA);
+    const latestP = getLatestSelfPressure(k);
+    return { d, dispA, latestP };
+  });
+
+  return `
+    <h2 class="page-large-title">压力报告</h2>
+
+    <div class="fg-card hero subtle-tint-brand">
+      <div class="card-row-between">
+        <span class="meta-caption" style="color:var(--brand);font-weight:600">观察期 · 12月10日 – 12月12日</span>
+        ${store.reportMeta.recomputed ? '<span class="badge teal">已随更正更新</span>' : `<span class="badge">覆盖 ${Object.keys(store.days).length} 天</span>`}
+      </div>
+      <div style="font-size:20px;font-weight:700;margin:8px 0 4px">共记录 ${st.totalValid} 次有效估算</div>
+      <div class="meta-caption">按有效评估次数统计（不累计高压时长）· 主设备：${store.currentDevice} · 更新于 ${store.reportMeta.updatedAt}</div>
+    </div>
+
+    <div class="fg-card">
+      <div class="card-row-between" style="margin-bottom:10px">
+        <span style="font-size:13.5px;font-weight:700">档位分布</span>
+        <span class="meta-caption">共 ${st.totalValid} 次</span>
+      </div>
+      ${['relaxed','steady','elevated','veryHigh'].map(k => {
+        const t = TIERS[k];
+        const n = st.counts[k];
+        const pct = st.totalValid ? Math.round((n / st.totalValid) * 100) : 0;
+        return `
+        <div style="margin-bottom:9px">
+          <div class="card-row-between" style="font-size:12px;margin-bottom:4px">
+            <span><span style="color:${t.colorVar}">${t.glyph}</span> ${t.label}</span>
+            <span class="meta-caption">${n} 次${st.totalValid ? ` (${pct}%)` : ''}</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${t.colorVar}"></div></div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="fg-card">
+      <div style="font-size:13.5px;font-weight:700;margin-bottom:8px">常见时段与背景对照</div>
+      <div class="kv-row"><span class="kv-label">上午 (08–12)</span><span class="kv-val">${st.morning} 次</span></div>
+      <div class="kv-row"><span class="kv-label">下午 (12–18)</span><span class="kv-val">${st.afternoon} 次</span></div>
+      <div class="kv-row"><span class="kv-label">下班后 (18–23)</span><span class="kv-val" style="color:var(--ink-tertiary)">${st.evening} 次（空白不判放松）</span></div>
+      <div class="kv-row"><span class="kv-label">工作日与休息日</span><span class="kv-val" style="color:var(--ink-secondary)">休息日样本不足，暂不比较</span></div>
+      <div class="kv-row"><span class="kv-label">睡眠对照</span><span class="kv-val">${st.sleepDays ? `${st.sleepDays} 天含主睡眠，无睡眠日不影响统计` : '本期暂无睡眠，不影响其余项'}</span></div>
+      <div class="kv-row"><span class="kv-label">完成放松 (${st.relaxTotal} 次)</span><span class="kv-val">轻松 ${st.relaxLighter} · 差不多 ${st.relaxSame} · 略过 ${st.relaxSkipped}</span></div>
+    </div>
+
+    <div class="fg-card">
+      <div class="card-row-between" style="margin-bottom:8px">
+        <span style="font-size:13.5px;font-weight:700">身心对照（点按进入当日时间线）</span>
+        <span class="meta-caption">同步重算</span>
+      </div>
+      ${rows.map(r => `
+        <div class="kv-row" style="cursor:pointer" onclick="pushDay('${r.d.date}','压力报告')">
+          <div>
+            <div style="font-weight:600">${r.d.label}</div>
+            <div class="meta-caption">○ 估算：${r.dispA.title} · ● 本人：${r.latestP ? r.latestP.label : '未记录'}</div>
+          </div>
+          <span class="meta-caption" style="color:var(--brand);font-weight:600">核对 ›</span>
+        </div>`).join('')}
+    </div>
+  `;
+}
+
+// 独立专题页：两周校准（P0-2 严格退出同步失效 + 作答/配对独立统计）
+function renderCalibrationPage() {
+  const c = store.calibration;
+  const switcher = `
+    <div class="segmented" style="margin-bottom:14px">
+      <button class="seg-btn ${c.phase==='notStarted'?'active':''}" onclick="setCalibrationPhase('notStarted')">未开始</button>
+      <button class="seg-btn ${c.phase==='active'?'active':''}" onclick="setCalibrationPhase('active')">进行中</button>
+      <button class="seg-btn ${c.phase==='completedLowSample'?'active':''}" onclick="setCalibrationPhase('completedLowSample')">期满报告</button>
+      <button class="seg-btn ${c.phase==='exitedEarly'?'active':''}" onclick="setCalibrationPhase('exitedEarly')">已退出</button>
+    </div>`;
+
+  if (c.phase === 'notStarted') {
+    return `
+      <h2 class="page-large-title">两周校准</h2>
+      ${switcher}
+      <div class="fg-card hero subtle-tint-brand">
+        <span class="badge teal">自愿开始 · 随时退出</span>
+        <div style="font-size:19px;font-weight:700;margin:8px 0">用 14 天对照感受与生理变化</div>
+        <div class="meta-caption" style="line-height:1.55">
+          • 每个工作日随机在手表询问 1–2 次，不只在估算偏高时发问。<br>
+          • 先在手表盲答本人感受（较低 / 一般 / 偏高），避免先入为主。<br>
+          • 略过不追问、不补填；14 天期满自动结束并生成初步报告，不自动延长。
+        </div>
+        <button class="action-pill primary" style="width:100%;margin-top:14px" onclick="startCalibration()">自愿开始两周校准</button>
+      </div>`;
+  }
+
+  if (c.phase === 'active') {
+    return `
+      <h2 class="page-large-title">两周校准</h2>
+      ${switcher}
+      <div class="fg-card hero subtle-tint-brand">
+        <div class="card-row-between">
+          <span class="badge teal">进行中 · 第 ${c.day}/${c.total} 天</span>
+          <span class="meta-caption">${c.startDate} – ${c.endDate}</span>
+        </div>
+        <div style="font-size:18px;font-weight:700;margin:8px 0 4px">已作答 ${c.answered} 次 · 有效配对 ${c.paired} 次</div>
+        <div class="meta-caption">与高压提醒分别控制，避免同一时刻重复打扰。作答仅在同窗存在有效生理样本时计入有效配对。</div>
+      </div>
+
+      <div class="fg-card">
+        <div style="font-size:13.5px;font-weight:700;margin-bottom:8px">触达与配对拆解</div>
+        <div class="kv-row"><span class="kv-label">计划询问</span><span class="kv-val">${c.planned} 次</span></div>
+        <div class="kv-row"><span class="kv-label">实际触达手表</span><span class="kv-val">${c.delivered} 次</span></div>
+        <div class="kv-row"><span class="kv-label">未送达（无权限/无可用时段）</span><span class="kv-val">${c.undelivered} 次（不计为忽略）</span></div>
+        <div class="kv-row"><span class="kv-label">本人作答</span><span class="kv-val" style="color:var(--brand)">${c.answered} 次</span></div>
+        <div class="kv-row"><span class="kv-label">有效配对</span><span class="kv-val">${c.paired} 次</span></div>
+        <div class="kv-row"><span class="kv-label">未配对（缺同窗生理样本）</span><span class="kv-val">${c.unpairedReasons.noPhysioWindow} 次</span></div>
+      </div>
+
+      <div class="action-pill-row">
+        <button class="action-pill soft-teal" onclick="triggerWatchCalibration()">手表试演盲答</button>
+        <button class="action-pill" style="color:var(--coral)" onclick="exitCalibration()">提前退出校准</button>
+      </div>`;
+  }
+
+  if (c.phase === 'exitedEarly') {
+    return `
+      <h2 class="page-large-title">两周校准</h2>
+      ${switcher}
+      <div class="fg-card">
+        <span class="badge dashed">已提前退出</span>
+        <div style="font-size:17px;font-weight:700;margin:8px 0 4px">已停止校准并关闭未作答邀请</div>
+        <div class="meta-caption" style="line-height:1.5">退出后手表端旧邀请立即失效且不再发新询问。已记录的 ${c.answered} 次自评仍保留在单日时间线中。</div>
+        <button class="action-pill soft-teal" style="width:100%;margin-top:12px" onclick="setCalibrationPhase('notStarted')">重新了解</button>
+      </div>`;
+  }
+
+  return `
+    <h2 class="page-large-title">校准初步报告</h2>
+    ${switcher}
+    <div class="fg-card dashed-gate">
+      <span class="badge amber">样本偏少 · 存在解释限制</span>
+      <div style="font-size:17px;font-weight:700;margin:8px 0 4px">本期仅取得 4 次有效配对，不自动延长</div>
+      <div class="meta-caption" style="line-height:1.5">有效配对偏少，不足以据此判断评估稳定性，也不以三档自觉压力证明四档估算准确。</div>
+    </div>
+
+    <div class="fg-card">
+      <div style="font-size:13.5px;font-weight:700;margin-bottom:8px">触达、配对与未配对原因</div>
+      <div class="kv-row"><span class="kv-label">计划 / 触达 / 本人作答</span><span class="kv-val">18 / 13 / 7 次</span></div>
+      <div class="kv-row"><span class="kv-label">未送达（免打扰/无可用时段）</span><span class="kv-val">5 次（不计为忽略）</span></div>
+      <div class="kv-row"><span class="kv-label">有效配对</span><span class="kv-val" style="color:var(--brand)">4 次</span></div>
+      <div class="kv-row"><span class="kv-label">未配对原因</span><span class="kv-val">缺同窗生理样本 2 · 运动中 1</span></div>
+    </div>
+
+    <div class="fg-card">
+      <div style="font-size:13.5px;font-weight:700;margin-bottom:8px">两种估算覆盖与提醒负担</div>
+      <div class="kv-row"><span class="kv-label">心率+HRV 综合覆盖</span><span class="kv-val">3 次（较低1 / 一般1 / 偏高1）</span></div>
+      <div class="kv-row"><span class="kv-label">仅静息心率覆盖</span><span class="kv-val">1 次（样本不足）</span></div>
+      <div class="kv-row"><span class="kv-label">候选高压提醒次数</span><span class="kv-val">14 天候选 3 次（含 1 次场景误触）</span></div>
+    </div>
+  `;
+}
+
+function setCalibrationPhase(ph) {
+  store.calibration.phase = ph;
+  if (ph !== 'active') {
+    store.calibration.activeInviteId = null;
+    if (ui.watchOverlay === 'calibration') ui.watchOverlay = null;
+  } else if (store.calibration.day === 0) {
+    store.calibration.day = 1;
+    store.calibration.startDate = '12月12日';
+    store.calibration.endDate = '12月25日';
+  }
+  renderAll();
+}
+
+function startCalibration() {
+  store.calibration.phase = 'active';
+  store.calibration.day = 1;
+  store.calibration.startDate = '12月12日';
+  store.calibration.endDate = '12月25日';
+  renderAll();
+  showToast('已开始两周校准（第 1/14 天）', '✦');
+}
+
+function exitCalibration() {
+  // P0-2 修复：退出后立即失效并关闭 Watch 旧邀请
+  store.calibration.phase = 'exitedEarly';
+  store.calibration.activeInviteId = null;
+  if (ui.watchOverlay === 'calibration') {
+    ui.watchOverlay = null;
+  }
+  renderAll();
+  showToast('已提前退出校准，手表旧邀请已同步失效关闭', '✓');
+}
+
+// ======================== 统一单日时间线（完全动态合并 store） ========================
+function buildDayTimelineEvents(dateKey) {
+  const day = store.days[dateKey];
+  if (!day) return [];
+  const items = [];
+
+  for (const a of day.assessments) {
+    const d = resolveAssessmentDisplay(a);
+    let title = d.isDataState ? d.title : (d.isVerifyingOnly ? d.title : `生理估算 · ${d.title}`);
+    if (d.isStale && d.staleTierLabel) title = `生理估算 · ${d.staleTierLabel}（已过期）`;
+    if (a.isBackfilled) title += '（历史补传）';
+    const subParts = [a.device];
+    if (a.hr !== null) subParts.push(`心率 ${a.hr} bpm`);
+    subParts.push(a.hrv !== null ? `HRV ${a.hrv} ms` : 'HRV 未采集');
+    if (a.dedupReadCount > 1) subParts.push(`重复刷新 ${a.dedupReadCount} 次仅计 1 次`);
+    items.push({
+      id: a.id, sortMin: a.sortMin, time: a.time, track: 'measure', assessmentId: a.id,
+      nodeClass: (d.isDataState || d.isVerifyingOnly) ? 'track-icon-dashed' : 'track-icon-ring',
+      nodeColor: d.colorVar,
+      title, sub: subParts.join(' · '),
+      badge: a.isBackfilled ? '历史补传' : (d.isStale ? '已过期' : (d.isVerifyingOnly ? '仅原始记录' : '查看依据')),
+      badgeCls: a.isBackfilled ? 'amber' : ((d.isDataState || d.isVerifyingOnly) ? 'dashed' : d.cls)
+    });
+  }
+
+  for (const f of day.feelings) {
+    const fp = f.kind === 'pressure' ? FEELING_PRESSURE[f.valueKey] : null;
+    const titlePrefix = f.kind === 'pressure' ? '自觉压力' : (f.kind === 'mood' ? '心情' : '精力');
+    const sourceLabel = f.sourceType === 'calibration' ? '校准作答' : '主动快记';
+    items.push({
+      id: f.id, sortMin: f.sortMin, time: f.time, track: 'feeling', feelingId: f.id, feelingKind: f.kind,
+      nodeClass: 'track-icon-dot',
+      nodeColor: fp ? fp.color : 'var(--brand)',
+      title: `${titlePrefix} · ${f.label}`,
+      sub: `${f.device}${f.edited ? ' · 已更正' : ''}${f.note ? ` · 「${f.note}」` : ''}`,
+      sourceBadge: sourceLabel
+    });
+  }
+
+  for (const c of day.corrections) {
+    const targetA = findAssessmentById(c.targetAssessmentId);
+    items.push({
+      id: c.id, sortMin: c.sortMin, time: c.time, track: 'correction',
+      nodeClass: 'track-icon-dot', nodeColor: 'var(--brand)',
+      title: `情境纠正 · ${c.tag}`,
+      sub: `补充于 ${targetA ? targetA.time : ''} 记录 · 原测量与估算未改写`,
+      sourceBadge: '情境纠正'
+    });
+  }
+
+  for (const r of day.relaxations) {
+    items.push({
+      id: r.id, sortMin: r.sortMin, time: r.time, track: 'relax',
+      nodeClass: 'track-icon-ring', nodeColor: 'var(--brand)',
+      title: r.completed
+        ? `${r.mode === 'breath' ? '1 分钟呼吸引导' : '静息波纹互动'} · 已完成`
+        : `${r.mode === 'breath' ? '1 分钟呼吸引导' : '静息波纹互动'} · 中途退出（${r.durationSec}秒）`,
+      sub: r.completed
+        ? `${r.device} · ${r.feedback ? `主观反馈：${r.feedback}` : '已跳过反馈'}（不改写原始档位）`
+        : `${r.device} · 未计入完整练习`,
+      sourceBadge: r.completed ? '放松练习' : '中途退出'
+    });
+  }
+
+  if (day.sleep) {
+    items.push({
+      id: 'sleep-' + dateKey, sortMin: 435, time: '07:15', track: 'sleep',
+      nodeClass: 'track-icon-ring', nodeColor: 'var(--sleep-core)',
+      title: `昨夜主睡眠 · ${day.sleep.totalText}`,
+      sub: `Apple Watch · ${day.sleep.range}`,
+      badge: '睡眠', badgeCls: 'teal'
+    });
+  }
+
+  return items.sort((a, b) => b.sortMin - a.sortMin);
+}
+
+function pushDay(dateStr, originLabel) {
+  ui.pushedDay = { date: dateStr, originLabel, initialDate: dateStr };
+  ui.openMenuId = null;
+  renderIPhone();
+}
+function popDayTimeline() {
+  ui.pushedDay = null;
+  ui.openMenuId = null;
+  renderIPhone();
+}
+
+function renderDayTimelineView(dateKey, embedded) {
+  const day = store.days[dateKey] || store.days[store.todayKey];
+  const events = buildDayTimelineEvents(day.date);
+  const showBackOrigin = !embedded && ui.pushedDay && ui.pushedDay.date !== ui.pushedDay.initialDate;
+
+  const weekStrip = `
+    <div class="fg-card" style="padding:10px 12px">
+      <div class="card-row-between" style="margin-bottom:8px">
+        <span class="meta-caption">12月7日 – 12月13日</span>
+        ${showBackOrigin
+          ? `<button class="nav-back-btn" style="font-size:11.5px;padding:0" onclick="ui.pushedDay.date='${ui.pushedDay.initialDate}';renderIPhone()">回到原日期 (${ui.pushedDay.initialDate.slice(5)})</button>`
+          : (day.date !== store.todayKey && !embedded ? `<button class="nav-back-btn" style="font-size:11.5px;padding:0" onclick="ui.pushedDay.date='${store.todayKey}';renderIPhone()">回到今天</button>` : '<span class="meta-caption">单日回顾</span>')}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">
+        ${[
+          { d: '2026-12-07', w: '一', n: '7' },
+          { d: '2026-12-08', w: '二', n: '8' },
+          { d: '2026-12-09', w: '三', n: '9' },
+          { d: '2026-12-10', w: '四', n: '10' },
+          { d: '2026-12-11', w: '五', n: '11' },
+          { d: '2026-12-12', w: '六', n: '12' },
+          { d: '2026-12-13', w: '日', n: '13', future: true }
+        ].map(x => {
+          const active = x.d === day.date;
+          return `
+          <button style="border:none;border-radius:10px;padding:5px 0;cursor:${x.future?'default':'pointer'};opacity:${x.future?0.35:1};background:${active?'var(--brand)':'transparent'};color:${active?'#fff':'inherit'}"
+            onclick="${x.future ? '' : `selectTimelineDate('${x.d}', ${embedded})`}">
+            <div style="font-size:10px;opacity:0.75">${x.w}</div>
+            <div style="font-size:13px;font-weight:700">${x.n}</div>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>`;
+
+  return `
+    ${!embedded ? `<h2 class="page-large-title">${day.label}</h2>` : ''}
+    ${weekStrip}
+
+    <div class="meta-caption" style="margin:0 4px 10px">○ 客观记录/估算 &nbsp;·&nbsp; ● 本人记录（点 ••• 可更正或删除）</div>
+
+    <div class="timeline-list">
+      ${events.map((ev, idx) => `
+        <div class="tl-item">
+          <div class="tl-time">${ev.time}</div>
+          <div class="tl-rail">
+            <div class="tl-node-wrap">
+              <span class="${ev.nodeClass}" style="color:${ev.nodeColor}"></span>
+            </div>
+            ${idx < events.length - 1 ? '<div class="tl-line"></div>' : ''}
+          </div>
+          <div class="tl-card ${ev.assessmentId ? 'clickable' : ''}" onclick="${ev.assessmentId ? `openEvidence('${ev.assessmentId}')` : ''}">
+            <div class="card-row-between">
+              <span style="font-size:13.5px;font-weight:700">${ev.title}</span>
+              ${ev.feelingId
+                ? `<button class="tl-menu-btn" aria-label="更多操作" onclick="event.stopPropagation();toggleRecordMenu('${ev.feelingId}')">•••</button>`
+                : (ev.badge ? `<span class="badge ${ev.badgeCls || ''}">${ev.badge}</span>` : '')}
+            </div>
+            <div class="meta-caption" style="margin-top:4px">${ev.sub}</div>
+            ${ev.sourceBadge ? `<div style="margin-top:6px"><span class="badge">${ev.sourceBadge}</span></div>` : ''}
+            ${ev.feelingId && ui.openMenuId === ev.feelingId ? `
+              <div class="context-popover" onclick="event.stopPropagation()">
+                ${ev.feelingKind === 'pressure' ? `
+                  <button class="pop-item" onclick="editFeeling('${day.date}','${ev.feelingId}','low')">更正为「较低」</button>
+                  <button class="pop-item" onclick="editFeeling('${day.date}','${ev.feelingId}','mid')">更正为「一般」</button>
+                  <button class="pop-item" onclick="editFeeling('${day.date}','${ev.feelingId}','high')">更正为「偏高」</button>
+                ` : ''}
+                <button class="pop-item danger" onclick="deleteFeeling('${day.date}','${ev.feelingId}')">删除此条记录</button>
+              </div>` : ''}
+          </div>
+        </div>`).join('')}
+      ${events.length === 0 ? `<div class="fg-card"><div class="meta-caption">当日暂无记录（已删除的个人备注不再复显）。</div></div>` : ''}
+    </div>
+  `;
+}
+
+function selectTimelineDate(d, embedded) {
+  if (embedded) return;
+  if (store.days[d]) {
+    ui.pushedDay.date = d;
+    renderIPhone();
+  } else {
+    showToast(`${d.slice(5)} 暂无记录（缺测留空）`, '◌');
+  }
+}
+
+function toggleRecordMenu(id) {
+  ui.openMenuId = ui.openMenuId === id ? null : id;
+  renderIPhone();
+}
+
+// P1-7 修复：直接修改统一 store 并实时刷新全应用（首页、趋势、洞察、时间线、Watch 与表盘）
+function editFeeling(dateKey, feelingId, newKey) {
+  const day = store.days[dateKey];
+  const f = day && day.feelings.find(x => x.id === feelingId);
+  if (f) {
+    f.valueKey = newKey;
+    f.label = FEELING_PRESSURE[newKey].label;
+    f.edited = true;
+    store.reportMeta.recomputed = true;
+    store.reportMeta.revisionCount += 1;
+    store.reportMeta.updatedAt = '今天 14:28（已重算）';
+    showToast(`已更正为「${f.label}」，双端与报告已同步更新`, '✓');
+  }
+  ui.openMenuId = null;
+  renderAll();
+}
+
+function deleteFeeling(dateKey, feelingId) {
+  const day = store.days[dateKey];
+  if (day) {
+    day.feelings = day.feelings.filter(x => x.id !== feelingId);
+    store.reportMeta.recomputed = true;
+    store.reportMeta.revisionCount += 1;
+    store.reportMeta.updatedAt = '今天 14:28（已重算）';
+    showToast('已删除记录并重算报告，已删备注不再复显', '✓');
+  }
+  ui.openMenuId = null;
+  renderAll();
+}
+
+// ======================== P0-1 & P0-4 精确绑定 ID 的依据详情与情境纠正 ========================
+function openEvidence(assessmentId) {
+  const target = findAssessmentById(assessmentId);
+  if (!target) {
+    showToast('当前尚无可供核对的生理采样记录', '◌');
+    return;
+  }
+  ui.sheetAssessmentId = target.id;
+  openSheet('evidence');
+}
+
+function openCorrection(assessmentId) {
+  const target = findAssessmentById(assessmentId);
+  if (!target) {
+    showToast('当前记录不可添加情境纠正', '◌');
+    return;
+  }
+  ui.sheetAssessmentId = target.id;
+  openSheet('correction');
+}
+
+function applyCorrection(assessmentId, tag) {
+  const target = findAssessmentById(assessmentId);
+  if (!target) return;
+  const day = store.days[target.date];
+  day.corrections.push({
+    id: 'corr-' + Date.now(),
+    targetAssessmentId: target.id,
+    date: target.date,
+    time: target.time,
+    sortMin: target.sortMin + 1,
+    tag
+  });
+  closeSheet();
+  renderAll();
+  showToast(`已为 ${target.sampledAt} 记录补充情境：${tag}`, '✓');
+}
+
+// ======================== iPhone Sheets ========================
+function openSheet(type) {
+  ui.sheetType = type;
+  const bd = document.getElementById('sheetBackdrop');
+  const panel = document.getElementById('sheetPanel');
+  bd.classList.add('open');
+
+  if (type === 'evidence') {
+    // P0-1 严格按 ui.sheetAssessmentId 查找，绝不用今天最新记录替代！
+    const target = findAssessmentById(ui.sheetAssessmentId);
+    const disp = resolveAssessmentDisplay(target);
+    panel.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="card-row-between" style="margin-bottom:10px">
+        <strong style="font-size:16px">判断依据详情</strong>
+        <button class="ctrl-btn" onclick="closeSheet()">完成</button>
+      </div>
+      <div class="fg-card">
+        <div class="kv-row"><span class="kv-label">展示状态</span><span class="kv-val" style="color:${disp.colorVar}">${disp.title}${disp.staleTierLabel ? ` (${disp.staleTierLabel})` : ''}</span></div>
+        ${disp.score !== null ? `<div class="kv-row"><span class="kv-label">参考分</span><span class="kv-val">${disp.score}</span></div>` : ''}
+        <div class="kv-row"><span class="kv-label">原始采样时间</span><span class="kv-val">${target.sampledAt}</span></div>
+        <div class="kv-row"><span class="kv-label">同步收到时间</span><span class="kv-val">${target.receivedAt}</span></div>
+        <div class="kv-row"><span class="kv-label">来源设备</span><span class="kv-val">${target.device}</span></div>
+        <div class="kv-row"><span class="kv-label">评估方式</span><span class="kv-val">${getBasisDetailLabel(target)}</span></div>
+        <div class="kv-row"><span class="kv-label">心率</span><span class="kv-val">${target.hr !== null ? target.hr + ' bpm' : '未采集'}</span></div>
+        <div class="kv-row"><span class="kv-label">HRV (SDNN)</span><span class="kv-val">${target.hrv !== null ? target.hrv + ' ms' : '未采集（不补零）'}</span></div>
+        <div class="kv-row"><span class="kv-label">活动背景</span><span class="kv-val">${target.context}</span></div>
+        <div class="kv-row"><span class="kv-label">个人参照</span><span class="kv-val">${target.baselineText}</span></div>
+        ${disp.corrections.length ? `<div class="kv-row"><span class="kv-label">已补充情境</span><span class="kv-val" style="color:var(--brand)">${disp.corrections.map(c => c.tag).join('、')}</span></div>` : ''}
+      </div>
+      <div class="fg-card">
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">说明与限制</div>
+        ${target.limitations.map(l => `<div class="meta-caption" style="margin-bottom:4px">• ${l}</div>`).join('')}
+      </div>
+      <button class="action-pill soft-teal" style="width:100%" onclick="openCorrection('${target.id}')">✎ 为此条记录补充情境（不改写原测量）</button>
+    `;
+  }
+
+  else if (type === 'correction') {
+    const target = findAssessmentById(ui.sheetAssessmentId);
+    const tags = ['刚走动 / 爬楼梯', '喝了咖啡 / 含咖啡因', '密集发言或会议', '刚结束运动', '体位变化 / 闷热'];
+    panel.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="card-row-between" style="margin-bottom:10px">
+        <strong style="font-size:16px">补充情境 · ${target.sampledAt}</strong>
+        <button class="ctrl-btn" onclick="closeSheet()">取消</button>
+      </div>
+      <div class="meta-caption" style="margin-bottom:12px">仅绑定至 ${target.sampledAt}（${target.device}）这条记录，保留原始测量与档位，不影响其他日期。</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${tags.map(t => `<button class="action-pill" style="justify-content:flex-start;padding:11px 14px" onclick="applyCorrection('${target.id}','${t}')">${t}</button>`).join('')}
+      </div>`;
+  }
+
+  else if (type === 'relax') {
+    ui.relaxStep = 'practice';
+    ui.relaxSec = 60;
+    ui.relaxRunning = false;
+    renderRelaxSheetContent();
+  }
+
+  else if (type === 'measure') {
+    renderMeasureSheetContent();
+  }
+
+  else if (type === 'settings') {
+    const gate = getGate();
+    panel.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="card-row-between" style="margin-bottom:12px">
+        <strong style="font-size:16px">压力提醒与校准设置</strong>
+        <button class="ctrl-btn" onclick="closeSheet()">完成</button>
+      </div>
+
+      <div class="fg-card">
+        <div class="card-row-between">
+          <div>
+            <div style="font-size:14px;font-weight:700">高压持续提醒</div>
+            <div class="meta-caption">
+              ${!gate.alertReleased
+                ? '提醒功能观察中，暂未开放'
+                : (!store.notifAuthorized ? '系统通知未开启 · 请前往系统设置开启' : '仅在连续新证据且非冷却期时单端提醒')}
+            </div>
+          </div>
+          <button class="toggle-switch ${gate.alertReleased && store.notifAuthorized && store.alertUserEnabled ? 'on' : ''} ${!gate.alertReleased || !store.notifAuthorized ? 'disabled' : ''}"
+            onclick="${gate.alertReleased && store.notifAuthorized ? "store.alertUserEnabled=!store.alertUserEnabled;openSheet('settings')" : "showToast('需先开启系统通知且功能已开放','ⓘ')"}"></button>
+        </div>
+
+        ${!store.notifAuthorized ? `
+          <button class="action-pill soft-teal" style="width:100%;margin-top:10px" onclick="store.notifAuthorized=true;showToast('已模拟开启系统通知权限','✓');renderAll();openSheet('settings')">模拟前往系统设置开启通知</button>` : ''}
+
+        <div class="hairline-div" style="margin:12px 0"></div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">提醒灵敏度（仅影响提醒，不改变历史档位）</div>
+        <div class="segmented" style="margin-bottom:4px">
+          ${[['low','保守'],['standard','标准'],['high','灵敏']].map(([k,l]) =>
+            `<button class="seg-btn ${store.alertSensitivity===k?'active':''}" onclick="store.alertSensitivity='${k}';openSheet('settings')">${l}</button>`
+          ).join('')}
+        </div>
+        <div class="meta-caption">免打扰与冷却期内自动静默，同一事件不在双端重复打扰。</div>
+      </div>
+
+      <div class="fg-card">
+        <div class="card-row-between">
+          <div>
+            <div style="font-size:14px;font-weight:700">两周校准</div>
+            <div class="meta-caption">工作日随机询问 1–2 次 · 与高压提醒独立控制</div>
+          </div>
+          <button class="ctrl-btn" onclick="closeSheet();openInsightsTopic('calibration')">管理 ›</button>
+        </div>
+      </div>`;
+  }
+
+  else if (type === 'quicklog') {
+    const targetDate = ui.pushedDay ? ui.pushedDay.date : store.todayKey;
+    panel.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="card-row-between" style="margin-bottom:10px">
+        <strong style="font-size:16px">记录此刻 · 自觉压力</strong>
+        <button class="ctrl-btn" onclick="closeSheet()">取消</button>
+      </div>
+      <div class="meta-caption" style="margin-bottom:12px">独立保存为本人感受记录，不会覆盖或改写手表自动估算。</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="action-pill" style="justify-content:space-between;padding:12px 14px" onclick="submitSelfFeeling('${targetDate}','low','iPhone')"><span><span class="track-icon-dot" style="color:var(--green);margin-right:8px"></span>较低</span><span class="meta-caption">轻松 / 从容</span></button>
+        <button class="action-pill" style="justify-content:space-between;padding:12px 14px" onclick="submitSelfFeeling('${targetDate}','mid','iPhone')"><span><span class="track-icon-dot" style="color:var(--amber);margin-right:8px"></span>一般</span><span class="meta-caption">日常负荷</span></button>
+        <button class="action-pill" style="justify-content:space-between;padding:12px 14px" onclick="submitSelfFeeling('${targetDate}','high','iPhone')"><span><span class="track-icon-dot" style="color:var(--coral);margin-right:8px"></span>偏高</span><span class="meta-caption">明显紧绷</span></button>
+      </div>`;
+  }
+}
+
+function submitSelfFeeling(dateKey, key, device) {
+  const f = FEELING_PRESSURE[key];
+  const day = store.days[dateKey] || store.days[store.todayKey];
+  const maxSort = day.feelings.reduce((m, x) => Math.max(m, x.sortMin), 865);
+  day.feelings.push({
+    id: 'f-' + Date.now(), date: day.date, time: '14:26', sortMin: maxSort + 1,
+    kind: 'pressure', valueKey: key, label: f.label,
+    note: '', device, sourceType: 'quickLog'
+  });
+  store.reportMeta.updatedAt = '今天 14:26';
+  closeSheet();
+  renderAll();
+  showToast(`已记录本人自觉压力：${f.label}`, '●');
+}
+
+// iPhone 放松空间 Sheet（区分中途退出 vs 正常完成）
+function getBreathPhase(secLeft) {
+  const elapsed = 60 - secLeft;
+  const mod = elapsed % 12;
+  if (mod < 4) return { cls: 'inhale', text: '缓缓吸气（4 秒）', haptic: '〰 轻振 · 缓缓吸气' };
+  if (mod < 6) return { cls: 'hold',   text: '轻柔停顿（2 秒）', haptic: '· 静音停顿' };
+  return { cls: 'exhale', text: '慢慢呼气（6 秒）', haptic: '〰〰 双振 · 慢慢呼气' };
+}
+
+function renderRelaxSheetContent() {
+  const panel = document.getElementById('sheetPanel');
+
+  if (ui.relaxStep === 'exited') {
+    panel.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="card-row-between" style="margin-bottom:8px">
+        <strong style="font-size:16px">已中途退出放松</strong>
+        <button class="ctrl-btn" onclick="closeSheet()">完成</button>
+      </div>
+      <div class="fg-card">
+        <div style="font-size:15px;font-weight:700">本次已练习 ${ui.relaxExitedElapsed} 秒</div>
+        <div class="meta-caption" style="margin-top:4px">已记录为中途退出，未计入完整 1 分钟练习，也不强迫填写反馈。</div>
+        <div class="action-pill-row" style="margin-top:12px">
+          <button class="action-pill soft-teal" onclick="ui.relaxStep='practice';ui.relaxSec=60;renderRelaxSheetContent()">重新开始</button>
+          <button class="action-pill" onclick="closeSheet()">返回</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (ui.relaxStep === 'feedback') {
+    panel.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="card-row-between" style="margin-bottom:8px">
+        <strong style="font-size:16px">已完成 1 分钟放松 · 可选反馈</strong>
+        <button class="ctrl-btn" onclick="recordRelaxSession('iPhone', true, null)">跳过反馈</button>
+      </div>
+      <div class="meta-caption" style="margin-bottom:12px">此刻感觉如何？反馈仅作为个人记录，<strong>不代表客观降压，也不会改写原始估算档位</strong>。</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="action-pill" onclick="recordRelaxSession('iPhone', true, '轻松一些')">轻松一些</button>
+        <button class="action-pill" onclick="recordRelaxSession('iPhone', true, '差不多')">差不多</button>
+        <button class="action-pill" onclick="recordRelaxSession('iPhone', true, '更紧张')">更紧张</button>
+      </div>
+      <div class="hairline-div" style="margin:12px 0"></div>
+      <button class="action-pill soft-teal" style="width:100%" onclick="recordRelaxSession('iPhone', true, null, true)">◎ 可选：现在复测一次</button>
+    `;
+    return;
+  }
+
+  const ph = getBreathPhase(ui.relaxSec);
+  panel.innerHTML = `
+    <div class="sheet-handle"></div>
+    <div class="card-row-between" style="margin-bottom:10px">
+      <strong style="font-size:16px">放松空间</strong>
+      <button class="ctrl-btn" onclick="exitIPhoneRelaxEarly()">中途退出</button>
+    </div>
+    <div class="segmented">
+      <button class="seg-btn ${ui.relaxMode==='breath'?'active':''}" onclick="stopIPhoneBreath();ui.relaxMode='breath';ui.relaxSec=60;renderRelaxSheetContent()">专业 · 1 分钟呼吸</button>
+      <button class="seg-btn ${ui.relaxMode==='ripple'?'active':''}" onclick="stopIPhoneBreath();ui.relaxMode='ripple';renderRelaxSheetContent()">趣味 · 静息波纹</button>
+    </div>
+
+    ${ui.relaxMode === 'breath' ? `
+      <div class="fg-card" style="text-align:center">
+        <div class="breath-orb-wrap">
+          <div class="breath-ring ${ui.relaxRunning ? ph.cls : ''}" id="iphoneBreathRing"></div>
+          <div style="position:relative;z-index:2">
+            <div style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums" id="iphoneBreathSec">${ui.relaxSec}s</div>
+            <div class="meta-caption" id="iphoneBreathCue">${ui.relaxRunning ? ph.text : '准备开始 · 60 秒'}</div>
+          </div>
+        </div>
+        <div class="reduce-motion-bar">
+          <div style="font-size:15px;font-weight:700;margin-bottom:6px">${ui.relaxRunning ? ph.text : '准备开始'} · ${ui.relaxSec}s</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${((60-ui.relaxSec)/60)*100}%;background:var(--brand)"></div></div>
+          <div class="meta-caption" style="margin-top:4px">减弱动效模式：静态线性节律提示</div>
+        </div>
+        <div class="action-pill-row" style="margin-top:10px">
+          <button class="action-pill primary" onclick="toggleIPhoneBreath()">${ui.relaxRunning ? '暂停' : '开始 60 秒引导'}</button>
+          <button class="action-pill" onclick="ui.relaxFast=!ui.relaxFast;if(ui.relaxRunning){restartIPhoneBreathTimer();}renderRelaxSheetContent()">${ui.relaxFast ? '倍速 10x' : '实速 1x'}</button>
+        </div>
+      </div>` : `
+      <div class="fg-card">
+        <div class="ripple-pad" id="ripplePad" onclick="spawnRipple(event)">
+          <div style="font-size:15px;font-weight:700;position:relative;z-index:2">慢速轻触任意处</div>
+          <div class="meta-caption" style="position:relative;z-index:2;margin-top:4px">无计分、无催促 · 已轻触 ${ui.rippleCount} 次</div>
+        </div>
+        <button class="action-pill soft-teal" style="width:100%;margin-top:10px" onclick="ui.relaxStep='feedback';renderRelaxSheetContent()">完成互动并可选反馈</button>
+      </div>`}
+  `;
+}
+
+function toggleIPhoneBreath() {
+  if (ui.relaxRunning) {
+    stopIPhoneBreath();
+    renderRelaxSheetContent();
+  } else {
+    ui.relaxRunning = true;
+    if (ui.relaxSec <= 0) ui.relaxSec = 60;
+    restartIPhoneBreathTimer();
+    renderRelaxSheetContent();
+  }
+}
+function restartIPhoneBreathTimer() {
+  if (iphoneBreathTimer) clearInterval(iphoneBreathTimer);
+  iphoneBreathTimer = setInterval(() => {
+    ui.relaxSec -= 1;
+    if (ui.relaxSec <= 0) {
+      ui.relaxSec = 0;
+      stopIPhoneBreath();
+      ui.relaxStep = 'feedback';
+      renderRelaxSheetContent();
+      return;
+    }
+    const ph = getBreathPhase(ui.relaxSec);
+    const secEl = document.getElementById('iphoneBreathSec');
+    const cueEl = document.getElementById('iphoneBreathCue');
+    const ringEl = document.getElementById('iphoneBreathRing');
+    if (secEl) secEl.textContent = `${ui.relaxSec}s`;
+    if (cueEl) cueEl.textContent = ph.text;
+    if (ringEl) ringEl.className = `breath-ring ${ph.cls}`;
+  }, ui.relaxFast ? 100 : 1000);
+}
+function stopIPhoneBreath() {
+  if (iphoneBreathTimer) clearInterval(iphoneBreathTimer);
+  iphoneBreathTimer = null;
+  ui.relaxRunning = false;
+}
+function exitIPhoneRelaxEarly() {
+  const elapsed = 60 - ui.relaxSec;
+  stopIPhoneBreath();
+  if (ui.relaxMode === 'breath' && elapsed > 0 && elapsed < 60) {
+    ui.relaxExitedElapsed = elapsed;
+    store.days[store.todayKey].relaxations.push({
+      id: 'rel-exit-' + Date.now(), date: store.todayKey, time: '14:27', sortMin: 867,
+      mode: 'breath', durationSec: elapsed, completed: false, feedback: null, device: 'iPhone'
+    });
+    ui.relaxStep = 'exited';
+    renderAll();
+    renderRelaxSheetContent();
+  } else {
+    closeSheet();
+  }
+}
+function recordRelaxSession(device, completed, feedback, openRemeasure = false) {
+  store.days[store.todayKey].relaxations.push({
+    id: 'rel-' + Date.now(), date: store.todayKey, time: '14:27', sortMin: 867,
+    mode: ui.relaxMode, durationSec: 60, completed, feedback, device
+  });
+  store.reportMeta.updatedAt = '今天 14:27';
+  if (openRemeasure) {
+    ui.iphoneMeasurePhase = 'waiting';
+    renderAll();
+    openSheet('measure');
+    return;
+  }
+  closeSheet();
+  renderAll();
+  showToast(feedback ? `放松完成 · 反馈：${feedback}` : '放松完成（已跳过反馈）', '✓');
+}
+
+function spawnRipple(e) {
+  ui.rippleCount += 1;
+  const pad = document.getElementById('ripplePad');
+  const rect = pad.getBoundingClientRect();
+  const wave = document.createElement('div');
+  wave.className = 'ripple-wave';
+  wave.style.left = `${e.clientX - rect.left}px`;
+  wave.style.top = `${e.clientY - rect.top}px`;
+  pad.appendChild(wave);
+  setTimeout(() => wave.remove(), 1800);
+  pad.querySelector('.meta-caption').textContent = `无计分、无催促 · 已轻触 ${ui.rippleCount} 次`;
+}
+
+// 统一的主动测压成功提交（Watch 与 iPhone 共用，同步更新全端）
+function commitActiveMeasurementSuccess(sourceDevice) {
+  const day = store.days[store.todayKey];
+  const maxSort = day.assessments.reduce((m, x) => Math.max(m, x.sortMin), 865);
+  day.assessments.push({
+    id: 'a-measure-' + Date.now(), date: store.todayKey, hour: 14.43, time: '14:26', sortMin: maxSort + 2,
+    sampledAt: '今天 14:26', receivedAt: '今天 14:26（主动测压新样本）',
+    device: store.currentDevice, kind: 'level', tier: 'steady', sustainedCount: 1,
+    isStale: false, isBackfilled: false, basisType: 'hr_hrv',
+    hr: 71, hrv: 46, context: `主动测压 · 静止 45 秒（${sourceDevice}发起）`,
+    baselineText: '个人下午参考：心率 65–76 bpm，HRV 36–52 ms',
+    limitations: ['本次结果基于主动测压发起后新采集的有效样本'], verifiedScore: 44
+  });
+  store.reportMeta.updatedAt = '今天 14:26';
+}
+
+function renderMeasureSheetContent() {
+  const panel = document.getElementById('sheetPanel');
+  const ph = ui.iphoneMeasurePhase;
+  const latestA = getLatestAssessment(store.todayKey);
+  const oldTime = latestA ? latestA.sampledAt : '暂无历史';
+
+  let body = '';
+  if (ph === 'idle') {
+    body = `
+      <div class="fg-card">
+        <div style="font-size:15px;font-weight:700">发起一次主动测压</div>
+        <div class="meta-caption" style="margin-top:5px;line-height:1.5">仅在取得发起后的新有效样本时才算成功；刷新旧记录不算测压，也不会用旧结果顶替。</div>
+        <button class="action-pill primary" style="width:100%;margin-top:12px" onclick="ui.iphoneMeasurePhase='waiting';renderMeasureSheetContent()">开始等待新样本</button>
+      </div>`;
+  } else if (ph === 'waiting') {
+    body = `
+      <div class="fg-card" style="text-align:center">
+        <div style="font-size:28px;color:var(--brand)">◎</div>
+        <div style="font-size:16px;font-weight:700;margin-top:6px">正在等待新的有效样本…</div>
+        <div class="meta-caption" style="margin-top:4px">请保持佩戴手表与手腕静止（不使用伪造百分比进度）</div>
+        <button class="action-pill" style="width:100%;margin-top:12px" onclick="ui.iphoneMeasurePhase='cancelled';renderMeasureSheetContent()">取消测量</button>
+      </div>
+      <div class="meta-caption" style="margin:6px 4px">评审模拟结果分支：</div>
+      <div class="action-pill-row">
+        <button class="ctrl-btn" onclick="commitActiveMeasurementSuccess('iPhone');ui.iphoneMeasurePhase='success';renderAll();renderMeasureSheetContent()">新样本成功</button>
+        <button class="ctrl-btn" onclick="ui.iphoneMeasurePhase='failed';renderMeasureSheetContent()">仅旧样本(失败)</button>
+        <button class="ctrl-btn" onclick="ui.iphoneMeasurePhase='unsupported';renderMeasureSheetContent()">设备不支持</button>
+      </div>`;
+  } else if (ph === 'failed') {
+    body = `
+      <div class="fg-card dashed-gate">
+        <span class="badge amber">未取得有效新样本</span>
+        <div style="font-size:15px;font-weight:700;margin:8px 0 4px">本次未收到新的有效样本</div>
+        <div class="meta-caption">仅读到发起前的旧记录（${oldTime}），已保留原历史记录，未产生新评估。</div>
+        <div class="action-pill-row" style="margin-top:12px">
+          <button class="action-pill primary" onclick="ui.iphoneMeasurePhase='waiting';renderMeasureSheetContent()">重试测压</button>
+          <button class="action-pill soft-teal" onclick="openSheet('relax')">直接放松</button>
+        </div>
+      </div>`;
+  } else if (ph === 'cancelled') {
+    body = `
+      <div class="fg-card">
+        <span class="badge">已主动取消</span>
+        <div style="font-size:15px;font-weight:700;margin:8px 0 4px">已取消本次测压</div>
+        <div class="meta-caption">未产生新评估，原历史状态保持不变。</div>
+        <div class="action-pill-row" style="margin-top:12px">
+          <button class="action-pill soft-teal" onclick="ui.iphoneMeasurePhase='waiting';renderMeasureSheetContent()">重新测量</button>
+          <button class="action-pill" onclick="closeSheet()">返回</button>
+        </div>
+      </div>`;
+  } else if (ph === 'unsupported') {
+    body = `
+      <div class="fg-card dashed-gate">
+        <span class="badge dashed">设备暂不支持</span>
+        <div style="font-size:15px;font-weight:700;margin:8px 0 4px">当前设备暂不支持主动测压</div>
+        <div class="meta-caption">你仍可随时自主放松或记录此刻感受。</div>
+        <div class="action-pill-row" style="margin-top:12px">
+          <button class="action-pill primary" onclick="openSheet('relax')">自主放松</button>
+          <button class="action-pill" onclick="openSheet('quicklog')">记下感受</button>
+        </div>
+      </div>`;
+  } else if (ph === 'success') {
+    body = `
+      <div class="fg-card subtle-tint-brand">
+        <span class="badge teal">已取得新有效样本</span>
+        <div style="font-size:18px;font-weight:700;margin:8px 0 4px">生理估算 · 平稳（今天 14:26）</div>
+        <div class="meta-caption">心率 71 bpm · HRV 46 ms · 已同步至手表与时间线</div>
+        <button class="action-pill primary" style="width:100%;margin-top:12px" onclick="closeSheet()">完成</button>
+      </div>`;
+  }
+
+  panel.innerHTML = `
+    <div class="sheet-handle"></div>
+    <div class="card-row-between" style="margin-bottom:10px">
+      <strong style="font-size:16px">主动测压</strong>
+      <button class="ctrl-btn" onclick="closeSheet()">关闭</button>
+    </div>
+    ${body}
+  `;
+}
+
+function closeSheet() {
+  stopIPhoneBreath();
+  ui.sheetType = null;
+  document.getElementById('sheetBackdrop').classList.remove('open');
+}
+function closeSheetOnBackdrop(e) { if (e.target.id === 'sheetBackdrop') closeSheet(); }
+function switchTab(tab, axis) {
+  ui.tab = tab;
+  ui.pushedDay = null;
+  ui.insightsTopic = null;
+  if (axis) ui.trendsAxis = axis;
+  renderIPhone();
+}
+function showToast(msg, icon = '✓') {
+  const el = document.getElementById('iphoneToast');
+  el.innerHTML = `<span style="color:var(--brand)">${icon}</span><span>${msg}</span>`;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ======================== Apple Watch & 表盘复杂功能渲染（P1-6 + P1-8） ========================
+function setWatchPage(idx) {
+  stopWatchBreath();
+  ui.watchPage = idx;
+  ui.watchOverlay = null;
+  renderWatch();
+}
+function nextWatchPage() {
+  stopWatchBreath();
+  ui.watchPage = (ui.watchPage + 1) % 4;
+  ui.watchOverlay = null;
+  renderWatch();
+}
+
+function triggerWatchAlert() {
+  const check = evaluateAlertTrigger();
+  if (!check.allowed) {
+    showConsoleStatus(`未触发 Watch 高压提醒：${check.reasons.join('；')}`);
+    showToast('当前不满足高压提醒触发条件', 'ⓘ');
+    return;
+  }
+  hideConsoleStatus();
+  store.alertedEventIds.push(check.assessment.id);
+  ui.watchOverlay = 'alert';
+  renderAll();
+}
+
+function triggerWatchCalibration() {
+  if (store.calibration.phase !== 'active') {
+    showConsoleStatus(`未触发 Watch 校准询问：当前两周校准状态为「${store.calibration.phase}」，仅在进行中发送邀请`);
+    showToast('两周校准未处于进行中，未发邀请', 'ⓘ');
+    return;
+  }
+  if (!store.notifAuthorized) {
+    store.calibration.undelivered += 1;
+    showConsoleStatus('未送达 Watch 校准询问：系统通知未开启（已记入「未送达」，不计为用户忽略）');
+    renderAll();
+    return;
+  }
+  hideConsoleStatus();
+  store.calibration.activeInviteId = 'inv-' + Date.now();
+  store.calibration.planned += 1;
+  store.calibration.delivered += 1;
+  ui.watchOverlay = 'calibration';
+  renderAll();
+}
+
+function startWatchBreath() {
+  ui.watchOverlay = 'relax';
+  ui.watchBreathSec = 60;
+  ui.watchBreathRunning = true;
+  restartWatchBreathTimer();
+  renderWatch();
+}
+
+function restartWatchBreathTimer() {
+  if (watchBreathTimer) clearInterval(watchBreathTimer);
+  watchBreathTimer = setInterval(() => {
+    ui.watchBreathSec -= 1;
+    if (ui.watchBreathSec <= 0) {
+      ui.watchBreathSec = 0;
+      stopWatchBreath();
+      ui.watchOverlay = 'relaxFeedback';
+      renderWatch();
+      return;
+    }
+    const ph = getBreathPhase(ui.watchBreathSec);
+    const secEl = document.getElementById('wBreathSec');
+    const cueEl = document.getElementById('wBreathCue');
+    const hapEl = document.getElementById('wBreathHap');
+    const ringEl = document.getElementById('wBreathRing');
+    const rmBar = document.getElementById('wBreathRMFill');
+    if (secEl) secEl.textContent = `${ui.watchBreathSec}s`;
+    if (cueEl) cueEl.textContent = ph.text.split('（')[0];
+    if (hapEl) hapEl.textContent = ph.haptic;
+    if (ringEl) ringEl.className = `w-breath-ring ${ph.cls}`;
+    if (rmBar) rmBar.style.width = `${((60 - ui.watchBreathSec) / 60) * 100}%`;
+  }, ui.watchBreathFast ? 100 : 1000);
+}
+
+function stopWatchBreath() {
+  if (watchBreathTimer) clearInterval(watchBreathTimer);
+  watchBreathTimer = null;
+  ui.watchBreathRunning = false;
+}
+function stopAllBreathTimers() {
+  stopIPhoneBreath();
+  stopWatchBreath();
+}
+
+function exitWatchBreathEarly() {
+  const elapsed = 60 - ui.watchBreathSec;
+  stopWatchBreath();
+  ui.watchBreathExitedElapsed = elapsed;
+  if (elapsed > 0 && elapsed < 60) {
+    store.days[store.todayKey].relaxations.push({
+      id: 'wrel-exit-' + Date.now(), date: store.todayKey, time: '14:27', sortMin: 867,
+      mode: 'breath', durationSec: elapsed, completed: false, feedback: null, device: 'Watch'
+    });
+    ui.watchOverlay = 'relaxExited';
+    renderAll();
+  } else {
+    ui.watchOverlay = null;
+    renderWatch();
+  }
+}
+
+function finishWatchRelaxFeedback(choice) {
+  store.days[store.todayKey].relaxations.push({
+    id: 'wrel-' + Date.now(), date: store.todayKey, time: '14:27', sortMin: 867,
+    mode: 'breath', durationSec: 60, completed: true, feedback: choice, device: 'Watch'
+  });
+  store.reportMeta.updatedAt = '今天 14:27';
+  ui.watchOverlay = null;
+  renderAll();
+  showToast(choice ? `Watch 完成 1 分钟呼吸 · 反馈：${choice}` : 'Watch 完成 1 分钟呼吸（已跳过反馈）', '✓');
+}
+
+function renderWatch() {
+  const today = store.days[store.todayKey];
+  const latestA = getLatestAssessment(store.todayKey);
+  const disp = resolveAssessmentDisplay(latestA);
+  const latestP = getLatestSelfPressure(store.todayKey);
+  const selfP = latestP ? FEELING_PRESSURE[latestP.valueKey] : null;
+  const isS5 = ui.watchSize === 's5';
+  const shortTime = disp.sampledAt.replace('今天 ', '');
+
+  // 表盘复杂功能实时联动
+  document.getElementById('complicationPreview').innerHTML = `
+    <div class="comp-circular" style="border-color:${disp.watchColor};${disp.isDataState||disp.isVerifyingOnly?'border-style:dashed':''}" onclick="setWatchPage(0)">
+      <span style="font-size:15px;color:${disp.watchColor}">${disp.glyph}</span>
+      <span style="font-size:11px;font-weight:700;line-height:1.1">${disp.shortTitle}</span>
+      <span style="font-size:9px;color:#98a2ab">${disp.isStale ? '旧 ' : ''}${shortTime.slice(-5)}</span>
+    </div>
+    <div class="comp-rect" onclick="setWatchPage(0)">
+      <div style="font-size:10px;color:${disp.watchColor};font-weight:600">${disp.isStale ? '历史估算 · 已过期' : (disp.isVerifyingOnly ? '仅原始心率' : '生理估算')} · ${shortTime}</div>
+      <div style="font-size:14px;font-weight:700;margin:2px 0">${disp.glyph} ${disp.title}</div>
+      <div style="font-size:10.5px;color:#98a2ab">${selfP ? `本人自觉：${selfP.label}` : '抬腕可快记或 1 分钟放松'}</div>
+    </div>
+    <div class="comp-corner" style="grid-column:1 / -1" onclick="setWatchPage(0)">
+      <span>表角：${disp.glyph} ${disp.shortTitle}</span>
+      <span style="color:#98a2ab">${disp.isStale ? '历史 ' : ''}${shortTime}</span>
+    </div>
+  `;
+
+  document.getElementById('watchDots').innerHTML = [0,1,2,3].map(i =>
+    `<button class="w-dot ${ui.watchPage === i ? 'active' : ''}" onclick="setWatchPage(${i})" aria-label="Watch 第 ${i+1} 页"></button>`
+  ).join('');
+
+  const titles = ['日间压力', '此刻快记', '放松与测压', '全天睡眠'];
+  document.getElementById('watchTopTitle').textContent = titles[ui.watchPage];
+
+  const body = document.getElementById('watchBody');
+  if (ui.watchPage === 0) {
+    const watchMainText = disp.isVerifyingOnly ? `${disp.hr} bpm` : (disp.title.length > 5 ? disp.shortTitle : disp.title);
+    const watchTitleSize = watchMainText.length > 4 ? (isS5 ? 14 : 16) : (isS5 ? 18 : 21);
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:${isS5?6:9}px;height:100%">
+        <div style="background:rgba(255,255,255,0.08);border-radius:14px;padding:${isS5?'7px 9px':'10px 11px'};border:1px ${disp.isDataState||disp.isVerifyingOnly?'dashed':'solid'} rgba(255,255,255,0.12)">
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:${disp.watchColor};font-weight:600">
+            <span>${disp.isStale ? '历史估算' : (disp.isVerifyingOnly ? '静止心率' : '生理估算')}</span>
+            <span style="color:#98a2ab">${shortTime}</span>
+          </div>
+          <div style="font-size:${watchTitleSize}px;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:5px;line-height:1.2;white-space:nowrap">
+            <span style="color:${disp.watchColor}">${disp.glyph}</span>
+            <span>${watchMainText}</span>
+          </div>
+          <div style="font-size:10px;color:#98a2ab;margin-top:3px;line-height:1.3">
+            ${disp.isStale ? '已过期 · 不标当前' : (disp.isVerifyingOnly ? '未采集 HRV · 暂不出档' : (disp.isDataState ? disp.title : store.currentDevice.replace('Apple ','')))}
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.07);border-radius:11px;padding:6px 9px;font-size:11px;cursor:pointer" onclick="setWatchPage(1)">
+          <span style="color:#98a2ab">● 本人自觉</span>
+          <strong style="color:${selfP ? selfP.watchColor : '#98a2ab'}">${selfP ? selfP.label : '未记 ›'}</strong>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto">
+          <button class="w-btn primary compact" onclick="startWatchBreath()">放松</button>
+          <button class="w-btn compact" onclick="ui.watchOverlay='measure';ui.watchMeasurePhase='waiting';renderWatch()">测压</button>
+        </div>
+      </div>`;
+  } else if (ui.watchPage === 1) {
+    const opts = ui.watchKind === 'pressure'
+      ? [{ k:'low', t:'较低', c:'#52c792' }, { k:'mid', t:'一般', c:'#eab44b' }, { k:'high', t:'偏高', c:'#ee845d' }]
+      : (ui.watchKind === 'mood'
+        ? [{ k:'good', t:'愉悦', c:'#52c792' }, { k:'calm', t:'平静', c:'#96a3b0' }, { k:'low', t:'欠佳', c:'#eab44b' }]
+        : [{ k:'hi', t:'有精神', c:'#2dd4bf' }, { k:'mid', t:'一般', c:'#96a3b0' }, { k:'lo', t:'疲惫', c:'#ee845d' }]);
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">
+          ${[['pressure','压力'],['mood','心情'],['energy','精力']].map(([k,l]) =>
+            `<button style="border:none;border-radius:999px;padding:4px 0;font-size:10.5px;font-weight:600;cursor:pointer;background:${ui.watchKind===k?'#2dd4bf':'rgba(255,255,255,0.12)'};color:${ui.watchKind===k?'#041816':'#98a2ab'}" onclick="ui.watchKind='${k}';renderWatch()">${l}</button>`
+          ).join('')}
+        </div>
+        ${opts.map(o => `
+          <button class="w-btn" onclick="watchQuickRecord('${o.k}','${o.t}')">
+            <span style="display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:50%;background:${o.c}"></span>${o.t}</span>
+            <span style="font-size:10px;color:#98a2ab">›</span>
+          </button>`).join('')}
+        <div style="font-size:10px;color:#2dd4bf;text-align:center;min-height:14px">${ui.watchSavedMsg || '点选即保存并同步'}</div>
+      </div>`;
+  } else if (ui.watchPage === 2) {
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <button class="w-btn primary" onclick="startWatchBreath()"><span>◌ 1 分钟呼吸</span></button>
+        <button class="w-btn" onclick="openSheet('relax');ui.relaxMode='ripple';renderRelaxSheetContent()"><span>◎ 静息波纹</span><span style="font-size:10px;color:#98a2ab">趣味</span></button>
+        <button class="w-btn" onclick="ui.watchOverlay='measure';ui.watchMeasurePhase='waiting';renderWatch()"><span>⌖ 主动测压</span><span style="font-size:10px;color:#2dd4bf">发起</span></button>
+      </div>`;
+  } else {
+    body.innerHTML = today.sleep ? `
+      <div style="display:flex;flex-direction:column;gap:6px;height:100%">
+        <div style="font-size:10.5px;color:#98a2ab">12月12日 · 夜间主睡眠</div>
+        <div style="font-family:var(--font-rounded);font-size:${isS5?24:28}px;font-weight:700">${today.sleep.totalText}</div>
+        <div style="font-size:10px;color:#98a2ab;margin-top:auto">同步于 今天 07:35</div>
+      </div>` : `
+      <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;height:100%">
+        <div style="font-size:14px;font-weight:700;color:#98a2ab">暂无睡眠记录</div>
+        <div style="font-size:10.5px;color:#98a2ab;line-height:1.4">不影响日间压力估算、快记与放松。</div>
+      </div>`;
+  }
+
+  // Watch 全屏覆盖层
+  const ov = document.getElementById('watchOverlay');
+  if (!ui.watchOverlay) { ov.classList.remove('open'); return; }
+  ov.classList.add('open');
+
+  if (ui.watchOverlay === 'alert') {
+    ov.innerHTML = `
+      <div>
+        <div style="font-size:10.5px;color:#eab44b;font-weight:700">△ 高压提醒 · 持续观察</div>
+        <div style="font-size:${isS5?14:16}px;font-weight:700;margin-top:4px;line-height:1.25">${shortTime} 估算偏高</div>
+        <div style="font-size:10px;color:#98a2ab;margin-top:3px;line-height:1.35">连续新证据 · 手机不重复打扰</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">
+        <button class="w-btn primary compact" onclick="startWatchBreath()">1 分钟放松</button>
+        <button class="w-btn compact" onclick="applyCorrection('${latestA ? latestA.id : ''}','刚走动 / 咖啡');ui.watchOverlay=null;renderWatch()">补充情境</button>
+        <button class="w-btn ghost" onclick="ui.watchOverlay=null;renderWatch()">跳过</button>
+      </div>`;
+  } else if (ui.watchOverlay === 'calibration') {
+    const invId = store.calibration.activeInviteId || '';
+    ov.innerHTML = `
+      <div>
+        <div style="font-size:10.5px;color:#2dd4bf;font-weight:700">● 两周校准 · 此刻感受</div>
+        <div style="font-size:${isS5?13.5:15}px;font-weight:700;margin-top:4px">你现在感觉压力如何？</div>
+        <div style="font-size:9.5px;color:#98a2ab;margin-top:2px">先按直觉选择，不展示估算</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;margin-top:5px">
+        <button class="w-btn compact" style="background:rgba(82,199,146,0.22);color:#52c792" onclick="answerWatchCalibration('${invId}','low')">较低</button>
+        <button class="w-btn compact" style="background:rgba(234,180,75,0.22);color:#eab44b" onclick="answerWatchCalibration('${invId}','mid')">一般</button>
+        <button class="w-btn compact" style="background:rgba(238,132,93,0.22);color:#ee845d" onclick="answerWatchCalibration('${invId}','high')">偏高</button>
+        <button class="w-btn ghost" onclick="skipWatchCalibration()">略过(不追问)</button>
+      </div>`;
+  } else if (ui.watchOverlay === 'relax') {
+    const ph = getBreathPhase(ui.watchBreathSec);
+    ov.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <button style="border:none;background:transparent;color:#98a2ab;font-size:10.5px;cursor:pointer;padding:0" onclick="exitWatchBreathEarly()">退出</button>
+        <button style="border:none;background:rgba(255,255,255,0.12);color:#2dd4bf;border-radius:999px;font-size:9.5px;padding:2px 6px;cursor:pointer" onclick="ui.watchBreathFast=!ui.watchBreathFast;restartWatchBreathTimer();renderWatch()">${ui.watchBreathFast ? '10x 快进' : '1x 实速'}</button>
+      </div>
+      <div style="text-align:center;margin:auto 0">
+        <div class="w-breath-orb-wrap">
+          <div class="w-breath-ring ${ph.cls}" id="wBreathRing"></div>
+          <div style="position:relative;z-index:2">
+            <div style="font-size:17px;font-weight:700;font-variant-numeric:tabular-nums" id="wBreathSec">${ui.watchBreathSec}s</div>
+            <div style="font-size:9.5px;color:#d0d7de" id="wBreathCue">${ph.text.split('（')[0]}</div>
+          </div>
+        </div>
+        <div class="reduce-motion-bar" style="margin:8px 0">
+          <div style="font-size:12px;font-weight:700">${ph.text.split('（')[0]} · ${ui.watchBreathSec}s</div>
+          <div class="bar-track" style="margin-top:5px;background:rgba(255,255,255,0.16)"><div class="bar-fill" id="wBreathRMFill" style="width:${((60-ui.watchBreathSec)/60)*100}%;background:#2dd4bf"></div></div>
+        </div>
+        <div class="haptic-cue" id="wBreathHap">${ph.haptic}</div>
+      </div>
+      <div style="font-size:9.5px;color:#98a2ab;text-align:center">完成后自动进入可选反馈</div>`;
+  } else if (ui.watchOverlay === 'relaxExited') {
+    ov.innerHTML = `
+      <div style="font-size:11px;color:#98a2ab;font-weight:700">已中途退出</div>
+      <div style="margin:auto 0">
+        <div style="font-size:13px;font-weight:700">已练习 ${ui.watchBreathExitedElapsed} 秒</div>
+        <div style="font-size:10px;color:#98a2ab;margin-top:3px;line-height:1.35">未计入完整 1 分钟练习。</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <button class="w-btn primary compact" onclick="startWatchBreath()">重新开始</button>
+        <button class="w-btn ghost" onclick="ui.watchOverlay=null;renderWatch()">返回</button>
+      </div>`;
+  } else if (ui.watchOverlay === 'relaxFeedback') {
+    ov.innerHTML = `
+      <div>
+        <div style="font-size:11.5px;font-weight:700">已完成 1 分钟呼吸</div>
+        <div style="font-size:9.5px;color:#98a2ab">此刻感觉如何？（不改写原档位）</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px">
+        <button class="w-btn compact" onclick="finishWatchRelaxFeedback('轻松一些')">轻松一些</button>
+        <button class="w-btn compact" onclick="finishWatchRelaxFeedback('差不多')">差不多</button>
+        <button class="w-btn compact" onclick="finishWatchRelaxFeedback('更紧张')">更紧张</button>
+        <button class="w-btn ghost" onclick="finishWatchRelaxFeedback(null)">跳过反馈</button>
+      </div>`;
+  } else if (ui.watchOverlay === 'measure') {
+    const mp = ui.watchMeasurePhase;
+    if (mp === 'waiting') {
+      ov.innerHTML = `
+        <div style="font-size:11px;color:#2dd4bf;font-weight:600">◎ 主动测压</div>
+        <div style="text-align:center;margin:auto 0">
+          <div style="font-size:13px;font-weight:700">等待新有效样本…</div>
+          <div style="font-size:9.5px;color:#98a2ab;margin-top:2px">请保持手腕静止</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px">
+            <button class="w-btn primary compact" style="font-size:10px" onclick="commitActiveMeasurementSuccess('Watch');ui.watchMeasurePhase='success';renderAll()">模拟成功</button>
+            <button class="w-btn compact" style="font-size:10px" onclick="ui.watchMeasurePhase='failed';renderWatch()">仅旧样本</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px">
+            <button class="w-btn compact" style="font-size:10px" onclick="ui.watchMeasurePhase='unsupported';renderWatch()">不支持</button>
+            <button class="w-btn ghost" style="color:#ee845d" onclick="ui.watchMeasurePhase='cancelled';renderWatch()">取消测量</button>
+          </div>
+        </div>`;
+    } else if (mp === 'success') {
+      ov.innerHTML = `
+        <div style="font-size:11px;color:#2dd4bf;font-weight:700">✓ 测量成功</div>
+        <div style="margin:auto 0">
+          <div style="font-size:16px;font-weight:700">⊜ 平稳 · 14:26</div>
+          <div style="font-size:10px;color:#98a2ab;margin-top:3px">新样本 HR 71 / HRV 46，已同步手机与表盘</div>
+        </div>
+        <button class="w-btn primary compact" onclick="ui.watchOverlay=null;renderWatch()">完成</button>`;
+    } else if (mp === 'failed') {
+      ov.innerHTML = `
+        <div style="font-size:11px;color:#eab44b;font-weight:700">未取得有效新样本</div>
+        <div style="font-size:10px;color:#98a2ab;line-height:1.35;margin:auto 0">仅同步到旧记录，已保留原历史结果，未新增评估。</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <button class="w-btn primary compact" onclick="startWatchBreath()">直接放松</button>
+          <button class="w-btn compact" onclick="ui.watchMeasurePhase='waiting';renderWatch()">重试测压</button>
+        </div>`;
+    } else if (mp === 'unsupported') {
+      ov.innerHTML = `
+        <div style="font-size:11px;color:#98a2ab;font-weight:700">设备暂不支持</div>
+        <div style="font-size:10px;color:#98a2ab;line-height:1.35;margin:auto 0">当前设备暂不支持主动测压，不承诺可测。</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <button class="w-btn primary compact" onclick="startWatchBreath()">自主放松</button>
+          <button class="w-btn ghost" onclick="ui.watchOverlay=null;renderWatch()">返回</button>
+        </div>`;
+    } else {
+      ov.innerHTML = `
+        <div style="font-size:11px;color:#98a2ab;font-weight:700">已取消测量</div>
+        <div style="font-size:10px;color:#98a2ab;margin:auto 0">未产生新评估，原历史保持不变。</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <button class="w-btn compact" onclick="ui.watchMeasurePhase='waiting';renderWatch()">重新测量</button>
+          <button class="w-btn ghost" onclick="ui.watchOverlay=null;renderWatch()">返回</button>
+        </div>`;
+    }
+  }
+}
+
+function watchQuickRecord(k, label) {
+  if (ui.watchKind === 'pressure') {
+    submitSelfFeeling(store.todayKey, k, 'Apple Watch');
+  } else {
+    const day = store.days[store.todayKey];
+    const maxSort = day.feelings.reduce((m, x) => Math.max(m, x.sortMin), 865);
+    day.feelings.push({
+      id: 'wf-' + Date.now(), date: store.todayKey, time: '14:26', sortMin: maxSort + 1,
+      kind: ui.watchKind, valueKey: k, label, note: '', device: 'Apple Watch', sourceType: 'quickLog'
+    });
+    renderAll();
+  }
+  ui.watchSavedMsg = `已保存 ${label} · 14:26`;
+  renderWatch();
+}
+
+// P0-2 修复：校验校准仍在 active 且 inviteId 匹配，且独立判定有效配对
+function answerWatchCalibration(inviteId, key) {
+  if (store.calibration.phase !== 'active' || !inviteId || store.calibration.activeInviteId !== inviteId) {
+    ui.watchOverlay = null;
+    showConsoleStatus('已拒绝过期的校准作答：两周校准已退出或邀请已失效');
+    renderAll();
+    return;
+  }
+  const f = FEELING_PRESSURE[key];
+  store.calibration.activeInviteId = null;
+  store.calibration.answered += 1;
+
+  // 独立判定当前同窗是否存在可配对的有效生理评估（非过期、非运动、已出档且在 30 分钟窗内）
+  const latestA = getLatestAssessment(store.todayKey);
+  const canPair = latestA && isAssessmentReleasedTier(latestA) && !latestA.isStale && (866 - latestA.sortMin) <= 30;
+  if (canPair) {
+    store.calibration.paired += 1;
+  } else {
+    store.calibration.unpairedReasons.noPhysioWindow += 1;
+  }
+
+  const day = store.days[store.todayKey];
+  const maxSort = day.feelings.reduce((m, x) => Math.max(m, x.sortMin), 865);
+  day.feelings.push({
+    id: 'cal-' + Date.now(), date: store.todayKey, time: '14:26', sortMin: maxSort + 1,
+    kind: 'pressure', valueKey: key, label: f.label,
+    note: '', device: 'Apple Watch', sourceType: 'calibration'
+  });
+  ui.watchOverlay = null;
+  renderAll();
+  showToast(canPair ? `已记录校准盲答：${f.label}（已配对）` : `已记录校准盲答：${f.label}（当前缺同窗生理样本，未计有效配对）`, '●');
+}
+
+function skipWatchCalibration() {
+  store.calibration.activeInviteId = null;
+  ui.watchOverlay = null;
+  renderWatch();
+  showToast('已略过本次校准询问（不追问、不补填）', '◌');
+}
+
+// ======================== 评审备忘渲染 ========================
+function renderChecklist() {
+  const disp = resolveAssessmentDisplay(getLatestAssessment(store.todayKey));
+  document.getElementById('contractStateTag').textContent = `${ui.scenarioId} · ${disp.title}`;
+  document.getElementById('reviewChecklist').innerHTML = `
+    <div class="check-item">
+      <h4>1. 统一数据源与精确 ID 绑定</h4>
+      <p>依据详情与情境纠正均绑定唯一记录 ID；更正/删除自觉压力后，首页、时间线、报告、Watch 与表盘同步联动，删除最新条自动回退上一条。</p>
+    </div>
+    <div class="check-item">
+      <h4>2. 洞察架构与用户语言净化</h4>
+      <p>洞察页保留「日报 · 周报 · 月报」时间分段，「压力报告」与「两周校准」为独立专题入口；App 界面已清理内部研发术语。</p>
+    </div>
+    <div class="check-item">
+      <h4>3. 诚实门控与触发拦截</h4>
+      <p>未放行原始记录仅画在趋势图底部中性区，不暗示档位；高压提醒与校准退出均执行完整前置校验与去重失效。</p>
+    </div>
+    <div class="check-item">
+      <h4>4. Watch 完整 60s 呼吸与 5 态测压</h4>
+      <p>Watch 呼吸支持真实倒计时、动效/减弱动效降级、触感提示及中途退出区分；主动测压覆盖全部 5 态并双端同步。</p>
+    </div>`;
+}
+
+function renderAll() {
+  renderHeader();
+  renderIPhone();
+  renderWatch();
+  renderChecklist();
+}
+
+// 启动默认加载 T04
+loadScenario('T04');
+</script>
+</body>
+</html>
