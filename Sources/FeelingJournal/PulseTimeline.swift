@@ -16,9 +16,9 @@ public extension StressAssessment {
                 ? "静坐记录 · 压力判断还在验证中，暂不显示档位"
                 : "暂时无法判断当时的压力"
         }
-        // 个人参照也可能晚到，只有测量本身晚到才提示同步。
+        // 首次导入历史测量也可能晚于评估窗口，不能据此推断手表延迟。
         let end = id.addingTimeInterval(StressReplay.seconds)
-        return samples.contains { $0.received > end } ? reason + " · 手表稍后同步" : reason
+        return samples.contains { $0.received > end } ? reason + " · 稍后读取到这条记录" : reason
     }
 }
 

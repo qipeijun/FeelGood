@@ -32,6 +32,16 @@ struct RecentSummaryTests {
         #expect(tomorrow.isEmpty)
     }
 
+    @Test func correctionMovesCheckInToAnotherDayWithoutLeavingOldMood() throws {
+        let now = try date(2, 14)
+        let before = FeelingEntry(feeling: .happy, occurredAt: try date(2, 8), recordedAt: try date(2, 9), note: "")
+        let after = FeelingEntry(id: before.id, feeling: .calm, occurredAt: try date(1, 8), recordedAt: now, note: "")
+        let entries = [after, before]
+        let index = PeriodComparisonIndex(health: HealthReview(), entries: entries, now: now, calendar: calendar)
+        #expect(index.value(.goodMood, on: now) == nil)
+        #expect(RecentSummary.checkIns(entries, now: now, calendar: calendar).isEmpty)
+    }
+
     private func summary(_ health: HealthReview, now: Date) -> RecentSummary {
         let index = PeriodComparisonIndex(health: health, entries: [], now: now, calendar: calendar)
         return RecentSummary(index: index, health: health, entries: [])

@@ -34,6 +34,27 @@ struct PeriodComparisonTests {
         #expect(result.secondary.reference.days == day(1, 1)..<now)
     }
 
+    @Test func weightComparisonUsesTheLatestScaleAcrossBothMonths() {
+        let now = day(3, 3)
+        let health = HealthReview(readings: [
+            HealthReading(id: "a", metric: .weight, date: day(2, 1), value: 72, source: "A"),
+            HealthReading(id: "b", metric: .weight, date: day(2, 2), value: 66, source: "B"),
+            HealthReading(id: "c", metric: .weight, date: day(3, 2), value: 70, source: "A")
+        ])
+        let index = PeriodComparisonIndex(health: health, entries: [], now: now, calendar: calendar)
+        let result = index.comparison(.weight, period: .month, containing: now)
+        #expect(result.previous.difference == -2)
+        #expect(result.previous.reference.validDays == 1)
+    }
+
+    @Test func nextYearWeekHasNoYearToDateReferenceBeforeJanuary() {
+        let index = PeriodComparisonIndex(health: HealthReview(), entries: [],
+                                          now: day(12, 30, 2026), calendar: calendar)
+        let result = index.comparison(.steps, period: .week, containing: day(1, 1, 2027))
+        #expect(result.secondary.reference.days.isEmpty)
+        #expect(result.secondary.difference == nil)
+    }
+
     @Test func dailyRepresentativesAreIndependent() {
         let date = day(3, 1)
         let later = date.addingTimeInterval(3600)

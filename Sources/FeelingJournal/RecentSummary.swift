@@ -50,8 +50,7 @@ public struct RecentSummary: Equatable, Sendable {
                       remPercent: night.rem.map { Int(($0 * 100).rounded()) })
         }
         checkIns = Self.checkIns(entries, now: now, calendar: index.calendar)
-        latestWeight = health.readings.lazy.filter { $0.metric == .weight && $0.date <= now }
-            .max { $0.date < $1.date }
+        latestWeight = index.latestWeight
         let sleep = index.comparison(.sleep, period: .month, containing: now)
         let hrv = index.comparison(.hrv, period: .month, containing: now)
         let steps = index.comparison(.steps, period: .month, containing: now)
@@ -73,11 +72,8 @@ public struct RecentSummary: Equatable, Sendable {
     ) -> [FeelingKind: FeelingEntry] {
         let start = calendar.startOfDay(for: now)
         var latest: [FeelingKind: FeelingEntry] = [:]
-        for entry in entries where (start...now).contains(entry.occurredAt) && entry.recordedAt <= now {
-            let kind = entry.feeling.descriptor.kind
-            if let old = latest[kind],
-               (old.occurredAt, old.recordedAt) >= (entry.occurredAt, entry.recordedAt) { continue }
-            latest[kind] = entry
+        for entry in PeriodComparisonIndex.currentEntries(entries, now: now) where entry.occurredAt >= start {
+            latest[entry.feeling.descriptor.kind] = entry
         }
         return latest
     }

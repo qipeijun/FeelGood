@@ -10,7 +10,7 @@ struct PulseTimelineTests {
                              F.sample(31, 79, context: .unknown), F.sample(46, 76, device: "New")]).records
         try #require(rows.count == 4)
         #expect(rows[0].pulseExplanation == "静坐记录 · 压力判断还在验证中，暂不显示档位")
-        #expect(rows[1].pulseExplanation == "刚活动完，不计入压力 · 手表稍后同步")
+        #expect(rows[1].pulseExplanation == "刚活动完，不计入压力 · 稍后读取到这条记录")
         #expect(rows[2].pulseExplanation == "暂时无法判断当时的压力")
         #expect(rows[3].pulseExplanation == "平时的记录还不够，暂时无法比较")
     }

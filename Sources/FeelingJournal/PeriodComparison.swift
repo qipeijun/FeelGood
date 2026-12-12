@@ -54,12 +54,19 @@ public struct PeriodComparison: Equatable, Sendable {
 public struct PeriodComparisonIndex: Sendable {
     public let now: Date
     public let calendar: Calendar
+    public let latestWeight: HealthReading?
     private var values: [ComparisonMetric: [Date: Double]] = [:]
 
     public init(health: HealthReview, entries: [FeelingEntry], naps: [Nap] = [], now: Date, calendar: Calendar) {
         self.now = now
         self.calendar = calendar
-        let daily = Dictionary(grouping: health.readings.filter { $0.date <= now }) {
+        // 与最近测量卡使用同一来源，避免把换秤造成的差异计为涨跌。
+        let weight = health.readings.lazy.filter { $0.metric == .weight && $0.date <= now }
+            .max { ($0.date, $0.id) < ($1.date, $1.id) }
+        latestWeight = weight
+        let daily = Dictionary(grouping: health.readings.filter {
+            $0.date <= now && ($0.metric != .weight || $0.sourceKey == weight?.sourceKey)
+        }) {
             calendar.startOfDay(for: $0.date)
         }
         for (day, readings) in daily {
@@ -85,17 +92,7 @@ public struct PeriodComparisonIndex: Sendable {
             values[.sleep, default: [:]][day] = sleep.day(day, calendar: calendar).totalDuration
         }
         // 全天心情优先；同类即时感受以最后一次为准。
-        var latest: [UUID: FeelingEntry] = [:]
-        for entry in entries where entry.recordedAt <= now {
-            if let previous = latest[entry.id], previous.recordedAt > entry.recordedAt { continue }
-            latest[entry.id] = entry
-        }
-        let reports = latest.values.filter { $0.occurredAt <= now }.sorted {
-            if $0.occurredAt == $1.occurredAt && $0.recordedAt == $1.recordedAt {
-                return $0.id.uuidString < $1.id.uuidString
-            }
-            return $0.occurredAt == $1.occurredAt ? $0.recordedAt < $1.recordedAt : $0.occurredAt < $1.occurredAt
-        }
+        let reports = Self.currentEntries(entries, now: now)
         for (day, group) in Dictionary(grouping: reports, by: { calendar.startOfDay(for: $0.occurredAt) }) {
             let moods = group.filter { $0.feeling.descriptor.kind == .mood }
             if let mood = moods.last(where: { $0.allDay == true }) ?? moods.last {
@@ -104,6 +101,21 @@ public struct PeriodComparisonIndex: Sendable {
             if let pressure = group.last(where: { $0.feeling.descriptor.kind == .pressure }) {
                 values[.highPressure, default: [:]][day] = pressure.feeling == .pressureHigh ? 100 : 0
             }
+        }
+    }
+
+    /// 订正可能改变发生日期或维度，先确定有效版本，再归档到自然日。
+    static func currentEntries(_ entries: [FeelingEntry], now: Date) -> [FeelingEntry] {
+        var latest: [UUID: FeelingEntry] = [:]
+        for entry in entries where entry.recordedAt <= now {
+            if let previous = latest[entry.id], previous.recordedAt > entry.recordedAt { continue }
+            latest[entry.id] = entry
+        }
+        return latest.values.filter { $0.occurredAt <= now }.sorted {
+            if $0.occurredAt == $1.occurredAt && $0.recordedAt == $1.recordedAt {
+                return $0.id.uuidString < $1.id.uuidString
+            }
+            return $0.occurredAt == $1.occurredAt ? $0.recordedAt < $1.recordedAt : $0.occurredAt < $1.occurredAt
         }
     }
 
@@ -184,7 +196,8 @@ public struct PeriodComparisonIndex: Sendable {
         }
         let secondary: ComparisonChange
         if period == .week || period == .month {
-            secondary = change("较今年均", year.start..<min(year.end, current.days.upperBound))
+            let cutoff = max(year.start, min(year.end, current.days.upperBound))
+            secondary = change("较今年均", year.start..<cutoff)
         } else {
             secondary = change("较年初首月", year.start..<offset(year.start, .month, 1))
         }
