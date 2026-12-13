@@ -56,7 +56,7 @@ struct PressureWeekSection: View {
                     }()
                     let shortTitle: String = switch metric {
                     case .sleep: "睡眠"
-                    case .hrv: "恢复力"
+                    case .hrv: "心跳节奏"
                     case .highPressure: "高压天"
                     case .steps: "步数"
                     default: metric.title

@@ -120,12 +120,12 @@ struct StressEvidenceSheet: View {
                     if let received = assessment.samples.map(\.received).max() {
                         detailRow(label: "收到时间", value: received.formatted(.dateTime.hour().minute()))
                     }
-                    detailRow(label: "同期恢复力 (HRV)", value: model.hrvValueText, muted: model.hrvValueText == "未采集")
+                    detailRow(label: "当时的心跳节奏（HRV）", value: model.hrvValueText, muted: model.hrvValueText == "未采集")
                     if let pulse = assessment.pulseReference {
                         detailRow(label: "平时心率参考", value: "\(Int(pulse.median.rounded())) 次/分（\(pulse.days) 天）")
                     }
                     if let hrv = assessment.sdnnReference {
-                        detailRow(label: "平时恢复力参考", value: "\(Int(hrv.median.rounded())) ms（\(hrv.days) 天）")
+                        detailRow(label: "平时的心跳节奏", value: "\(Int(hrv.median.rounded())) ms（\(hrv.days) 天）")
                     }
                     if let onQuickLogPressure {
                         Rectangle().fill(FGTheme.hairline).frame(height: 0.5)

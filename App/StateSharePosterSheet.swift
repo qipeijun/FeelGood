@@ -84,7 +84,7 @@ struct StateSharePosterSheet: View {
                 guard let poster else { return }
                 let renderer = ImageRenderer(content: card(poster).frame(width: 360))
                 renderer.scale = 3
-                renderer.isOpaque = false
+                renderer.isOpaque = true
                 guard let png = renderer.uiImage?.pngData() else { failed = true; return }
                 do {
                     export = try PosterExport(png: png)
@@ -288,26 +288,17 @@ private struct PosterCard: View {
                 }
             } else {
                 LinearGradient(
-                    colors: [.white, Color(red: 237/255, green: 241/255, blue: 248/255), Color(red: 225/255, green: 231/255, blue: 242/255)],
+                    colors: [Color(red: 249/255, green: 251/255, blue: 254/255), Color(red: 237/255, green: 241/255, blue: 248/255), Color(red: 225/255, green: 231/255, blue: 242/255)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: dark
-                            ? [.white.opacity(0.24), .white.opacity(0.08)]
-                            : [.white, .black.opacity(0.08)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.8
-                )
-        )
+        // 分享平台可能把透明区域合成白色，圆角外也要铺满海报底色。
+        .background(dark
+                    ? Color(red: 5/255, green: 6/255, blue: 10/255)
+                    : Color(red: 219/255, green: 226/255, blue: 239/255))
     }
 
     private func posterCurve(inkPrimary: Color) -> some View {

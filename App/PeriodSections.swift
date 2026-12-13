@@ -296,7 +296,7 @@ private struct MonthlyBentoCard: View {
     private var shortTitle: String {
         switch card.comparison.metric {
         case .sleep: "夜间睡眠"
-        case .hrv: "恢复力 (HRV)"
+        case .hrv: "心跳节奏"
         case .steps: "日均步数"
         case .weight: "体重均值"
         default: card.comparison.metric.title

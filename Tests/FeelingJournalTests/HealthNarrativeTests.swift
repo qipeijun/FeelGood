@@ -45,8 +45,21 @@ struct HealthNarrativeTests {
         let daily = analysis.narrative.day(day(8))
         #expect(daily.pulse == 55...99)
         #expect(daily.hrvReference?.dayCount == 7)
+        #expect(daily.heartbeatSummary == "和平时差不多")
+        #expect(analysis.narrative.day(day(7)).heartbeatSummary == "还不能比较")
+        #expect(analysis.todayHeartbeat == nil)
         #expect(daily.estimates.isEmpty)
         #expect(analysis.narrative.body(.weight, period: .month).map(\.validDays).sorted() == [1, 2])
         #expect(analysis.narrative.body(.bodyFat, period: .month).isEmpty)
+    }
+
+    @Test func heartbeatSummaryUsesLatestReadingAndComparableHistory() {
+        var readings = (1...7).map { HealthReading(id: "h\($0)", metric: .hrv, date: day($0, 9), value: 45, source: "A") }
+        readings.append(HealthReading(id: "low", metric: .hrv, date: day(8, 9), value: 33, source: "A"))
+        readings.append(HealthReading(id: "high", metric: .hrv, date: day(9, 9), value: 55, source: "A"))
+        let analysis = ReviewAnalysis(health: HealthReview(readings: readings), naps: [], entries: [],
+                                      calendar: calendar, now: day(9, 10), trendDate: day(8), reportDate: day(8))
+        #expect(analysis.narrative.day(day(8)).heartbeatSummary == "比平时起伏小")
+        #expect(analysis.todayHeartbeat == "比平时起伏大")
     }
 }

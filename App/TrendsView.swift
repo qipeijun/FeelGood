@@ -18,7 +18,7 @@ enum TrendAxis: String, CaseIterable, Identifiable {
         switch self {
         case .weight: "体重变化"
         case .mood: "情绪记录"
-        case .pressure: "心脏恢复"
+        case .pressure: "心跳变化"
         case .sleep: "夜间睡眠"
         case .activity: "每日步数"
         }
@@ -54,7 +54,7 @@ enum TrendWindow: Int, CaseIterable, Identifiable {
 }
 
 private enum CardiacSubMetric: String, CaseIterable, Identifiable {
-    case hrv = "恢复力 · HRV"
+    case hrv = "心跳节奏" // 两次心跳之间的时间长短变化
     case rhr = "静息心率"
 
     var id: Self { self }
@@ -108,12 +108,16 @@ struct TrendsView: View {
                     )
                 }
 
-                if let analysis = data.analysis, analysis.trendDate == anchorDate,
-                   let comparison = analysis.trend[window.period]?[metric],
-                   let plot = analysis.plots[window.period]?[metric] {
-                    FGCard(padding: 20, cornerRadius: 24) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            cardHeader
+                let snapshot = data.analysis.flatMap { $0.trendDate == anchorDate ? $0 : nil }
+                FGCard(padding: 20, cornerRadius: 24) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        cardHeader
+                        if window == .week || window == .month {
+                            PeriodNavigator(period: window == .week ? .week : .month, date: $anchorDate)
+                                .padding(.top, 4)
+                        }
+                        if let analysis = snapshot, let comparison = analysis.trend[window.period]?[metric],
+                           let plot = analysis.plots[window.period]?[metric] {
                             TrendPanel(
                                 comparison: comparison,
                                 plot: plot,
@@ -123,17 +127,21 @@ struct TrendsView: View {
                                 openDay: openDay,
                                 addMeasurement: axis == .weight ? { addMeasurement(anchorDate) } : nil
                             )
+                        } else {
+                            FGSkeletonBlock(cornerRadius: 16).frame(height: 250)
                         }
                     }
+                }
 
+                if let analysis = snapshot, let comparison = analysis.trend[window.period]?[metric],
+                   let plot = analysis.plots[window.period]?[metric] {
                     if axis == .weight { bodyFatCard(days: plot.days) }
                     if axis == .mood { moodShareCard(plot: plot, comparison: comparison, index: analysis.index) }
                     if axis == .activity { recentWorkoutsCard(days: plot.days) }
                     recordsCard(plot: plot, index: analysis.index)
-                } else {
-                    FGSkeletonBlock(cornerRadius: 24).frame(height: 300)
                 }
             }
+            .environment(\.usesStaticScrollCards, true)
             .padding(.horizontal, 16)
             .padding(.top, 4)
             .padding(.bottom, 24)
@@ -157,6 +165,8 @@ struct TrendsView: View {
         }
         .sensoryFeedback(.selection, trigger: selectionTick)
         .onChange(of: axis) { _, _ in showAllRecords = false }
+        .onChange(of: anchorDate) { _, _ in showAllRecords = false }
+        .onChange(of: window) { _, _ in showAllRecords = false }
         .onChange(of: window) { _, _ in selectionTick += 1; showAllRecords = false }
         .onChange(of: cardiacSub) { _, _ in selectionTick += 1 }
         .sheet(isPresented: $showDateJump) {
@@ -398,7 +408,7 @@ struct TrendsView: View {
         let visibleDays = showAllRecords ? Array(days) : Array(days.prefix(6))
         if !days.isEmpty {
             FGCard(padding: 18, cornerRadius: 24) {
-                VStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text("近期记录")
                             .font(.system(size: 12, weight: .medium))
@@ -417,7 +427,7 @@ struct TrendsView: View {
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(FGTheme.brand)
                                 Spacer()
-                                if let mood = index.mood(on: day), axis == .mood {
+                                if axis == .mood, let mood = index.mood(on: day) {
                                     FGMoodGlyph(feeling: mood).frame(width: 19, height: 19)
                                     Text(mood.descriptor.title)
                                         .font(.system(size: 13, weight: .medium))
@@ -749,11 +759,13 @@ private struct TrendPanel: View {
     private var weightSection: some View {
         let readings = weightReadings
         let selected = readings.first { $0.id == selectedWeight }
-        let monthAvg = analysis.trend[.month]?[.weight]?.previous.reference.average
+        let referenceAverage = comparison.period == .week
+            ? comparison.previous.reference.average
+            : analysis.trend[.month]?[.weight]?.previous.reference.average
         let lines: [WeightTrendLine] = analysis.weightLines[comparison.period] ?? []
         var values: [Double] = readings.map(\.value)
         for line in lines { values.append(contentsOf: line.points.map(\.average)) }
-        if let monthAvg { values.append(monthAvg) }
+        if let referenceAverage { values.append(referenceAverage) }
         let lower = values.min() ?? 0
         let upper = values.max() ?? lower
         let pad = max(0.5, (upper - lower) * 0.18)
@@ -806,7 +818,7 @@ private struct TrendPanel: View {
             }
             .padding(.top, 8)
 
-            weightChart(readings: readings, lines: lines, selected: selected, monthAvg: monthAvg, yMin: yMin, yMax: yMax)
+            weightChart(readings: readings, lines: lines, selected: selected, referenceAverage: referenceAverage, yMin: yMin, yMax: yMax)
                 .padding(.top, 14)
 
             HStack(spacing: 14) {
@@ -836,10 +848,11 @@ private struct TrendPanel: View {
         readings: [HealthReading],
         lines: [WeightTrendLine],
         selected: HealthReading?,
-        monthAvg: Double?,
+        referenceAverage: Double?,
         yMin: Double,
         yMax: Double
     ) -> some View {
+        let referenceTitle = comparison.period == .week ? "上周均线" : "上月均线"
         let areaGradient = LinearGradient(
             colors: [FGTheme.brand.opacity(0.14), FGTheme.brand.opacity(0)],
             startPoint: .top,
@@ -863,12 +876,12 @@ private struct TrendPanel: View {
         let compactDots = readings.count > 16 && readings.count <= 36
 
         return Chart {
-            if let monthAvg {
-                RuleMark(y: .value("上月均线", monthAvg))
+            if let referenceAverage {
+                RuleMark(y: .value(referenceTitle, referenceAverage))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     .foregroundStyle(FGTheme.hairlineStrong)
                     .annotation(position: .top, alignment: .leading, spacing: 2) {
-                        Text("上月均线 \(String(format: "%.1f", monthAvg))")
+                        Text("\(referenceTitle) \(String(format: "%.1f", referenceAverage))")
                             .font(.system(size: 9.5, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(FGTheme.inkTertiary)
@@ -1082,7 +1095,7 @@ private struct TrendPanel: View {
         }
     }
 
-    // MARK: - 3. 恢复力 HRV / 静息心率（密集时自动隐藏中间圆点，保留平滑曲线与关键锚点）
+    // MARK: - 3. 心跳节奏 / 静息心率（密集时自动隐藏中间圆点，保留平滑曲线与关键锚点）
 
     private var cardiacSection: some View {
         let isHrv = metric == .hrv
@@ -1112,12 +1125,10 @@ private struct TrendPanel: View {
 
         let verdict: (String, Color) = {
             guard let band, let val = displayVal else {
-                return ("熟悉你的基准中", FGTheme.inkTertiary)
+                return ("还不能比较", FGTheme.inkTertiary)
             }
             if isHrv {
-                if val > band.upper { return ("高于平时 · 恢复不错", FGTheme.feelingGreen) }
-                if val < band.lower { return ("低于平时 · 注意休息", FGTheme.feelingAmber) }
-                return ("处于平时范围", FGTheme.inkSecondary)
+                return (band.heartbeatSummary(for: val), FGTheme.inkSecondary)
             } else {
                 if val < band.lower { return ("低于平时 · 状态轻松", FGTheme.feelingGreen) }
                 if val > band.upper { return ("略高于平时", FGTheme.feelingAmber) }
@@ -1236,7 +1247,7 @@ private struct TrendPanel: View {
             .padding(.top, 14)
 
             Text(isHrv
-                 ? "HRV 反映身体恢复力，数值越高通常代表越放松 · 轻点或横拖查看当日"
+                 ? "心跳不是每一拍都隔一样久。HRV 越大，每一拍之间的时间差别越大。看它和平时比就好。"
                  : "静坐时的基础心跳，越低越稳通常越轻松 · 轻点或横拖查看当日")
                 .font(.system(size: 11.5))
                 .foregroundStyle(FGTheme.inkTertiary)

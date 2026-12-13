@@ -109,6 +109,7 @@ struct TodayView: View {
 
                 quietFooter
             }
+            .environment(\.usesStaticScrollCards, true)
             .padding(.horizontal, 16)
             .padding(.top, 2)
             .padding(.bottom, 24)
@@ -368,11 +369,10 @@ struct TodayView: View {
                 }
             }.first
 
-        let hrv = result?.index.value(.hrv, on: referenceNow) ?? summary.hrvMS
+        let heartbeat = result?.todayHeartbeat ?? (summary.hrvMS == nil ? "暂无记录" : "还不能比较")
         let resting = result?.index.value(.restingHeartRate, on: referenceNow)
         let displayPulse = pulse?.value ?? summary.pulseBPM
         let displayTime = pulse?.measured ?? summary.measuredAt
-        let hrvDelta = result?.home[.hrv]?.previous
 
         let pulseDiffText: String? = {
             guard let bpm = displayPulse, let ref = latestAssessment?.pulseReference?.median else { return nil }
@@ -429,9 +429,9 @@ struct TodayView: View {
                         )
                     }
                     FGBentoDeltaRow(
-                        label: "恢复力",
-                        value: hrv.map { String(format: "%.1f ms", $0) } ?? "暂无",
-                        tint: hrv == nil ? FGTheme.inkTertiary : (hrvDelta?.isImprovement == true ? FGTheme.feelingGreen : FGTheme.brand)
+                        label: "心跳节奏",
+                        value: heartbeat,
+                        tint: result?.todayHeartbeat == nil ? FGTheme.inkTertiary : FGTheme.brand
                     )
                 }
                 .padding(.top, 10)

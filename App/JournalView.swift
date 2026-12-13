@@ -2,6 +2,18 @@
 import SwiftUI
 import FeelingJournal
 
+#if compiler(>=6.2)
+/// 滚动方向变化只更新底栏修饰符，不让三个根页面依赖逐帧偏移。
+@available(iOS 26, *)
+private struct TabBarBehavior: ViewModifier {
+    @Binding var policy: TabBarScrollPolicy
+
+    func body(content: Content) -> some View {
+        content.tabBarMinimizeBehavior(policy.keepExpanded ? .never : .onScrollDown)
+    }
+}
+#endif
+
 private extension View {
     /// 只跟踪当前根页的纵向滚动。裁掉两端回弹，避免底部回弹被当成主动回看。
     @ViewBuilder func trackTabScroll(active: Bool, policy: Binding<TabBarScrollPolicy>) -> some View {
@@ -32,7 +44,7 @@ private extension View {
     }
 }
 
-/// 三个独立导航栈采用 iOS 原生 TabView：在 iOS 26/27 上自动呈现原厂悬浮液态玻璃胶囊底栏、原生底部安全区适配与离屏冻结零卡顿切换。
+/// 三个独立导航栈共用原生底栏。
 struct JournalView: View {
     let journal: FeelingJournal
     let data: ReviewData
@@ -344,7 +356,7 @@ struct JournalView: View {
 
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            base.tabBarMinimizeBehavior(tabScroll.keepExpanded ? .never : .onScrollDown)
+            base.modifier(TabBarBehavior(policy: $tabScroll))
                 .onChange(of: tab) { _, _ in tabScroll = TabBarScrollPolicy(keepExpanded: true) }
         } else {
             base

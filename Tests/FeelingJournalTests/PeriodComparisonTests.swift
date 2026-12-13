@@ -17,6 +17,41 @@ struct PeriodComparisonTests {
         HealthReading(id: UUID().uuidString, metric: metric, date: date, value: value, source: "测试")
     }
 
+    @Test func flipFromMonthEndAndCompareTwoHistoricalMonths() throws {
+        let now = day(3, 31)
+        let page = try #require(CalendarPeriodPage(component: .month, date: now, now: now, calendar: calendar))
+        #expect(page.next == nil)
+        let february = try #require(page.previous)
+        #expect(february == day(2, 1))
+        let previous = try #require(CalendarPeriodPage(component: .month, date: february, now: now, calendar: calendar))
+        #expect(previous.next == now)
+        #expect(previous.previous == day(1, 1))
+        let index = PeriodComparisonIndex(health: HealthReview(readings: [
+            reading(.steps, day(1, 31), 2000), reading(.steps, day(2, 29), 3000),
+            reading(.steps, day(3, 1), 9000)
+        ]), entries: [], now: now, calendar: calendar)
+        let comparison = index.comparison(.steps, period: .month, containing: february)
+        #expect(comparison.current.totalDays == 29)
+        #expect(comparison.previous.difference == 1000)
+    }
+
+    @Test func flipWeekAcrossYearAndCompareWithoutFillingMissingRecords() throws {
+        let now = day(1, 3)
+        let page = try #require(CalendarPeriodPage(component: .weekOfYear, date: now, now: now, calendar: calendar))
+        #expect(page.next == nil)
+        let monday = try #require(page.previous)
+        #expect(monday == day(12, 25, 2023))
+        let past = try #require(CalendarPeriodPage(component: .weekOfYear, date: monday, now: now, calendar: calendar))
+        #expect(past.next == now)
+        let index = PeriodComparisonIndex(health: HealthReview(readings: [
+            reading(.hrv, day(12, 24, 2023), 40), reading(.hrv, day(12, 31, 2023), 45),
+            reading(.hrv, day(1, 1), 60)
+        ]), entries: [], now: now, calendar: calendar)
+        #expect(index.comparison(.hrv, period: .week, containing: monday).previous.difference == 5)
+        let earlier = try #require(past.previous)
+        #expect(index.comparison(.hrv, period: .week, containing: earlier).previous.difference == nil)
+    }
+
     @Test func testMonthlyStepsExcludeTodayButKeepZeroAndLeapDay() {
         let now = day(3, 4)
         let index = PeriodComparisonIndex(health: HealthReview(readings: [

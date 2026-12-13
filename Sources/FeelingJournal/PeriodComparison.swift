@@ -28,6 +28,26 @@ public enum ComparisonPeriod: CaseIterable, Hashable, Sendable {
     case year // 自然年
 }
 
+/// 以自然周期起点翻页，避免从月末进入短月后日期逐次偏移。
+public struct CalendarPeriodPage {
+    public let interval: DateInterval
+    public let previous: Date?
+    public let next: Date?
+
+    public init?(component: Calendar.Component, date: Date, now: Date, calendar: Calendar) {
+        var cal = calendar
+        cal.firstWeekday = 2
+        guard let page = cal.dateInterval(of: component, for: min(date, now)) else { return nil }
+        interval = page
+        previous = cal.date(byAdding: component, value: -1, to: page.start)
+        if page.end > now {
+            next = nil
+        } else {
+            next = cal.isDate(page.end, equalTo: now, toGranularity: component) ? now : page.end
+        }
+    }
+}
+
 public struct ComparisonSample: Equatable, Sendable {
     public let weightSource: String?
     public let days: Range<Date>

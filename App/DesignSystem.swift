@@ -132,7 +132,6 @@ enum FGTheme {
 enum FGMotion {
     static let standard = Animation.spring(response: 0.28, dampingFraction: 0.94)
     static let snappy = Animation.spring(response: 0.22, dampingFraction: 0.90)
-    static let tabSlide = Animation.spring(response: 0.26, dampingFraction: 0.88)
     static let drawer = Animation.spring(response: 0.32, dampingFraction: 0.88)
 }
 
@@ -269,12 +268,24 @@ struct FGSatinBackdrop: View {
     }
 }
 
-/// 主琉璃 Bento 面板：iOS 26/27 原生 Liquid Glass 折射表面（硬件加速、零重阴影掉帧），iOS 17–25 优雅降级。
+private struct StaticScrollCardsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var usesStaticScrollCards: Bool {
+        get { self[StaticScrollCardsKey.self] }
+        set { self[StaticScrollCardsKey.self] = newValue }
+    }
+}
+
+/// 根页大面积滚动面板用静态半透明填充，悬浮控件仍使用原生玻璃。
 struct FGCard<Content: View>: View {
     var padding: CGFloat = 20
     var cornerRadius: CGFloat = 24
     @ViewBuilder let content: () -> Content
 
+    @Environment(\.usesStaticScrollCards) private var staticSurface
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
@@ -290,6 +301,10 @@ struct FGCard<Content: View>: View {
             base
                 .background(shape.fill(FGTheme.surface))
                 .overlay(shape.strokeBorder(Color.primary.opacity(0.32), lineWidth: 0.6))
+        } else if staticSurface {
+            base
+                .background(shape.fill(FGTheme.surface.opacity(dark ? 0.77 : 0.84)))
+                .overlay(shape.strokeBorder(FGTheme.cardStroke, lineWidth: 0.65))
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26, *) {
@@ -438,7 +453,7 @@ extension FGPageHeader where Trailing == EmptyView {
     }
 }
 
-/// 极简液态玻璃胶囊分段器：iOS 26/27 启用 GlassEffectContainer + glassEffectID 液态形变滑块，旧版流畅降级。
+/// 实色选中底与反色文字同步切换，避免滑块移动时文字与背景短暂同色。
 struct FGSegmentedControl<Item: Hashable>: View {
     let items: [Item]
     @Binding var selection: Item
@@ -446,112 +461,41 @@ struct FGSegmentedControl<Item: Hashable>: View {
     var fullWidth: Bool = true
     var compact: Bool = false
 
-    @Namespace private var indicatorNamespace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *), !opaque {
-            GlassEffectContainer(spacing: 2) {
-                rowContent(useLiquidGlass: true)
-            }
-            .padding(3)
-            .background(
-                Capsule()
-                    .fill(FGTheme.recessFill)
-                    .overlay(Capsule().strokeBorder(FGTheme.hairline, lineWidth: 0.5))
-            )
-        } else {
-            rowContent(useLiquidGlass: false)
-                .padding(2.5)
-                .background(
-                    Capsule()
-                        .fill(opaque ? FGTheme.surfaceSubtle : FGTheme.recessFill)
-                        .overlay(Capsule().strokeBorder(FGTheme.hairline, lineWidth: 0.5))
-                )
-        }
-        #else
-        rowContent(useLiquidGlass: false)
-            .padding(2.5)
-            .background(
-                Capsule()
-                    .fill(opaque ? FGTheme.surfaceSubtle : FGTheme.recessFill)
-                    .overlay(Capsule().strokeBorder(FGTheme.hairline, lineWidth: 0.5))
-            )
-        #endif
-    }
-
-    private func rowContent(useLiquidGlass: Bool) -> some View {
         HStack(spacing: 0) {
             ForEach(items, id: \.self) { item in
-                let isSelected = selection == item
+                let selected = selection == item
                 Button {
-                    guard selection != item else { return }
-                    withAnimation(reduceMotion ? nil : FGMotion.tabSlide) {
-                        selection = item
-                    }
+                    if !selected { selection = item }
                 } label: {
                     Text(title(item))
-                        .font(.system(size: compact ? 11.5 : 12.5, weight: isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? FGTheme.brand : FGTheme.inkSecondary)
+                        .font(.system(size: compact ? 13 : 14, weight: selected ? .bold : .medium))
+                        .foregroundStyle(selected ? FGTheme.onBrand : FGTheme.inkSecondary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .padding(.horizontal, compact ? 10 : 12)
-                        .padding(.vertical, compact ? 5.5 : 7.5)
+                        .minimumScaleFactor(0.85)
+                        .padding(.horizontal, compact ? 9 : 8)
+                        .padding(.vertical, compact ? 6 : 8)
                         .frame(maxWidth: fullWidth ? .infinity : nil)
-                        .background {
-                            if isSelected {
-                                activeIndicator(useLiquidGlass: useLiquidGlass)
-                            }
-                        }
+                        .background(Capsule().fill(selected ? FGTheme.brand : Color.clear))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-    }
-
-    @ViewBuilder
-    private func activeIndicator(useLiquidGlass: Bool) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *), useLiquidGlass {
-            Capsule()
-                .fill(Color.clear)
-                .glassEffect(.regular.tint(FGTheme.brand.opacity(scheme == .dark ? 0.14 : 0.06)).interactive(), in: Capsule())
-                .glassEffectID("segment-liquid-pill", in: indicatorNamespace)
-        } else {
-            fallbackIndicator
-        }
-        #else
-        fallbackIndicator
-        #endif
-    }
-
-    private var fallbackIndicator: some View {
-        Capsule()
-            .fill(opaque ? FGTheme.surface : FGTheme.pillActiveFill)
-            .overlay(
-                Capsule().strokeBorder(
-                    scheme == .dark ? FGTheme.cardTopHighlight.opacity(0.55) : FGTheme.hairline,
-                    lineWidth: 0.5
-                )
-            )
-            .matchedGeometryEffect(id: "segment-pill", in: indicatorNamespace)
+        .padding(3)
+        .background(Capsule().fill(FGTheme.recessFill))
+        .overlay(Capsule().strokeBorder(FGTheme.hairline, lineWidth: 0.5))
+        .transaction { $0.animation = nil }
     }
 }
 
-/// 轻巧液态玻璃胶囊标签（iOS 26/27 原生 .glassEffect(.regular.interactive(), in: .capsule)）。
+/// 选中项使用实色底，未选中项沿用玻璃材质。
 struct FGGlassPillLabel: View {
     let text: String
     var icon: String? = nil
     var active: Bool = false
     var compact: Bool = false
-
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let label = HStack(spacing: 5) {
@@ -560,46 +504,19 @@ struct FGGlassPillLabel: View {
                     .font(.system(size: compact ? 11 : 12, weight: .semibold))
             }
             Text(text)
-                .font(.system(size: compact ? 12 : 12.5, weight: active ? .semibold : .medium))
-                .tracking(0.15)
+                .font(.system(size: compact ? 12 : 13, weight: active ? .bold : .medium))
                 .lineLimit(1)
         }
-        .foregroundStyle(active ? FGTheme.brand : FGTheme.inkSecondary)
         .padding(.horizontal, compact ? 11 : 14)
         .padding(.vertical, compact ? 5.5 : 7.5)
 
-        if opaque {
-            label
-                .background(Capsule().fill(active ? FGTheme.surfaceSubtle : FGTheme.surface))
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(active ? 0.45 : 0.25), lineWidth: 0.6))
+        if active {
+            label.foregroundStyle(FGTheme.onBrand)
+                .background(Capsule().fill(FGTheme.brand))
         } else {
-            #if compiler(>=6.2)
-            if #available(iOS 26, *) {
-                label
-                    .glassEffect(
-                        active
-                            ? .regular.tint(FGTheme.brand.opacity(scheme == .dark ? 0.20 : 0.10)).interactive()
-                            : .regular.interactive(),
-                        in: Capsule()
-                    )
-            } else {
-                fallbackPill(label)
-            }
-            #else
-            fallbackPill(label)
-            #endif
+            label.foregroundStyle(FGTheme.inkSecondary)
+                .fgLiquidGlass(in: Capsule())
         }
-    }
-
-    private func fallbackPill<V: View>(_ label: V) -> some View {
-        label
-            .background {
-                Capsule().fill(.ultraThinMaterial)
-                Capsule().fill(active ? FGTheme.pillActiveFill : FGTheme.pillFill)
-            }
-            .overlay(
-                Capsule().strokeBorder(active ? FGTheme.cardTopHighlight : FGTheme.cardMidHighlight, lineWidth: 0.65)
-            )
     }
 }
 

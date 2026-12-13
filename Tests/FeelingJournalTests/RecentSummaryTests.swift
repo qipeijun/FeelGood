@@ -102,7 +102,7 @@ struct RecentSummaryTests {
         ]
         let mixed = summary(HealthReview(sleep: sleep, readings: readings), now: now)
         #expect(mixed.evidence.map(\.text) == ["↑ 60分", "↓ 3 ms", "↑ 10%"])
-        #expect(mixed.headline == "本月睡得更久，HRV 降低，日均步数更多")
+        #expect(mixed.headline == "本月睡得更久，心跳节奏起伏更小，日均步数更多")
         let removed = summary(HealthReview(sleep: [sleep[1]], readings: readings.filter { $0.date >= current }), now: now)
         #expect(removed.headline == "记录还不够，暂时无法比较")
         #expect(removed.evidence.allSatisfy { $0.comparison.previous.difference == nil })

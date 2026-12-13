@@ -12,7 +12,7 @@ public extension ComparisonMetric {
         case .weight: "体重"
         case .sleep: "睡眠"
         case .steps: "日均步数"
-        case .hrv: "恢复力 · HRV"
+        case .hrv: "心跳节奏"
         case .restingHeartRate: "静息心率"
         case .goodMood: "好心情占比"
         case .highPressure: "自觉高压"

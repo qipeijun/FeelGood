@@ -514,6 +514,13 @@ public struct CardiacRangeBand: Equatable, Sendable {
     public let median: Double
     public let dayCount: Int
 
+    /// 描述与个人范围的差异，不把单次读数解释为恢复好坏。
+    public func heartbeatSummary(for value: Double) -> String {
+        if value > upper { return "比平时起伏大" }
+        if value < lower { return "比平时起伏小" }
+        return "和平时差不多"
+    }
+
     public static func build(
         metric: HealthMetric,
         endingOn date: Date,

@@ -380,7 +380,7 @@ struct DayTimelineView: View {
                         }
                         if let hrv {
                             Rectangle().fill(FGTheme.hairline).frame(height: 0.5).padding(.vertical, 2)
-                            Text("恢复力 HRV · \(hrv.date.formatted(.dateTime.hour().minute())) · \(hrv.source)")
+                            Text("心跳节奏（HRV）· \(hrv.date.formatted(.dateTime.hour().minute())) · \(hrv.source)")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(FGTheme.brand)
                             Text("个人区间只描述过去的读数，偏离区间不能单独判断危险或压力高低。")
@@ -822,7 +822,7 @@ struct DayTimelineView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
                             Text(row.samples.contains { $0.metric == .pulse }
-                                 ? "心率 · \(evidence.pulseValueText)" : "恢复力 · \(evidence.hrvValueText)")
+                                 ? "心率 · \(evidence.pulseValueText)" : "心跳节奏 · \(evidence.hrvValueText)")
                                 .font(.system(size: 14.5, weight: .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(FGTheme.brand)

@@ -6,6 +6,7 @@ public struct ReviewAnalysis: Sendable {
     public let index: PeriodComparisonIndex
     public let recent: RecentSummary
     public let homeHealth: HomeHealth
+    public let todayHeartbeat: String?
     public let home: Comparisons
     public let trendDate: Date
     public let trend: [ComparisonPeriod: Comparisons]
@@ -54,6 +55,7 @@ public struct ReviewAnalysis: Sendable {
         let daily = HealthDayIndex(health: health, calendar: calendar)
         narrative = HealthNarrative(index: source, daily: daily, sleep: sleep, entries: entries,
                                     reportDate: reportDate, assessments: assessments)
+        todayHeartbeat = narrative.day(now).heartbeatSummary
         let review = WeeklyPressureReview(containing: reportDate, calendar: calendar, entries: entries) {
             sleep.day($0, calendar: calendar).mainDuration
         }

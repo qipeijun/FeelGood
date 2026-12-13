@@ -57,8 +57,8 @@ public struct RecentSummary: Equatable, Sendable {
         evidence = [
             Evidence(sleep, title: "睡眠", value: sleep.previous.difference.map { $0 / 60 },
                      unit: "分", more: "睡得更久", less: "睡得更短"),
-            Evidence(hrv, title: "恢复力", value: hrv.previous.difference,
-                     unit: " ms", more: "HRV 升高", less: "HRV 降低"),
+            Evidence(hrv, title: "心跳节奏", value: hrv.previous.difference,
+                     unit: " ms", more: "心跳节奏起伏更大", less: "心跳节奏起伏更小"),
             Evidence(steps, title: "步数", value: steps.previous.percent,
                      unit: "%", more: "日均步数更多", less: "日均步数更少")
         ]

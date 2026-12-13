@@ -13,6 +13,12 @@ public struct HealthNarrative: Sendable {
         public let steps: Double?
         public let workouts: [WorkoutReading]
 
+        /// 只对照当天最后一次测量与同来源、相近时段的历史记录。
+        public var heartbeatSummary: String? {
+            guard let latest = readings.last(where: { $0.metric == .hrv }) else { return nil }
+            return hrvReference?.heartbeatSummary(for: latest.value) ?? "还不能比较"
+        }
+
         public var explanation: [String] {
             func feeling(_ kind: FeelingKind) -> String {
                 guard let entry = entries.last(where: { $0.feeling.descriptor.kind == kind }) else {
@@ -21,10 +27,10 @@ public struct HealthNarrative: Sendable {
                 return "\(kind.title)\(entry.feeling.descriptor.title)" + (entry.note.isEmpty ? "" : "：「\(entry.note)」")
             }
             let cardiac = pulse.map { "心率 \($0.lowerBound.formatted()) 至 \($0.upperBound.formatted()) 次/分" } ?? "缺少心率记录"
-            let hrv = readings.last { $0.metric == .hrv }.map { "HRV \($0.value.formatted()) ms" } ?? "没有 HRV 读数"
+            let hrv = readings.last { $0.metric == .hrv }.map { "心跳节奏（HRV）\($0.value.formatted()) ms" } ?? "没有心跳节奏记录"
             let reference = hrvReference.map {
                 "此前 28 天有 \($0.dayCount) 个同来源相近时段的有效日，个人参考区间 \($0.lower.formatted()) 至 \($0.upper.formatted()) ms"
-            } ?? "还没有可比较的 HRV 个人区间"
+            } ?? "还没有足够的记录来和平时比较"
             let stress = estimates.isEmpty ? "没有可展示的压力估算，单项读数不能代替情境判断" : "另有 \(estimates.count) 次生理估算"
             let body = [HealthMetric.weight, .bodyFat].map { metric in
                 readings.last { $0.metric == metric }.map { "\(metric.title) \($0.value.formatted()) \(metric.unit)（\($0.source)）" }
@@ -84,9 +90,9 @@ public struct HealthNarrative: Sendable {
         if let last = readings.last(where: { $0.metric == .hrv }),
            let yesterday = calendar.date(byAdding: .day, value: -1, to: start) {
             let hour = calendar.component(.hour, from: last.date)
-            let history = daily.readings(for: .hrv).filter {
-                $0.sourceKey == last.sourceKey && abs(calendar.component(.hour, from: $0.date) - hour) <= 1
-            }
+            let history = (1...28).compactMap { calendar.date(byAdding: .day, value: -$0, to: start) }
+                .flatMap { daily.readings(on: $0, calendar: calendar) }
+                .filter { $0.metric == .hrv && $0.sourceKey == last.sourceKey && abs(calendar.component(.hour, from: $0.date) - hour) <= 1 }
             band = CardiacRangeBand.build(metric: .hrv, endingOn: yesterday, readings: history, calendar: calendar)
         }
         var published: [Date: StressTier] = [:]

@@ -35,7 +35,6 @@ struct InsightsView: View {
     let openQuickLog: () -> Void
 
     @Environment(\.calendar) private var calendar
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sharing = false
     @State private var navTick = 0
     // 切换日报时子视图会销毁，周报与月报各保留一个自然周期的订正基线。
@@ -47,10 +46,6 @@ struct InsightsView: View {
         return cal.dateInterval(of: period.component, for: reportDate)
     }
 
-    private var canStepForward: Bool {
-        guard let interval = periodInterval else { return false }
-        return interval.end <= Date()
-    }
 
     private var canSharePoster: Bool {
         data.analysis.map { calendar.isDate($0.reportDate, inSameDayAs: reportDate) } ?? false
@@ -83,7 +78,7 @@ struct InsightsView: View {
                         deleteMeasurement: deleteMeasurement
                     )
                 } else {
-                    periodNavigator
+                    PeriodNavigator(period: period, date: $reportDate)
 
                     if let snapshot = data.analysis,
                        calendar.isDate(snapshot.reportDate, inSameDayAs: reportDate) {
@@ -118,6 +113,7 @@ struct InsightsView: View {
 
                 ReportRevisionView(metadata: revision)
             }
+            .environment(\.usesStaticScrollCards, true)
             .padding(.horizontal, 16)
             .padding(.top, 4)
             .padding(.bottom, 24)
@@ -152,46 +148,6 @@ struct InsightsView: View {
         .refreshable { await reloadHealth() }
     }
 
-    private var periodNavigator: some View {
-        HStack {
-            Button { stepPeriod(by: -1) } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(FGTheme.inkSecondary)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(FGTheme.pillFill))
-                    .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(FGPressButtonStyle(scale: 0.92))
-            .accessibilityLabel("上一周期")
-
-            Spacer()
-
-            Text(periodTitle)
-                .font(.system(size: 14.5, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(FGTheme.brand)
-
-            Spacer()
-
-            Button { stepPeriod(by: 1) } label: {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(FGTheme.inkSecondary)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(FGTheme.pillFill))
-                    .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(FGPressButtonStyle(scale: 0.92))
-            .disabled(!canStepForward)
-            .opacity(canStepForward ? 1 : 0.32)
-            .accessibilityLabel("下一周期")
-        }
-    }
 
     private var specialTopicsSection: some View {
         let cal = CalibrationPresentation.build(calibration: stressJournal.calibration, now: Date(), calendar: calendar)
@@ -250,26 +206,61 @@ struct InsightsView: View {
         }
     }
 
-    private var periodTitle: String {
-        switch period {
-        case .day:
-            return reportDate.formatted(.dateTime.year().month().day().weekday())
-        case .week:
-            guard let first = periodInterval?.start,
-                  let last = calendar.date(byAdding: .day, value: 6, to: first) else { return "本周" }
-            return "\(first.formatted(.dateTime.month().day())) – \(last.formatted(.dateTime.month().day()))"
-        case .month:
-            return reportDate.formatted(.dateTime.year().month())
-        case .year:
-            return reportDate.formatted(.dateTime.year())
+}
+
+struct PeriodNavigator: View {
+    let period: InsightPeriod
+    @Binding var date: Date
+    @Environment(\.calendar) private var calendar
+
+    var body: some View {
+        if let page = CalendarPeriodPage(component: period.component, date: date, now: Date(), calendar: calendar) {
+            HStack(spacing: 4) {
+                arrow("chevron.left", label: "上一周期", target: page.previous)
+                Text(title(page.interval))
+                    .font(.system(size: 14, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(FGTheme.brand)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+                    .frame(maxWidth: .infinity)
+                arrow("chevron.right", label: "下一周期", target: page.next)
+            }
+            .sensoryFeedback(.selection, trigger: date)
         }
     }
 
-    private func stepPeriod(by delta: Int) {
-        guard let next = calendar.date(byAdding: period.component, value: delta, to: reportDate) else { return }
-        navTick += 1
-        withAnimation(reduceMotion ? nil : FGMotion.standard) {
-            reportDate = min(next, Date())
+    private func arrow(_ icon: String, label: String, target: Date?) -> some View {
+        Button {
+            if let target { date = target }
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(FGTheme.brand)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(FGTheme.pillFill))
+                .overlay(Circle().strokeBorder(FGTheme.cardMidHighlight, lineWidth: 0.6))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(FGPressButtonStyle(scale: 0.92))
+        .disabled(target == nil)
+        .opacity(target == nil ? 0.32 : 1)
+        .accessibilityLabel(label)
+    }
+
+    private func title(_ interval: DateInterval) -> String {
+        let first = interval.start
+        switch period {
+        case .day: return first.formatted(.dateTime.year().month().day())
+        case .week:
+            let last = interval.end.addingTimeInterval(-1)
+            let format: Date.FormatStyle = calendar.isDate(first, equalTo: last, toGranularity: .year)
+                ? .dateTime.month(.twoDigits).day(.twoDigits)
+                : .dateTime.year().month(.twoDigits).day(.twoDigits)
+            return "\(first.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits))) 至 \(last.formatted(format))"
+        case .month: return first.formatted(.dateTime.year().month())
+        case .year: return first.formatted(.dateTime.year())
         }
     }
 }
