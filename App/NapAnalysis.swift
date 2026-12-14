@@ -25,7 +25,11 @@ struct NapAnalysis: View {
             }
             if failed { Text("操作失败，请重试") }
             ForEach(sleep.automaticNaps, id: \.self) { interval in
-                NapDetail(interval: interval, source: "自动记录", data: data)
+                let samples = sleep.samples.filter { $0.start < interval.end && $0.end > interval.start && $0.phase != .inBed && $0.phase != .awake }
+                if let first = samples.first {
+                    let source = samples.contains { $0.source == "本人修正" } ? "含本人修正" : "自动记录"
+                    NapDetail(id: first.id, interval: interval, source: source, data: data)
+                }
             }
             ForEach(sleep.naps) { nap in
                 let span = DateInterval(start: nap.start, end: nap.end)
@@ -46,7 +50,7 @@ struct NapAnalysis: View {
                         }
                     }
                 } else {
-                    NapDetail(interval: span, source: nap.source, data: data).id(span)
+                    NapDetail(id: nap.id, interval: span, source: nap.source, data: data).id(span)
                     HStack {
                         Button("改时") { editing = nap }
                         let candidate = data.health.sleep.contains { $0.id == nap.id && $0.phase == .inBed }
@@ -54,6 +58,13 @@ struct NapAnalysis: View {
                             perform { try data.deleteNap(nap.id, calendar: calendar) }
                         }
                     }
+                }
+            }
+            ForEach(data.health.sleep.filter { sample in
+                data.preferences.edits.dismissed.contains(sample.id) && calendar.isDate(sample.end, inSameDayAs: date)
+            }) { sample in
+                Button("恢复待确认 · " + sample.start.sleepTime + " – " + sample.end.sleepTime) {
+                    perform { try data.updateSleep(calendar: calendar) { $0.edits.dismissed.remove(sample.id) } }
                 }
             }
             if let next = calendar.date(byAdding: .day, value: 1, to: date),
@@ -70,6 +81,7 @@ struct NapAnalysis: View {
 }
 
 private struct NapDetail: View {
+    let id: UUID
     let interval: DateInterval
     let source: String
     let data: ReviewData
@@ -108,10 +120,10 @@ private struct NapDetail: View {
         "\(reading.date.sleepTime) · \(reading.metric.title) \(Int(reading.value.rounded())) \(reading.metric.unit)"
     }
 
-    private func energy(_ title: String, _ key: WritableKeyPath<SleepPreferences, [DateInterval: WakingFeeling]>) -> some View {
-        Picker(title, selection: Binding(get: { data.preferences[keyPath: key][interval] }, set: { value in
+    private func energy(_ title: String, _ key: WritableKeyPath<SleepPreferences, [UUID: WakingFeeling]>) -> some View {
+        Picker(title, selection: Binding(get: { data.preferences[keyPath: key][id] }, set: { value in
             do {
-                try data.updateSleep(calendar: calendar) { $0[keyPath: key][interval] = value }
+                try data.updateSleep(calendar: calendar) { $0[keyPath: key][id] = value }
                 failed = false
             } catch { failed = true }
         })) {

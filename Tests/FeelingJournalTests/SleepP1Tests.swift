@@ -148,4 +148,46 @@ struct SleepP1Tests {
         schedule.plans[t(-1440 * 6)] = .init()
         #expect(lines(.change, .fortnight).isEmpty)
     }
+
+    @Test func disjointAdjustmentRejectedAndCalendarUsesWakeDay() throws {
+        var edits = SleepEdits()
+        let original = DateInterval(start: t(-60), end: t(300))
+        #expect(throws: SleepEdits.Invalid.self) {
+            try edits.add(.adjust, start: t(600), end: t(700), original: original)
+        }
+        try edits.add(.awake, start: t(-45), end: t(-30))
+        let review = SleepReview(samples: [row(-60, 300)], naps: [], calendar: calendar, edits: edits)
+        #expect(review.editedDays == [t(0)])
+    }
+
+    @Test func groupedTrendRetainsMissingAndDrilldown() throws {
+        let rows = SleepTrend(index: SleepReview(samples: [row(-60, 300), row(1380, 1860)], naps: [], calendar: calendar),
+                              schedule: .init(), ending: t(1440), period: .year, calendar: calendar).days
+        let groups = SleepTrend.buckets(rows, period: .year, calendar: calendar) { $0.night?.duration }
+        #expect(groups.count == 1)
+        #expect(groups.first?.mean == 25200)
+        #expect(groups.first?.trace == t(1440))
+        #expect(groups.first?.values.count == 2)
+    }
+
+    @Test func diskRestoreReconcilesHomeAndReport() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = LocalFile<SleepEdits>(folder.appending(path: "edits.json"), protected: true)
+        var edits = SleepEdits()
+        try edits.add(.awake, start: t(-5), end: t(5))
+        try file.save(edits)
+        let raw = [row(-30, 30)]
+        for expected in [3000.0, 3600.0] {
+            var loaded = try #require(try file.load())
+            let health = HealthReview(sleep: raw, sleepEdits: loaded)
+            let analysis = ReviewAnalysis(health: health, naps: [], entries: [], calendar: calendar,
+                                          now: t(720), trendDate: t(0), reportDate: t(0))
+            #expect(analysis.recent.lastNight?.duration == expected)
+            #expect(analysis.homeHealth.days.first { $0.id == t(0) }?.night == expected)
+            #expect(analysis.index.value(.sleep, on: t(0)) == expected)
+            loaded.items.removeAll()
+            try file.save(loaded)
+        }
+    }
 }

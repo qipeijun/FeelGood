@@ -73,6 +73,7 @@ public struct SleepDay: Codable, Equatable, Sendable {
 }
 
 public struct SleepReview: Sendable {
+    public let editedDays: Set<Date>
     public let resolutions: [SleepResolution]
     private let samples: [AttributedSample]
     private let sessions: [[DateInterval]]
@@ -89,6 +90,14 @@ public struct SleepReview: Sendable {
         sleepingIntervals = intervals
         sessions = Self.episodes(intervals, calendar: calendar, edits: edits)
         self.samples = Self.attribute(resolved + valid.filter { $0.phase == .inBed }, to: sessions)
+        let bounds = sessions.compactMap { group -> DateInterval? in
+            guard let start = group.first?.start, let end = group.last?.end else { return nil }
+            return DateInterval(start: start, end: end)
+        }
+        editedDays = Set(edits.items.map { edit in
+            let match = bounds.last { $0.start < edit.bounds.end && $0.end > edit.bounds.start }
+            return calendar.startOfDay(for: match?.end ?? edit.interval.end)
+        })
         let loggedIDs = Set(naps.map(\.id))
         let candidates = valid.filter { sample in
             sample.phase == .inBed && !loggedIDs.contains(sample.id) && !edits.dismissed.contains(sample.id) &&

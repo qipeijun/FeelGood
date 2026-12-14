@@ -11,6 +11,7 @@ struct SleepCorrection: View {
     @State private var action = SleepEdits.Action.awake
     @State private var message = ""
     @State private var preview: String?
+    @State private var dirty = false
 
     init(date: Date, data: ReviewData, selected: DateInterval?) {
         self.date = date
@@ -29,12 +30,30 @@ struct SleepCorrection: View {
     private func save(_ change: (inout SleepEdits) throws -> Void) {
         do {
             let before = sleep.mainDuration
+            let count = edits.items.count
             try data.updateSleep(calendar: calendar) { try change(&$0.edits) }
+            if data.preferences.edits.items.count > count { dirty = false }
             message = "已保存 · 主睡 " + DurationFormat.text(before) + " → " + DurationFormat.text(sleep.mainDuration)
         } catch { message = "修正未保存，请检查时间并重试" }
     }
 
     var body: some View {
+        FGSheetContainer(title: "修正本晚记录", preventDismiss: dirty) {
+            fields
+        } footer: {
+            FGSheetPrimaryButton(title: "保存修正", isDisabled: preview == nil) {
+                let original = sleep.mainInterval
+                save {
+                    try $0.add(action, start: start, end: end, original: original)
+                }
+            }
+        }
+        .onChange(of: start) { dirty = true }
+        .onChange(of: end) { dirty = true }
+        .onChange(of: action) { dirty = true }
+    }
+
+    private var fields: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label("仅保存在本机，不改写苹果健康", systemImage: "lock")
             Picker("操作", selection: $action) {
@@ -47,10 +66,6 @@ struct SleepCorrection: View {
             DatePicker("结束", selection: $end, in: ...Date())
             if let preview { Text(preview).monospacedDigit() }
             else { Text("请选择有效时段，最长 24 小时。调整起止需要原有主睡眠。").font(.caption) }
-            Button("保存修正") {
-                let original = sleep.mainInterval
-                save { try $0.add(action, start: start, end: end, original: original) }
-            }.disabled(preview == nil)
             if !message.isEmpty { Text(message).font(.caption) }
             Divider()
             Picker("全部日期首选来源", selection: Binding(get: { edits.preferredSource }, set: { value in
@@ -93,6 +108,23 @@ struct SleepGoals: View {
     private var schedule: SleepSchedule { data.preferences.schedule }
 
     var body: some View {
+        let dirty = plan != schedule.plan(date) || exception != schedule.exceptions[date]
+        FGSheetContainer(title: "睡眠目标与日程", preventDismiss: dirty) {
+            fields
+        } footer: {
+            FGSheetPrimaryButton(title: "保存日程") {
+                do {
+                    try data.updateSleep(calendar: calendar) { value in
+                        if plan != value.schedule.plan(date) { value.schedule.plans[date] = plan }
+                        value.schedule.exceptions[date] = exception
+                    }
+                    message = "已保存"
+                } catch { message = "保存失败，请重试" }
+            }
+        }
+    }
+
+    private var fields: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(date.sleepDate + " 起生效，至下一次目标调整").font(.headline)
             Text("按起床日选择工作日，其余为休息日。每项目标都可以关闭。").font(.caption)
@@ -110,18 +142,15 @@ struct SleepGoals: View {
                 Text("工作日").tag(Optional(true))
                 Text("休息日").tag(Optional(false))
             }
-            Button("保存日程") {
-                do {
-                    try data.updateSleep(calendar: calendar) { value in
-                        if plan != value.schedule.plan(date) { value.schedule.plans[date] = plan }
-                        value.schedule.exceptions[date] = exception
-                    }
-                    message = "已保存"
-                } catch { message = "保存失败，请重试" }
-            }
             if !message.isEmpty { Text(message) }
             Divider()
             Text("已保存目标 · 夜间缺口").font(.headline)
+            let today = schedule.goal(date, calendar: calendar)
+            let origin = schedule.isWork(date, calendar: calendar) ? "工作日" : "休息日"
+            Text((schedule.exceptions[date] == nil ? "常规" : "调休") + origin + " · " + duration(today))
+            if today.duration != nil, data.sleep(on: date, calendar: calendar).night?.gaps.isEmpty != true {
+                Text("当晚记录不全，暂不计算缺口。").font(.caption)
+            }
             ForEach([SleepPeriod.week7, .fortnight, .month28], id: \.self) { period in
                 let report = SleepTrend(index: data.sleepIndex, schedule: schedule, ending: date, period: period, calendar: calendar)
                 let count = report.days.compactMap(\.gap).count
@@ -129,6 +158,21 @@ struct SleepGoals: View {
                                value: count == 0 ? "暂无可比记录" : "\(DurationFormat.text(report.shortfall)) · 连续不足 \(report.streak) 晚")
             }
             Text("仅累计有目标、记录完整的主睡眠差额。午睡单列，无需照数补睡。").font(.caption)
+            let month = SleepTrend(index: data.sleepIndex, schedule: schedule, ending: date, period: .month28, calendar: calendar)
+            ForEach([true, false], id: \.self) { work in
+                let days = month.days.filter { $0.work == work }
+                let valid = days.compactMap(\.night).filter { $0.gaps.isEmpty }
+                let gaps = days.compactMap(\.gap)
+                let label = work ? "工作日" : "休息日"
+                if !gaps.isEmpty {
+                    LabeledContent(label + " · 近 28 天有效 \(gaps.count) 晚",
+                                   value: "平均缺口 " + DurationFormat.text(gaps.reduce(0,+) / Double(gaps.count)))
+                }
+                if valid.count >= 7 {
+                    let typical = valid.map(\.duration).sorted()[valid.count / 2]
+                    Text(label + "近 28 天有 \(valid.count) 晚完整记录，调整时长时可参考中间值 " + DurationFormat.text(typical) + "。").font(.caption)
+                }
+            }
             ForEach(schedule.plans.keys.sorted(by: >), id: \.self) { day in
                 let saved = schedule.plan(day)
                 Text(day.formatted(date: .numeric, time: .omitted) + " 起 · 工作日 " + duration(saved.work) + " / 休息日 " + duration(saved.rest)).font(.caption)

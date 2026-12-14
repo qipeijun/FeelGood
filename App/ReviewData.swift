@@ -7,8 +7,8 @@ import FeelingJournal
 struct SleepPreferences: Codable, Equatable, Sendable {
     var edits = SleepEdits()
     var schedule = SleepSchedule()
-    var beforeNap: [DateInterval: WakingFeeling] = [:]
-    var afterNap: [DateInterval: WakingFeeling] = [:]
+    var beforeNap: [UUID: WakingFeeling] = [:]
+    var afterNap: [UUID: WakingFeeling] = [:]
 }
 
 /// 内存索引 + 本机加密快照缓存层（ADR-0001）：冷启动秒出上次状态、后台静默更新，避免主线程重算与页面跳动。

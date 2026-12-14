@@ -219,7 +219,7 @@ final class HealthKitImport: @unchecked Sendable {
                 guard let q = row as? HKQuantitySample,
                       q.metadata?[HKMetadataKeyWasUserEntered] as? Bool != true else { return nil }
                 return SleepVitalPoint(id: q.uuid, date: q.startDate,
-                                       value: metric.displayValue(q.quantity.doubleValue(for: unit)), source: q.reviewSourceKey)
+                                       value: metric.displayValue(q.quantity.doubleValue(for: unit)), source: q.reviewSourceKey, sourceName: q.reviewSource)
             })
         }
     }

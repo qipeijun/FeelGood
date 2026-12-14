@@ -20,12 +20,14 @@ public struct SleepVitalPoint: Identifiable, Sendable {
     public let date: Date
     public let value: Double
     public let source: String
+    public let sourceName: String
 
-    public init(id: UUID, date: Date, value: Double, source: String) {
+    public init(id: UUID, date: Date, value: Double, source: String, sourceName: String? = nil) {
         self.id = id
         self.date = date
         self.value = value
         self.source = source
+        self.sourceName = sourceName ?? source
     }
 }
 

@@ -45,7 +45,7 @@ struct VitalSummary: View {
                 }
                 DisclosureGroup("\(stats.count) 次实测 · 未采样时段不连线") {
                     ForEach(series.samples(in: night.interval)) { point in
-                        LabeledContent(point.date.sleepTime, value: decimal(point.value) + series.metric.unit)
+                        LabeledContent(point.date.sleepTime + " · " + point.sourceName, value: decimal(point.value) + series.metric.unit)
                     }
                 }
             } else { Text("当晚暂无可读测量，可检查苹果健康中的记录及权限。") }
@@ -61,6 +61,7 @@ struct SleepTrendsView: View {
     @State private var period = SleepPeriod.month28
     @State private var filter: Bool?
     @State private var metric = Metric.sleep
+    @ScaledMetric private var slotHeight = 68.0
     @State private var rows = [SleepTrend.Day]()
     @State private var baseline = [SleepTrend.Day]()
     @State private var feelings = [Date: WakingFeeling]()
@@ -79,7 +80,7 @@ struct SleepTrendsView: View {
             switch self {
             case .stages: [.sleep, .deep, .core, .rem, .awake, .longest, .nap]
             case .measurements: [.heart, .hrv, .respiration, .oxygen, .temperature]
-            case .schedule: [.gap, .shift, .onset, .wake, .morning]
+            case .schedule: [.gap, .shift, .bedtime, .rise, .onset, .wake, .morning]
             }
         }
     }
@@ -99,16 +100,26 @@ struct SleepTrendsView: View {
         case temperature = "手腕温度" // 腕温实测均值
         case gap = "目标缺口" // 主睡眠相对目标缺少的时长
         case shift = "作息波动" // 相邻入睡和起床时间变动较大值
+        case bedtime = "实际入睡" // 当地中午切开跨午夜时刻
+        case rise = "实际起床" // 相对当地零点的时间
         case onset = "入睡偏移" // 相对入睡目标，正为晚
         case wake = "起床偏移" // 相对起床目标，正为晚
         case morning = "晨起感受" // 本人回答，保留原标签
 
-        var vital: SleepVital? { SleepVital(rawValue: rawValue) }
+        var vital: SleepVital? {
+            switch self {
+            case .respiration: .respiration
+            case .oxygen: .oxygen
+            case .temperature: .temperature
+            default: nil
+            }
+        }
 
         var hint: String {
             switch self {
             case .gap: "按当天目标计算，午睡不抵消。没有目标或记录不全的夜晚不参与。"
             case .shift: "相邻两晚入睡、起床时间变化中较大的一个。记录断开时不跨天比较。"
+            case .bedtime, .rise: "按当地时刻比较，入睡时间以中午为分界，跨午夜连续统计。"
             case .onset, .wake: "与当天目标比较，正值为晚，负值为早。"
             case .heart, .hrv: "按夜统计实测均值。HRV 使用 SDNN，稀疏采样不能代表整晚变化。"
             case .temperature: "腕温只反映测量时的皮肤温度。个人偏移见单晚记录。"
@@ -128,6 +139,8 @@ struct SleepTrendsView: View {
         case .longest: return row.night?.longestSleep.duration
         case .gap: return row.gap
         case .shift: return row.shift.map(Double.init)
+        case .bedtime: return row.sleep.mainInterval.map { Double(SleepSchedule.clockDifference(SleepSchedule.minute($0.start, calendar), 0)) }
+        case .rise: return row.sleep.mainInterval.map { Double(SleepSchedule.minute($0.end, calendar)) }
         case .onset: return row.onsetOffset.map(Double.init)
         case .wake: return row.wakeOffset.map(Double.init)
         case .morning: return feelings[row.id] == nil ? nil : 1
@@ -143,6 +156,9 @@ struct SleepTrendsView: View {
         if let vital = metric.vital { return decimal(number) + " " + vital.unit }
         switch metric {
         case .heart, .hrv: return decimal(number) + (metric == .heart ? " 次/分" : " ms")
+        case .bedtime, .rise:
+            let minute = (Int(number.rounded()) + 1440) % 1440
+            return String(format: "%02d:%02d", minute / 60, minute % 60)
         case .shift, .onset, .wake: return "\(Int(number.rounded())) 分"
         case .morning: return "\(Int(number)) 晚"
         default: return DurationFormat.text(number)
@@ -184,9 +200,10 @@ struct SleepTrendsView: View {
     @ViewBuilder private var chart: some View {
         let days = visible
         let numbers = days.compactMap(value)
-        let chosen = days.first { $0.id == selected } ?? days.last
+        let buckets = SleepTrend.buckets(days, period: period, calendar: calendar, value: value)
+        let bucket = buckets.first { $0.id == selected }
         Text("截至 \(date.sleepDate) · 有效 \(numbers.count) / \(days.count) 晚").font(.caption)
-        if group == .schedule, let chosen { target(chosen) }
+
         if numbers.isEmpty {
             Text(metric.vital == nil ? "该范围暂无可用记录" : "暂无可读实测，请核对苹果健康记录和权限")
         } else {
@@ -200,17 +217,36 @@ struct SleepTrendsView: View {
                 Text(metric == .gap ? "累计 " + formatted(sum) : "平均 " + formatted(sum / Double(numbers.count))).font(.headline)
                 comparison
             }
-            if let chosen {
-                NavigationLink { SleepDetailView(date: chosen.id, data: data) } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                if let bucket, let day = days.first(where: { $0.id == bucket.trace }) {
                     HStack {
-                        Text(chosen.id.sleepDate)
-                        Text(description(chosen))
+                        NavigationLink { SleepDetailView(date: day.id, data: data) } label: {
+                            Text(day.id.sleepDate + " · " + description(day) + " · 看当晚 ›")
+                        }
                         Spacer()
-                        Text("看当晚 ›")
+                        Button { selected = nil } label: { Image(systemName: "xmark.circle") }.accessibilityLabel("清除选点")
                     }
-                }.font(.subheadline)
-                bars(days, selected: chosen.id, values: numbers)
-
+                    if period == .quarter90 || period == .quarter || period == .year {
+                        let unit = period == .year ? "月" : "周"
+                        if let mean = bucket.mean, let low = bucket.values.min(), let high = bucket.values.max() {
+                            Text(metric == .morning ? "本\(unit)回答 \(bucket.values.count) 晚" :
+                                 "\(unit)均 \(formatted(mean)) · \(formatted(low))–\(formatted(high)) · \(bucket.values.count) 晚")
+                        }
+                    }
+                    if group == .schedule { target(day) }
+                } else {
+                    Text("轻点或横拖查看" + (period == .year ? "每月" : period == .quarter90 || period == .quarter ? "每周" : "单晚") + "记录")
+                }
+            }.font(.caption).frame(height: group == .schedule ? slotHeight * 1.8 : slotHeight, alignment: .topLeading)
+            bars(buckets, values: numbers)
+            if period == .quarter || period == .year || period == .quarter90 {
+                DisclosureGroup("逐晚查看") {
+                    ForEach(days.reversed()) { day in
+                        NavigationLink { SleepDetailView(date: day.id, data: data) } label: {
+                            LabeledContent(day.id.sleepDate, value: description(day))
+                        }
+                    }
+                }
             }
         }
     }
@@ -221,17 +257,17 @@ struct SleepTrendsView: View {
         return value(row).map(formatted) ?? "缺测"
     }
 
-    private func bars(_ days: [SleepTrend.Day], selected: Date, values: [Double]) -> some View {
+    private func bars(_ days: [SleepTrend.Bucket], values: [Double]) -> some View {
         let low = min(0, values.min() ?? 0)
         let high = max(0, values.max() ?? 0)
         let scale = 76 / max(high - low, 0.01)
         return HStack(alignment: .top, spacing: days.count > 90 ? 0 : 1) {
             ForEach(days) { row in
-                let n = value(row)
+                let n = row.mean
                 Capsule().fill(row.id == selected ? FGTheme.brand : FGTheme.brand.opacity(0.45))
                     .frame(height: n.map { max(2, abs($0) * scale) } ?? 0)
                     .offset(y: (high - max(n ?? 0, 0)) * scale)
-                    .accessibilityLabel(row.id.sleepDate + " " + description(row))
+                    .accessibilityLabel(row.id.sleepDate + " " + (n.map(formatted) ?? "缺测"))
             }
         }
         .frame(height: 80, alignment: .top)

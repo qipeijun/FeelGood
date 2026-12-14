@@ -139,9 +139,14 @@ struct SleepDetailView: View {
         .onChange(of: SleepRequest(day: day, revision: data.revision)) { selectedSpan = nil }
         .task(id: day) { await data.refresh(around: day, calendar: calendar) }
         .sheet(item: $sheet) { panel in
-            FGSheetContainer(title: panel.rawValue) {
-                panelContent(panel)
-            } footer: { EmptyView() }
+            switch panel {
+            case .correction: SleepCorrection(date: day, data: data, selected: selectedSpan)
+            case .goals: SleepGoals(date: day, data: data)
+            default:
+                FGSheetContainer(title: panel.rawValue) {
+                    panelContent(panel)
+                } footer: { EmptyView() }
+            }
         }
     }
 
@@ -227,10 +232,8 @@ struct SleepDetailView: View {
             } else { Text("暂无主睡眠来源") }
         case .naps:
             NapAnalysis(date: day, data: data)
-        case .goals:
-            SleepGoals(date: day, data: data)
-        case .correction:
-            SleepCorrection(date: day, data: data, selected: selectedSpan)
+        case .goals, .correction:
+            EmptyView()
         case .share:
             SleepReportView(date: day, data: data)
 

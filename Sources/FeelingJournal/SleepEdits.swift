@@ -39,7 +39,7 @@ public struct SleepEdits: Codable, Equatable, Sendable {
 
     public mutating func add(_ action: Action, start: Date, end: Date, original: DateInterval? = nil) throws {
         guard start < end, end.timeIntervalSince(start) <= 86400,
-              action != .adjust || original != nil else { throw Invalid() }
+              action != .adjust || original.map({ $0.start < end && $0.end > start }) == true else { throw Invalid() }
         items.append(Edit(id: UUID(), action: action, interval: DateInterval(start: start, end: end),
                           original: action == .adjust ? original : nil))
     }

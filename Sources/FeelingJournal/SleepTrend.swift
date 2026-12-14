@@ -63,7 +63,10 @@ public enum SleepPeriod: String, CaseIterable, Sendable {
         case .fortnight: length = 14
         case .month28: length = 28
         case .quarter90: length = 90
-        case .week: return calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+        case .week:
+            var monday = calendar
+            monday.firstWeekday = 2
+            return monday.dateInterval(of: .weekOfYear, for: date)?.start ?? date
         case .month: return calendar.dateInterval(of: .month, for: date)?.start ?? date
         case .quarter:
             let month = calendar.component(.month, from: date)
@@ -125,5 +128,33 @@ public struct SleepTrend: Sendable {
                             wakeOffset: offset(day.mainInterval?.end, goal.wake), shift: shift, night: night))
         }
         days = rows
+    }
+}
+
+extension SleepTrend {
+    public struct Bucket: Identifiable, Sendable {
+        public let id: Date
+        public let trace: Date
+        public let values: [Double]
+        public var mean: Double? { values.isEmpty ? nil : values.reduce(0,+) / Double(values.count) }
+    }
+
+    /// 与 TrendPlot 使用同一周一分界。缺测仍留槽，选桶后回到最后一个有效起床日。
+    public static func buckets(_ days: [Day], period: SleepPeriod, calendar: Calendar,
+                               value: (Day) -> Double?) -> [Bucket] {
+        var week = calendar
+        week.firstWeekday = 2
+        let grouped = Dictionary(grouping: days) { day in
+            switch period {
+            case .quarter, .quarter90: week.dateInterval(of: .weekOfYear, for: day.id)?.start ?? day.id
+            case .year: week.dateInterval(of: .month, for: day.id)?.start ?? day.id
+            default: day.id
+            }
+        }
+        return grouped.keys.sorted().map { key in
+            let rows = grouped[key] ?? []
+            let trace = rows.last { value($0) != nil } ?? rows.last
+            return Bucket(id: key, trace: trace?.id ?? key, values: rows.compactMap(value))
+        }
     }
 }

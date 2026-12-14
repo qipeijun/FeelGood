@@ -136,7 +136,7 @@ struct SleepNightChart: View {
     private func reading(_ span: DateInterval) -> String {
         if night.gaps.contains(span) { return "缺少睡眠记录，未计入清醒" }
         if let optional {
-            guard let points = series?.samples(in: span), !points.isEmpty else { return "时段内暂无实测" }
+            guard series?.metric == optional, let points = series?.samples(in: span), !points.isEmpty else { return "时段内暂无实测" }
             return points.prefix(2).map { $0.date.sleepTime + " " + $0.value.formatted(.number.precision(.fractionLength(1))) + optional.unit }.joined(separator: " · ")
         }
         guard let readings else { return "正在读取测量" }

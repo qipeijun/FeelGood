@@ -37,7 +37,7 @@ struct SleepCalendar: View {
                     Button { pick(item.date) } label: {
                         VStack(spacing: 1) {
                             Text(item.date.formatted(.dateTime.day()))
-                            let edited = data.preferences.edits.items.contains { calendar.isDate($0.interval.end, inSameDayAs: item.date) }
+                            let edited = data.sleepIndex.editedDays.contains(item.date)
                             Text(mark + (edited ? " •" : "")).font(.caption2)
                         }.frame(minWidth: 32, minHeight: 38)
                             .background(.primary.opacity(calendar.isDate(item.date, inSameDayAs: date) ? 0.12 : 0), in: Circle())

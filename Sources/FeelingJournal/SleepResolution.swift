@@ -32,7 +32,11 @@ public struct SleepResolution: Codable, Equatable, Sendable {
                 active.append(ordered[cursor])
                 cursor += 1
             }
-            if let edit = edits.items.last(where: { $0.covers(start) }) {
+            if let edit = edits.items.last(where: { item in
+                // 延长边界只填空白，不覆盖相邻实测或此前的本人修正。
+                if item.action == .adjust, item.interval.start <= start, start < item.interval.end, !active.isEmpty { return false }
+                return item.covers(start)
+            }) {
                 let keep = edit.action != .ignore && edit.action != .split
                     && edit.interval.start <= start && start < edit.interval.end
                 let manual = SleepSample(id: edit.id, start: edit.interval.start, end: edit.interval.end,
