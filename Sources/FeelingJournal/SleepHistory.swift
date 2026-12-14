@@ -62,6 +62,8 @@ public struct SleepHistory: Sendable {
     public struct Day: Sendable {
         public let date: Date
         public let duration: TimeInterval?
+        public let hasStages: Bool
+        public let hasNap: Bool
     }
 
     private let index: SleepReview
@@ -77,7 +79,10 @@ public struct SleepHistory: Sendable {
               let days = calendar.range(of: .day, in: .month, for: date) else { return [] }
         return days.indices.compactMap { i in
             guard let day = calendar.date(byAdding: .day, value: i - days.lowerBound, to: start) else { return nil }
-            return Day(date: day, duration: index.day(day, calendar: calendar).mainDuration)
+            let sleep = index.day(day, calendar: calendar)
+            return Day(date: day, duration: sleep.mainDuration,
+                       hasStages: sleep.night?.summary.hasDetailedStages == true,
+                       hasNap: sleep.observedNapDuration != nil)
         }
     }
 

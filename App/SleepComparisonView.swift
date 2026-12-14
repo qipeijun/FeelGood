@@ -33,9 +33,7 @@ struct SleepCalendar: View {
                 }
                 ForEach(0..<padding, id: \.self) { _ in Color.clear.frame(height: 1) }
                 ForEach(days, id: \.date) { item in
-                    let record = data.sleep(on: item.date, calendar: calendar)
-                    let mark = record.night.map { $0.summary.hasDetailedStages ? "━" : "┄" }
-                        ?? (record.observedNapDuration != nil ? "○" : "")
+                    let mark = item.duration != nil ? (item.hasStages ? "━" : "┄") : (item.hasNap ? "○" : "")
                     Button { pick(item.date) } label: {
                         VStack(spacing: 1) {
                             Text(item.date.formatted(.dateTime.day()))
@@ -47,7 +45,7 @@ struct SleepCalendar: View {
                 }
             }
             Text("━ 有分期    ┄ 未分期    ○ 仅午睡").font(.caption).foregroundStyle(.secondary)
-            Button("回到昨晚") { pick(Date()) }
+            Button("回到昨晚") { pick(calendar.startOfDay(for: Date())) }
         }
         .task(id: anchor) { await data.refresh(around: anchor, calendar: calendar) }
     }
@@ -64,7 +62,9 @@ struct SleepComparisonView: View {
     @State private var measurements: [Date: NightReadings] = [:]
     @State private var failed = false
 
-    private var other: Date { target ?? calendar.date(byAdding: .day, value: -1, to: date) ?? date }
+    private var other: Date {
+        calendar.startOfDay(for: target ?? calendar.date(byAdding: .day, value: -1, to: date) ?? date)
+    }
     private var request: SleepRequest { SleepRequest(day: mean ? date.addingTimeInterval(1) : other, revision: data.revision) }
 
     var body: some View {
@@ -116,7 +116,10 @@ struct SleepComparisonView: View {
             guard !Task.isCancelled, revision == data.revision else { return }
             if !mean || key == date {
                 do { entries[key] = try data.wakingJournal.entry(on: key) }
-                catch { incomplete = true }
+                catch {
+                    Diagnostics.failure("睡眠对比自评读取失败", batch: UUID(), error: error)
+                    incomplete = true
+                }
             }
             if let reading = await data.nightReadings(on: key, calendar: calendar) {
                 incomplete = incomplete || !reading.failed.isEmpty

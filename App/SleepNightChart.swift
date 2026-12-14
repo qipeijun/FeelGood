@@ -103,9 +103,10 @@ struct SleepNightChart: View {
     let night: SleepNight
     let data: ReviewData
     let date: Date
+    @Binding var selected: DateInterval?
     let showSegments: () -> Void
     @Environment(\.calendar) private var calendar
-    @State private var selected: DateInterval?
+
     @State private var focus: SleepPhase?
     @State private var readings: NightReadings?
     @State private var metric = HealthMetric.heartRate
@@ -135,6 +136,11 @@ struct SleepNightChart: View {
         if readings.failed.contains(metric) { return "读取失败，请下拉重试" }
         let points = readings.points(metric, in: span)
         guard let low = points.map(\.value).min(), let high = points.map(\.value).max() else {
+            if metric == .hrv, let nearby = readings.points(.hrv).min(by: {
+                abs($0.date.timeIntervalSince(span.start)) < abs($1.date.timeIntervalSince(span.start))
+            }) {
+                return "无 HRV 实测 · 相邻参考 \(nearby.date.sleepTime)  \(Int(nearby.value.rounded())) ms"
+            }
             return metric == .hrv ? "该时段无 HRV 实测" : "该时段无心率实测"
         }
         let times = points.prefix(2).map { $0.date.sleepTime }.joined(separator: "、")
@@ -165,6 +171,9 @@ struct SleepNightChart: View {
                 }
             }
             events
+        }
+        .onChange(of: selected) {
+            if let selected, !range.intersects(selected) { center() }
         }
         .task { readings = await data.nightReadings(on: date, calendar: calendar) }
     }
@@ -299,6 +308,10 @@ private struct NightAnalysis: View {
                         Text("睡眠连续性").font(.headline)
                         LabeledContent("最长连续睡眠", value: DurationFormat.text(night.longestSleep.duration))
                         LabeledContent("睡眠中点", value: night.midpoint.sleepTime)
+                        if !night.gaps.isEmpty {
+                            LabeledContent("记录空缺", value: DurationFormat.text(night.gaps.reduce(0) { $0 + $1.duration }))
+                            Text("未计入实睡或清醒，连续睡眠在空缺处中断。").font(.caption)
+                        }
                         if let bed = night.bed {
                             LabeledContent("卧床", value: bed.sleepRange)
                             LabeledContent("卧床时长", value: DurationFormat.text(bed.duration))
@@ -311,6 +324,11 @@ private struct NightAnalysis: View {
                                 let percent = night.share(of: phase).map { " · " + $0.formatted(.percent) } ?? ""
                                 LabeledContent(phase.sleepLabel + percent, value: DurationFormat.text(spans.reduce(0) { $0 + $1.duration }))
                                 Text("\(spans.count) 段 · 最长 \(longest.sleepRange)").font(.caption).foregroundStyle(.secondary)
+                                let firstHalf = DateInterval(start: night.interval.start, end: night.midpoint)
+                                let early = spans.compactMap { $0.intersection(with: firstHalf) }.reduce(0) { $0 + $1.duration }
+                                let late = spans.reduce(0) { $0 + $1.duration } - early
+                                Text("前半夜 \(DurationFormat.text(early)) · 后半夜 \(DurationFormat.text(late))").font(.caption)
+                                if phase == .asleep { Text("已计入睡眠，具体阶段未知。").font(.caption) }
                             }
                         }
                     }

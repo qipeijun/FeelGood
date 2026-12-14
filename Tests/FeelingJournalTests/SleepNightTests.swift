@@ -176,4 +176,17 @@ struct SleepNightTests {
         #expect(result.referenceEntry == .skipped)
         #expect(result.rows[.heart]?.difference == nil)
     }
+
+    @Test func confirmedWatchStagesOutrankAnIsolatedThirdPartyRecord() throws {
+        let watch = SleepSample(id: UUID(), start: time(-60), end: time(360),
+                                phase: .core, source: "表", watchMeasurement: true)
+        let foreign = sample(50, 55, .awake, "应用")
+        let result = day([watch, foreign])
+        #expect(result.mainDuration == 25200)
+        let review = SleepReview(samples: [watch, foreign], naps: [], calendar: calendar)
+        let empty = SleepReview(samples: [], naps: [], calendar: calendar)
+        #expect(empty.changes(from: review, calendar: calendar)[midnight]?.summary.contains("暂无记录") == true)
+        let input = SleepHistory(index: review, calendar: calendar)
+        #expect(input.referenceDates(for: midnight, reference: .date(time(60))) == [midnight])
+    }
 }

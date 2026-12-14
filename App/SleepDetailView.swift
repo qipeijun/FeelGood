@@ -79,6 +79,7 @@ struct SleepDetailView: View {
     let data: ReviewData
     @Environment(\.calendar) private var calendar
     @State private var selected: Date?
+    @State private var selectedSpan: DateInterval?
     @State private var sheet: Panel?
     @State private var failed = false
 
@@ -97,12 +98,12 @@ struct SleepDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 dateBar
+                if let change = data.sleepChanges[day] {
+                    Label(change.summary, systemImage: "arrow.triangle.2.circlepath").font(.caption)
+                }
                 if let night = sleep.night {
                     SleepOverview(night: night, data: data, date: day)
-                    if let change = data.sleepChanges[day] {
-                        Label(change.summary, systemImage: "arrow.triangle.2.circlepath").font(.caption)
-                    }
-                    SleepNightChart(night: night, data: data, date: day) { sheet = .segments }
+                    SleepNightChart(night: night, data: data, date: day, selected: $selectedSpan) { sheet = .segments }
                         .id(SleepRequest(day: day, revision: data.revision))
                 } else {
                     empty
@@ -129,6 +130,7 @@ struct SleepDetailView: View {
             }
         }
         .refreshable { await data.refresh(around: day, calendar: calendar, force: true) }
+        .onChange(of: SleepRequest(day: day, revision: data.revision)) { selectedSpan = nil }
         .task(id: day) { await data.refresh(around: day, calendar: calendar) }
         .sheet(item: $sheet) { panel in
             FGSheetContainer(title: panel.rawValue) {
@@ -180,9 +182,10 @@ struct SleepDetailView: View {
                     Button(data.canRequestHealthAccess ? "检查苹果健康权限" : "重新读取") {
                         Task {
                             if data.canRequestHealthAccess { await data.authorize(calendar: calendar) }
-                            await data.refresh(around: day, calendar: calendar, force: true)
+                            else { await data.refresh(around: day, calendar: calendar, force: true) }
                         }
                     }.disabled(!data.canReadHealth)
+                    if let error = data.authorizationError { Text(error).font(.caption) }
                 }
             }
         }
@@ -194,10 +197,16 @@ struct SleepDetailView: View {
             SleepCalendar(date: day, data: data) { selected = $0; sheet = nil }
         case .segments:
             if let night = sleep.night {
-                ForEach(night.summary.samples) { row in
-                    LabeledContent(row.phase.sleepLabel, value: "\(row.start.sleepTime) – \(row.end.sleepTime) · \(DurationFormat.text(row.end.timeIntervalSince(row.start)))")
+                let rows = night.summary.samples.map { DateInterval(start: $0.start, end: $0.end) }
+                ForEach((rows + night.gaps).sorted(), id: \.self) { span in
+                    let phase = night.summary.samples.first { $0.start == span.start }?.phase.sleepLabel
+                    Button {
+                        selectedSpan = span
+                        sheet = nil
+                    } label: {
+                        LabeledContent(phase ?? "记录空缺", value: span.sleepRange + " · " + DurationFormat.text(span.duration))
+                    }
                 }
-                ForEach(night.gaps, id: \.self) { gap in LabeledContent("记录空缺", value: gap.sleepRange) }
             } else { Text("暂无夜间时段") }
         case .sources:
             if let span = sleep.mainInterval {
@@ -233,6 +242,7 @@ private extension SleepResolution.Reason {
         switch self {
         case .single: "单一来源"
         case .preferred: "优先采用指定来源"
+        case .device: "优先采用手表实测分期"
         case .detailed: "采用具体分期"
         case .duplicate: "重叠只计一次"
         case .unstaged: "分期不一致，仅计睡着"
@@ -317,11 +327,22 @@ private struct MorningCheckIn: View {
                     }.font(.subheadline)
                 }
             }
-            if let errorText { Text(errorText).foregroundStyle(.secondary) }
+            if let errorText {
+                Text(errorText).foregroundStyle(.secondary)
+                if !ready { Button("重新读取", action: load) }
+            }
         }
-        .onAppear {
-            do { entry = try journal.entry(on: date); ready = true }
-            catch { errorText = "晨起记录读取失败，请稍后重试" }
+        .onAppear(perform: load)
+    }
+
+    private func load() {
+        do {
+            entry = try journal.entry(on: date)
+            ready = true
+            errorText = nil
+        } catch {
+            Diagnostics.failure("晨起记录读取失败", batch: UUID(), error: error)
+            errorText = "晨起记录读取失败"
         }
     }
 
@@ -337,7 +358,10 @@ private struct MorningCheckIn: View {
 
     private func save(_ next: WakingEntry?) {
         do { try journal.save(next, on: date); entry = next; errorText = nil }
-        catch { errorText = "晨起记录未保存，请重试" }
+        catch {
+            Diagnostics.failure("晨起记录保存失败", batch: UUID(), error: error)
+            errorText = "晨起记录未保存，请重试"
+        }
     }
 }
 #endif

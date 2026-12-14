@@ -29,7 +29,11 @@ public struct SleepSample: Codable, Identifiable, Equatable, Sendable {
     public let phase: SleepPhase
     public let source: String
 
-    public init(id: UUID, start: Date, end: Date, phase: SleepPhase, source: String) {
+    /// 旧快照没有来源证据时为 nil，不能靠显示名称猜测设备。
+    public let watchMeasurement: Bool?
+
+    public init(id: UUID, start: Date, end: Date, phase: SleepPhase, source: String, watchMeasurement: Bool? = nil) {
+        self.watchMeasurement = watchMeasurement
         self.id = id
         self.start = start
         self.end = end

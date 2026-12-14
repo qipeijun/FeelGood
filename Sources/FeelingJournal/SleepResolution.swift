@@ -5,6 +5,7 @@ public struct SleepResolution: Codable, Equatable, Sendable {
     public enum Reason: String, Codable, Sendable {
         case single // 时段内只有一条测量
         case preferred // 使用本人指定的来源
+        case device // 该时段有手表实测分期，优先于普通来源
         case detailed // 有具体分期或清醒证据，优先于笼统的睡着记录
         case duplicate // 同一阶段由多个记录覆盖，只算一次
         case unstaged // 分期冲突但均支持睡着
@@ -33,7 +34,8 @@ public struct SleepResolution: Codable, Equatable, Sendable {
             let preferred = active.filter { $0.source == preferredSource }
             let candidates = preferred.isEmpty ? active : preferred
             let detailed = candidates.filter { $0.phase != .asleep }
-            let winners = detailed.isEmpty ? candidates : detailed
+            let device = detailed.filter { $0.watchMeasurement == true }
+            let winners = device.isEmpty ? (detailed.isEmpty ? candidates : detailed) : device
             let first = winners[0]
             let conflict = winners.contains { $0.phase != first.phase }
             let reason: Reason
@@ -43,13 +45,15 @@ public struct SleepResolution: Codable, Equatable, Sendable {
                 reason = .single
             } else if candidates.count < active.count {
                 reason = .preferred
+            } else if !device.isEmpty && device.count < candidates.count {
+                reason = .device
             } else {
                 reason = winners.count < candidates.count ? .detailed : .duplicate
             }
             // 一个来源可能被另一来源切成多段。片段标识稳定，原始 UUID 保留在 records。
             let selected = reason == .uncertain ? nil : SleepSample(
                 id: fragmentID(first, start), start: start, end: end,
-                phase: conflict ? .asleep : first.phase, source: first.source
+                phase: conflict ? .asleep : first.phase, source: first.source, watchMeasurement: first.watchMeasurement
             )
             result.append(Self(interval: DateInterval(start: start, end: end),
                                records: active, selected: selected, reason: reason))

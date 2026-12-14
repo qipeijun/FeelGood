@@ -368,7 +368,10 @@ private extension HKCategorySample {
         case .asleepREM: phase = .rem
         default: return nil
         }
-        return SleepSample(id: uuid, start: startDate, end: endDate, phase: phase, source: reviewSource)
+        let measured = sourceRevision.productType?.hasPrefix("Watch") == true
+            && metadata?[HKMetadataKeyWasUserEntered] as? Bool != true
+        return SleepSample(id: uuid, start: startDate, end: endDate, phase: phase,
+                           source: reviewSource, watchMeasurement: measured)
     }
 }
 
