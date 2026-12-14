@@ -37,14 +37,15 @@ struct SleepCalendar: View {
                     Button { pick(item.date) } label: {
                         VStack(spacing: 1) {
                             Text(item.date.formatted(.dateTime.day()))
-                            Text(mark).font(.caption2)
+                            let edited = data.preferences.edits.items.contains { calendar.isDate($0.interval.end, inSameDayAs: item.date) }
+                            Text(mark + (edited ? " •" : "")).font(.caption2)
                         }.frame(minWidth: 32, minHeight: 38)
                             .background(.primary.opacity(calendar.isDate(item.date, inSameDayAs: date) ? 0.12 : 0), in: Circle())
                     }.disabled(item.date > Date())
                     .accessibilityLabel(item.date.sleepDate + " · " + DurationFormat.text(item.duration))
                 }
             }
-            Text("━ 有分期    ┄ 未分期    ○ 仅午睡").font(.caption).foregroundStyle(.secondary)
+            Text("━ 有分期    ┄ 未分期    ○ 仅午睡    • 本机修正").font(.caption).foregroundStyle(.secondary)
             Button("回到昨晚") { pick(calendar.startOfDay(for: Date())) }
         }
         .task(id: anchor) { await data.refresh(around: anchor, calendar: calendar) }

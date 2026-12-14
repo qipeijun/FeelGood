@@ -200,6 +200,30 @@ final class HealthKitImport: @unchecked Sendable {
         return NightReadings(interval: interval, readings: heart.value + hrv.value, failed: failed)
     }
 
+    // 可选项由本人逐项发起，不加入首次授权和后台批量刷新。
+    func vital(_ metric: SleepVital, range: DateInterval) async throws -> SleepVitals {
+        let id: HKQuantityTypeIdentifier = switch metric {
+        case .respiration: .respiratoryRate
+        case .oxygen: .oxygenSaturation
+        case .temperature: .appleSleepingWristTemperature
+        }
+        let type = HKQuantityType(id)
+        try await store.requestAuthorization(toShare: [], read: [type])
+        return try await samples(type, start: range.start, end: range.end) { rows in
+            let unit: HKUnit = switch metric {
+            case .respiration: .count().unitDivided(by: .minute())
+            case .oxygen: .percent()
+            case .temperature: .degreeCelsius()
+            }
+            return SleepVitals(metric: metric, points: rows.compactMap { row in
+                guard let q = row as? HKQuantitySample,
+                      q.metadata?[HKMetadataKeyWasUserEntered] as? Bool != true else { return nil }
+                return SleepVitalPoint(id: q.uuid, date: q.startDate,
+                                       value: metric.displayValue(q.quantity.doubleValue(for: unit)), source: q.reviewSourceKey)
+            })
+        }
+    }
+
     private func quantitySamples(_ metric: HealthMetric, start: Date, end: Date,
                                  source: HKSource? = nil) async throws -> [HealthReading] {
         let type = HKQuantityType(metric.identifier)

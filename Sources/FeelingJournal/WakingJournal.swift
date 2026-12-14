@@ -38,6 +38,16 @@ public struct WakingJournal {
         return "\(day.year!)-\(day.month!)-\(day.day!)"
     }
 
+    /// 周期统计只读取一次本地文件，跳过未回答的日期。
+    public func feelings(on days: [Date]) throws -> [Date: WakingFeeling] {
+        let journal = try file.load() ?? [:]
+        var result = [Date: WakingFeeling]()
+        for day in days {
+            if case .answered(let feeling, _) = journal[key(day)] { result[day] = feeling }
+        }
+        return result
+    }
+
     public func entry(on date: Date) throws -> WakingEntry? {
         try file.load()?[key(date)]
     }

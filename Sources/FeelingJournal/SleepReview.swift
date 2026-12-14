@@ -79,19 +79,19 @@ public struct SleepReview: Sendable {
     private let sleepingIntervals: [DateInterval]
     private let naps: [Nap]
 
-    public init(samples: [SleepSample], naps: [Nap], calendar: Calendar = .current, preferredSource: String? = nil) {
+    public init(samples: [SleepSample], naps: [Nap], calendar: Calendar = .current, preferredSource: String? = nil, edits: SleepEdits = SleepEdits()) {
         var seen = Set<UUID>()
         let valid = samples.filter { $0.start < $0.end && seen.insert($0.id).inserted }
-        resolutions = SleepResolution.resolve(valid, preferredSource: preferredSource)
+        resolutions = SleepResolution.resolve(valid, preferredSource: preferredSource ?? edits.preferredSource, edits: edits)
         let resolved = resolutions.compactMap(\.selected)
         let intervals = Self.union(resolved.filter { $0.phase.countsAsSleep }
             .map { DateInterval(start: $0.start, end: $0.end) })
         sleepingIntervals = intervals
-        sessions = Self.episodes(intervals, calendar: calendar)
+        sessions = Self.episodes(intervals, calendar: calendar, edits: edits)
         self.samples = Self.attribute(resolved + valid.filter { $0.phase == .inBed }, to: sessions)
         let loggedIDs = Set(naps.map(\.id))
         let candidates = valid.filter { sample in
-            sample.phase == .inBed && !loggedIDs.contains(sample.id) &&
+            sample.phase == .inBed && !loggedIDs.contains(sample.id) && !edits.dismissed.contains(sample.id) &&
                 !intervals.contains { $0.start < sample.end && sample.start < $0.end }
         }.map {
             Nap(id: $0.id, start: $0.start, end: $0.end, source: $0.source + " · 卧床", status: .pending)
@@ -212,7 +212,7 @@ public struct SleepReview: Sendable {
         intervals.reduce(0) { $0 + $1.duration }
     }
 
-    private static func union(_ intervals: [DateInterval]) -> [DateInterval] {
+    fileprivate static func union(_ intervals: [DateInterval]) -> [DateInterval] {
         var result: [DateInterval] = []
         for interval in intervals.sorted(by: { $0.start < $1.start }) {
             if let last = result.last, interval.start <= last.end {
@@ -225,7 +225,7 @@ public struct SleepReview: Sendable {
     }
 
     /// 以最近完整夜晚的起床时刻中位数辅助辨认凌晨续睡，历史不足时只认清晨。
-    private static func episodes(_ intervals: [DateInterval], calendar: Calendar) -> [[DateInterval]] {
+    private static func episodes(_ intervals: [DateInterval], calendar: Calendar, edits: SleepEdits) -> [[DateInterval]] {
         var result: [[DateInterval]] = []
         var wakeHours: [Int] = []
         for interval in intervals {
@@ -241,7 +241,12 @@ public struct SleepReview: Sendable {
             let evening = calendar.component(.hour, from: last.end) >= 18
             let overnight = hour < morningLimit && (sameDay || evening)
             let samePeriod = sameDay && (calendar.component(.hour, from: last.end) < 12) == (hour < 12)
-            if (overnight && gap <= 3 * 3600) || (samePeriod && gap <= 3600) {
+            let override = edits.items.last { edit in
+                (edit.action == .merge || edit.action == .split)
+                    && edit.interval.start <= last.end && edit.interval.end >= interval.start
+            }
+            let automatic = (overnight && gap <= 3 * 3600) || (samePeriod && gap <= 3600)
+            if override.map({ $0.action == .merge }) ?? automatic {
                 result[result.count - 1].append(interval)
             } else {
                 let endHour = calendar.component(.hour, from: last.end)
@@ -292,5 +297,15 @@ public extension SleepReview {
             }
         }
         return result
+    }
+}
+
+extension SleepDay {
+    public var automaticNaps: [DateInterval] {
+        SleepReview.union(samples.compactMap { sample in
+            guard sample.phase.countsAsSleep else { return nil }
+            let range = DateInterval(start: sample.start, end: sample.end)
+            return mainInterval?.intersection(with: range).map { $0.duration > 0 } == true ? nil : range
+        })
     }
 }

@@ -12,9 +12,9 @@ struct NapEditor: View {
     @State private var end: Date
     @State private var failed = false
 
-    init(date: Date, save: @escaping (Date, Date) throws -> Void) {
-        let latest = min(Date(), Calendar.current.startOfDay(for: date).addingTimeInterval(14 * 3600))
-        let defaultStart = latest.addingTimeInterval(-20 * 60)
+    init(date: Date, initial: Nap? = nil, save: @escaping (Date, Date) throws -> Void) {
+        let latest = initial?.end ?? min(Date(), Calendar.current.startOfDay(for: date).addingTimeInterval(14 * 3600))
+        let defaultStart = initial?.start ?? latest.addingTimeInterval(-20 * 60)
         self.initialStart = defaultStart
         self.initialEnd = latest
         _start = State(initialValue: defaultStart)

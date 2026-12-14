@@ -21,7 +21,7 @@ public struct PeriodReview {
         self.naps = naps
         self.entries = entries
         self.calendar = calendar
-        self.sleepIndex = sleepIndex ?? SleepReview(samples: health.sleep, naps: naps, calendar: calendar)
+        self.sleepIndex = sleepIndex ?? SleepReview(samples: health.sleep, naps: naps, calendar: calendar, edits: health.sleepEdits)
     }
 
     public func reportedDates(_ feeling: Feeling, allDay: Bool = false) -> [Date] {

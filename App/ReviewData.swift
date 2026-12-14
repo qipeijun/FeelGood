@@ -4,12 +4,21 @@ import HealthKit
 import Observation
 import FeelingJournal
 
+struct SleepPreferences: Codable, Equatable, Sendable {
+    var edits = SleepEdits()
+    var schedule = SleepSchedule()
+    var beforeNap: [DateInterval: WakingFeeling] = [:]
+    var afterNap: [DateInterval: WakingFeeling] = [:]
+}
+
 /// 内存索引 + 本机加密快照缓存层（ADR-0001）：冷启动秒出上次状态、后台静默更新，避免主线程重算与页面跳动。
 @MainActor
 @Observable
 final class ReviewData {
     private let healthKit = HealthKitImport()
     let wakingJournal: WakingJournal
+    private let preferencesFile: LocalFile<SleepPreferences>
+    private(set) var preferences = SleepPreferences()
     private let napFile: LocalFile<[Nap]>
     private let readingFile: LocalFile<[HealthReading]>
     private let snapshotFile: LocalFile<HealthDataQuality>
@@ -80,6 +89,7 @@ final class ReviewData {
 
     init(directory: URL) {
         wakingJournal = WakingJournal(directory: directory, calendar: .autoupdatingCurrent)
+        preferencesFile = LocalFile(directory.appending(path: "sleep-preferences.json"), protected: true)
         napFile = LocalFile(directory.appending(path: "naps.json"))
         readingFile = LocalFile(directory.appending(path: "measurements.json"))
         snapshotFile = LocalFile(directory.appending(path: "health-snapshot-cache.json"), protected: true)
@@ -89,6 +99,12 @@ final class ReviewData {
     private func restore(calendar: Calendar) {
         waitingForProtectedData = false
         storageFailed = false
+        do {
+            preferences = try preferencesFile.load() ?? SleepPreferences()
+        } catch {
+            storageFailed = true
+            Diagnostics.failure("睡眠设置读取失败", batch: UUID(), error: error)
+        }
         do {
             naps = try napFile.load() ?? []
         } catch {
@@ -172,21 +188,22 @@ final class ReviewData {
                 let loaded = updated.cache.review
                 let currentManual = manual
                 let currentNaps = naps
+                let edits = preferences.edits
                 // 在后台线程完成合并去重、睡眠区间索引与按日哈希索引，主线程只做原子赋值。
                 let built = await Task.detached(priority: .userInitiated) {
                     let combined = HealthReview(
                         sleep: loaded.sleep,
                         readings: loaded.readings + currentManual,
-                        workouts: loaded.workouts
+                        workouts: loaded.workouts, sleepEdits: edits
                     )
-                    let sleepIdx = SleepReview(samples: combined.sleep, naps: currentNaps, calendar: calendar)
+                    let sleepIdx = SleepReview(samples: combined.sleep, naps: currentNaps, calendar: calendar, edits: edits)
                     let dayIdx = HealthDayIndex(health: combined, calendar: calendar)
                     let changes = compareSleep ? sleepIdx.changes(from: priorSleep, calendar: calendar) : [:]
                     return (combined, sleepIdx, dayIdx, changes)
                 }.value
 
                 health = loaded
-                if currentManual == manual && currentNaps == naps {
+                if currentManual == manual && currentNaps == naps && preferences.edits == edits {
                     allHealth = built.0
                     sleepIndex = built.1
                     dayIndex = built.2
@@ -271,6 +288,28 @@ final class ReviewData {
         sleepIndex.day(date, calendar: calendar)
     }
 
+    func updateSleep(calendar: Calendar, _ change: (inout SleepPreferences) throws -> Void) throws {
+        var next = try preferencesFile.load() ?? SleepPreferences()
+        try change(&next)
+        try preferencesFile.save(next)
+        guard preferences.edits != next.edits else {
+            preferences = next
+            return
+        }
+        let prior = sleepIndex
+        preferences = next
+        rebuildLocalIndexes(calendar: calendar)
+        sleepChanges = sleepIndex.changes(from: prior, calendar: calendar)
+    }
+
+    func rawSleepReadings(_ interval: DateInterval) async -> NightReadings {
+        await healthKit.nightReadings(in: interval)
+    }
+
+    func vital(_ metric: SleepVital, range: DateInterval) async throws -> SleepVitals {
+        try await healthKit.vital(metric, range: range)
+    }
+
     func saveNap(_ nap: Nap, calendar: Calendar = .current) throws {
         do {
             var updated = try napFile.load() ?? []
@@ -278,7 +317,7 @@ final class ReviewData {
             updated.append(nap)
             try napFile.save(updated)
             naps = updated
-            sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated, calendar: calendar)
+            sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated, calendar: calendar, edits: preferences.edits)
             revision += 1
             Diagnostics.event("午睡保存或确认", batch: UUID(), count: 1)
         } catch {
@@ -292,7 +331,7 @@ final class ReviewData {
         updated.removeAll { $0.id == id }
         try napFile.save(updated)
         naps = updated
-        sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated, calendar: calendar)
+        sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated, calendar: calendar, edits: preferences.edits)
         revision += 1
     }
 
@@ -321,10 +360,10 @@ final class ReviewData {
         let combined = HealthReview(
             sleep: health.sleep,
             readings: health.readings + manual,
-            workouts: health.workouts
+            workouts: health.workouts, sleepEdits: preferences.edits
         )
         allHealth = combined
-        sleepIndex = SleepReview(samples: combined.sleep, naps: naps, calendar: calendar)
+        sleepIndex = SleepReview(samples: combined.sleep, naps: naps, calendar: calendar, edits: preferences.edits)
         dayIndex = HealthDayIndex(health: combined, calendar: calendar)
         revision += 1
     }

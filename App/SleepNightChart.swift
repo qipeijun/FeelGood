@@ -110,6 +110,9 @@ struct SleepNightChart: View {
     @State private var focus: SleepPhase?
     @State private var readings: NightReadings?
     @State private var metric = HealthMetric.heartRate
+    @State private var optional: SleepVital?
+    @State private var series: SleepVitals?
+    @State private var unavailable = false
     @State private var zoom = false
     @State private var position = 0.5
     @ScaledMetric private var readHeight = 68.0
@@ -132,6 +135,10 @@ struct SleepNightChart: View {
 
     private func reading(_ span: DateInterval) -> String {
         if night.gaps.contains(span) { return "缺少睡眠记录，未计入清醒" }
+        if let optional {
+            guard let points = series?.samples(in: span), !points.isEmpty else { return "时段内暂无实测" }
+            return points.prefix(2).map { $0.date.sleepTime + " " + $0.value.formatted(.number.precision(.fractionLength(1))) + optional.unit }.joined(separator: " · ")
+        }
         guard let readings else { return "正在读取测量" }
         if readings.failed.contains(metric) { return "读取失败，请下拉重试" }
         let points = readings.points(metric, in: span)
@@ -155,18 +162,29 @@ struct SleepNightChart: View {
                     HStack {
                         Text("整晚过程").font(.headline)
                         Spacer()
-                        Picker("测量", selection: $metric) {
-                            Text("心率").tag(HealthMetric.heartRate)
-                            Text("HRV").tag(HealthMetric.hrv)
-                        }.pickerStyle(.segmented).frame(maxWidth: 136)
+                        Menu(optional?.rawValue ?? metric.title) {
+                            ForEach([HealthMetric.heartRate, .hrv]) { option in
+                                Button(option.title) { optional = nil; metric = option }
+                            }
+                            Section("按需读取苹果健康") {
+                                ForEach(SleepVital.allCases, id: \.self) { option in
+                                    Button(option.rawValue) { optional = option }
+                                }
+                            }
+                        }
                         Button(zoom ? "还原" : "放大") { zoom.toggle(); center() }.font(.subheadline)
                     }
                     readout
                     plot
                     if zoom { Slider(value: $position, in: 0...1).accessibilityLabel("调整时间窗口") }
                     legend
-                    Text(measurementSummary).font(.caption).foregroundStyle(.secondary)
-                    NavigationLink("深度解读 ›") { NightAnalysis(night: night, readings: readings) }
+                    if let optional {
+                        if unavailable { Button("读取失败，重试") { Task { await load(optional) } } }
+                        else if let series, series.metric == optional {
+                            VitalSummary(series: series, night: night, data: data, date: date)
+                        } else { ProgressView() }
+                    } else { Text(measurementSummary).font(.caption).foregroundStyle(.secondary) }
+                    NavigationLink("深度解读 ›") { NightAnalysis(night: night, readings: readings, date: date, data: data) }
                         .font(.subheadline)
                 }
             }
@@ -176,6 +194,19 @@ struct SleepNightChart: View {
             if let selected, !range.intersects(selected) { center() }
         }
         .task { readings = await data.nightReadings(on: date, calendar: calendar) }
+        .task(id: optional) {
+            series = nil
+            if let optional { await load(optional) }
+        }
+    }
+
+    private func load(_ option: SleepVital) async {
+        unavailable = false
+        let start = calendar.date(byAdding: .day, value: -29, to: date) ?? night.interval.start
+        do {
+            let result = try await data.vital(option, range: DateInterval(start: start, end: night.interval.end))
+            if !Task.isCancelled, optional == option { series = result }
+        } catch { if !Task.isCancelled, optional == option { unavailable = true } }
     }
 
     private var measurementSummary: String {
@@ -205,7 +236,12 @@ struct SleepNightChart: View {
         VStack(spacing: 4) {
             VStack(spacing: 12) {
                 SleepTrack(night: night, range: range, focus: focus).frame(height: 110)
-                NightCurve(points: readings?.points(metric) ?? [], range: range, gaps: night.gaps).frame(height: 62)
+                if let optional {
+                    VitalDots(points: series?.metric == optional ? series?.samples(in: range) ?? [] : [], range: range)
+                        .frame(height: 62)
+                } else {
+                    NightCurve(points: readings?.points(metric) ?? [], range: range, gaps: night.gaps).frame(height: 62)
+                }
             }
             .overlay {
                 GeometryReader { geo in
@@ -265,7 +301,7 @@ struct SleepNightChart: View {
         Button {
             selected = span
             focus = nil
-            if pulse { metric = .heartRate }
+            if pulse { optional = nil; metric = .heartRate }
             center()
         } label: {
             HStack {
@@ -299,10 +335,13 @@ struct SleepNightChart: View {
 private struct NightAnalysis: View {
     let night: SleepNight
     let readings: NightReadings?
+    let date: Date
+    let data: ReviewData
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
+                SleepTrendsView(date: date, data: data)
                 FGCard {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("睡眠连续性").font(.headline)

@@ -118,8 +118,9 @@ public struct PeriodComparisonIndex: Sendable {
         }
         let samples = health.sleep.filter { $0.end <= now }
         let naps = naps.filter { $0.end <= now }
-        let sleep = SleepReview(samples: samples, naps: naps, calendar: calendar)
-        for day in Set((samples.map(\.end) + naps.map(\.end)).map(calendar.startOfDay(for:))) {
+        let sleep = SleepReview(samples: samples, naps: naps, calendar: calendar, edits: health.sleepEdits)
+        let dates = sleep.resolutions.compactMap { $0.selected?.end }
+        for day in Set((dates + naps.map(\.end)).map(calendar.startOfDay(for:))) {
             let result = sleep.day(day, calendar: calendar)
             values[.sleep, default: [:]][day] = result.totalDuration
             nights[day] = result.mainDuration

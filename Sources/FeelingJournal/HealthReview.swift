@@ -130,7 +130,11 @@ public struct HealthReview: Sendable {
     public let readings: [HealthReading]
     public let workouts: [WorkoutReading]
 
-    public init(sleep: [SleepSample] = [], readings: [HealthReading] = [], workouts: [WorkoutReading] = []) {
+    public let sleepEdits: SleepEdits
+
+    public init(sleep: [SleepSample] = [], readings: [HealthReading] = [], workouts: [WorkoutReading] = [],
+                sleepEdits: SleepEdits = SleepEdits()) {
+        self.sleepEdits = sleepEdits
         self.sleep = sleep
         var readingIDs = Set<String>()
         self.readings = readings.filter { $0.isValid && readingIDs.insert($0.id).inserted }

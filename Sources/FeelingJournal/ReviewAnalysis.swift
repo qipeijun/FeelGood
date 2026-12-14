@@ -27,7 +27,7 @@ public struct ReviewAnalysis: Sendable {
         let health = HealthReview(sleep: health.sleep.filter { $0.end <= now },
                                   readings: health.readings.filter { $0.date <= now || ($0.metric == .heartRate &&
                                       $0.sourceKey == "apple-health-hr-daily" && calendar.isDate($0.date, inSameDayAs: now)) },
-                                  workouts: health.workouts.filter { $0.end <= now })
+                                  workouts: health.workouts.filter { $0.end <= now }, sleepEdits: health.sleepEdits)
         let source = PeriodComparisonIndex(health: health, entries: entries, naps: naps, now: now, calendar: calendar)
         func comparisons(_ period: ComparisonPeriod, _ date: Date) -> Comparisons {
             Dictionary(uniqueKeysWithValues: ComparisonMetric.allCases.map {
@@ -56,7 +56,7 @@ public struct ReviewAnalysis: Sendable {
         report = [.week: comparisons(.week, reportDate), .month: comparisons(.month, reportDate),
                   .year: comparisons(.year, reportDate)]
         monthly = MonthlySummary(index: source, containing: reportDate)
-        let sleep = SleepReview(samples: health.sleep, naps: naps, calendar: calendar)
+        let sleep = SleepReview(samples: health.sleep, naps: naps, calendar: calendar, edits: health.sleepEdits)
         let daily = HealthDayIndex(health: health, calendar: calendar)
         narrative = HealthNarrative(index: source, daily: daily, sleep: sleep, entries: entries,
                                     reportDate: reportDate, assessments: assessments)

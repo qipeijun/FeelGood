@@ -3,6 +3,7 @@ import Foundation
 /// 每个半开时段保留原始记录，供用户追溯来源取舍。卧床由上层单独核对。
 public struct SleepResolution: Codable, Equatable, Sendable {
     public enum Reason: String, Codable, Sendable {
+        case corrected // 本人修正覆盖原始判断
         case single // 时段内只有一条测量
         case preferred // 使用本人指定的来源
         case device // 该时段有手表实测分期，优先于普通来源
@@ -16,11 +17,12 @@ public struct SleepResolution: Codable, Equatable, Sendable {
     public let selected: SleepSample?
     public let reason: Reason
 
-    static func resolve(_ samples: [SleepSample], preferredSource: String?) -> [Self] {
+    static func resolve(_ samples: [SleepSample], preferredSource: String?, edits: SleepEdits) -> [Self] {
         let ordered = samples.filter { $0.phase != .inBed }.sorted {
             $0.start == $1.start ? $0.id.uuidString < $1.id.uuidString : $0.start < $1.start
         }
-        let cuts = Set(ordered.flatMap { [$0.start, $0.end] }).sorted()
+        let boundaries = edits.items.flatMap { [$0.bounds.start, $0.interval.start, $0.interval.end, $0.bounds.end] }
+        let cuts = Set(ordered.flatMap { [$0.start, $0.end] } + boundaries).sorted()
         var active: [SleepSample] = []
         var cursor = 0
         var result: [Self] = []
@@ -29,6 +31,17 @@ public struct SleepResolution: Codable, Equatable, Sendable {
             while cursor < ordered.count, ordered[cursor].start == start {
                 active.append(ordered[cursor])
                 cursor += 1
+            }
+            if let edit = edits.items.last(where: { $0.covers(start) }) {
+                let keep = edit.action != .ignore && edit.action != .split
+                    && edit.interval.start <= start && start < edit.interval.end
+                let manual = SleepSample(id: edit.id, start: edit.interval.start, end: edit.interval.end,
+                                         phase: edit.action == .awake ? .awake : .asleep, source: "本人修正")
+                let selected = keep ? SleepSample(id: fragmentID(manual, start), start: start, end: end,
+                                                  phase: manual.phase, source: manual.source) : nil
+                result.append(Self(interval: DateInterval(start: start, end: end), records: active,
+                                   selected: selected, reason: .corrected))
+                continue
             }
             guard !active.isEmpty else { continue }
             let preferred = active.filter { $0.source == preferredSource }

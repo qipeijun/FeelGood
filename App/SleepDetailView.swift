@@ -81,13 +81,15 @@ struct SleepDetailView: View {
     @State private var selected: Date?
     @State private var selectedSpan: DateInterval?
     @State private var sheet: Panel?
-    @State private var failed = false
 
     private enum Panel: String, Identifiable {
         case calendar = "睡眠月历" // 按起床日选夜
         case segments = "整晚时段" // 查看分期和空缺
         case sources = "记录来源" // 查看重叠取舍
-        case naps = "午睡记录" // 查看并确认午睡
+        case correction = "修正本晚记录" // 仅在本机修改
+        case goals = "睡眠目标与日程" // 起床日目标、调休与累计缺口
+        case share = "分享睡眠报告" // 筛选隐私信息并预览
+        case naps = "午睡管理与补记" // 查看并确认午睡
         var id: Self { self }
     }
 
@@ -124,6 +126,10 @@ struct SleepDetailView: View {
             NavigationLink("对比") { SleepComparisonView(date: day, data: data) }
             Menu {
                 Button("整晚时段") { sheet = .segments }
+                Button("修正本晚记录") { sheet = .correction }
+                Button("午睡管理与补记") { sheet = .naps }
+                Button("睡眠目标与日程") { sheet = .goals }
+                Button("分享睡眠报告") { sheet = .share }
                 Button("记录来源") { sheet = .sources }
             } label: {
                 Image(systemName: "ellipsis.circle").accessibilityLabel("更多睡眠信息")
@@ -185,6 +191,7 @@ struct SleepDetailView: View {
                             else { await data.refresh(around: day, calendar: calendar, force: true) }
                         }
                     }.disabled(!data.canReadHealth)
+                    Button("手动补记") { sheet = .correction }
                     if let error = data.authorizationError { Text(error).font(.caption) }
                 }
             }
@@ -219,20 +226,14 @@ struct SleepDetailView: View {
                 }
             } else { Text("暂无主睡眠来源") }
         case .naps:
-            Text(napText)
-            ForEach(sleep.naps) { nap in
-                LabeledContent("\(nap.start.sleepTime) – \(nap.end.sleepTime)") {
-                    if nap.status == .pending {
-                        Button("确认午睡") {
-                            var confirmed = nap
-                            confirmed.status = .confirmed
-                            do { try data.saveNap(confirmed, calendar: calendar); failed = false }
-                            catch { failed = true }
-                        }
-                    } else { Text("已确认") }
-                }
-            }
-            if failed { Text("午睡未保存，请重试") }
+            NapAnalysis(date: day, data: data)
+        case .goals:
+            SleepGoals(date: day, data: data)
+        case .correction:
+            SleepCorrection(date: day, data: data, selected: selectedSpan)
+        case .share:
+            SleepReportView(date: day, data: data)
+
         }
     }
 }
@@ -240,6 +241,7 @@ struct SleepDetailView: View {
 private extension SleepResolution.Reason {
     var explanation: String {
         switch self {
+        case .corrected: "本人修正"
         case .single: "单一来源"
         case .preferred: "优先采用指定来源"
         case .device: "优先采用手表实测分期"
