@@ -182,6 +182,24 @@ final class HealthKitImport: @unchecked Sendable {
         return latest
     }
 
+    /// 仅在睡眠详情请求时加载；首页继续使用日汇总。
+    func nightReadings(in interval: DateInterval) async -> NightReadings {
+        let batch = UUID()
+        let start = interval.start.addingTimeInterval(-NightReadings.margin)
+        let end = interval.end.addingTimeInterval(NightReadings.margin)
+        async let pulse = resilient(batch: batch, label: "夜间心率") {
+            try await self.quantitySamples(.heartRate, start: start, end: end)
+        }
+        async let variability = resilient(batch: batch, label: "夜间 HRV") {
+            try await self.quantitySamples(.hrv, start: start, end: end)
+        }
+        let (heart, hrv) = await (pulse, variability)
+        var failed = Set<HealthMetric>()
+        if !heart.succeeded { failed.insert(.heartRate) }
+        if !hrv.succeeded { failed.insert(.hrv) }
+        return NightReadings(interval: interval, readings: heart.value + hrv.value, failed: failed)
+    }
+
     private func quantitySamples(_ metric: HealthMetric, start: Date, end: Date,
                                  source: HKSource? = nil) async throws -> [HealthReading] {
         let type = HKQuantityType(metric.identifier)

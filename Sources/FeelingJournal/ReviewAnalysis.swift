@@ -39,9 +39,14 @@ public struct ReviewAnalysis: Sendable {
         homeHealth = HomeHealth(index: source)
         home = comparisons(.month, now)
         self.trendDate = trendDate
-        trend = Dictionary(uniqueKeysWithValues: ComparisonPeriod.allCases.map { ($0, comparisons($0, trendDate)) })
+        let nightIndex = source.nightIndex
+        trend = Dictionary(uniqueKeysWithValues: ComparisonPeriod.allCases.map { period in
+            var trends = comparisons(period, trendDate)
+            trends[.sleep] = nightIndex.comparison(.sleep, period: period, containing: trendDate)
+            return (period, trends)
+        })
         plots = trend.mapValues { comparisons in
-            comparisons.mapValues { TrendPlot(index: source, comparison: $0) }
+            comparisons.mapValues { TrendPlot(index: nightIndex, comparison: $0) }
         }
         let weights = HealthReview(readings: health.readings.filter { $0.metric == .weight && $0.date <= now })
         weightLines = plots.mapValues {
@@ -51,7 +56,7 @@ public struct ReviewAnalysis: Sendable {
         report = [.week: comparisons(.week, reportDate), .month: comparisons(.month, reportDate),
                   .year: comparisons(.year, reportDate)]
         monthly = MonthlySummary(index: source, containing: reportDate)
-        let sleep = SleepReview(samples: health.sleep, naps: naps)
+        let sleep = SleepReview(samples: health.sleep, naps: naps, calendar: calendar)
         let daily = HealthDayIndex(health: health, calendar: calendar)
         narrative = HealthNarrative(index: source, daily: daily, sleep: sleep, entries: entries,
                                     reportDate: reportDate, assessments: assessments)

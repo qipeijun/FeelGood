@@ -63,24 +63,28 @@ public struct SleepDay: Codable, Equatable, Sendable {
     public let mainDuration: TimeInterval?
     public let observedNapDuration: TimeInterval?
     public let totalDuration: TimeInterval?
+    public let mainInterval: DateInterval?
     public let samples: [SleepSample]
     public let naps: [Nap]
 }
 
 public struct SleepReview: Sendable {
+    public let resolutions: [SleepResolution]
     private let samples: [AttributedSample]
     private let sessions: [[DateInterval]]
     private let sleepingIntervals: [DateInterval]
     private let naps: [Nap]
 
-    public init(samples: [SleepSample], naps: [Nap]) {
+    public init(samples: [SleepSample], naps: [Nap], calendar: Calendar = .current, preferredSource: String? = nil) {
         var seen = Set<UUID>()
         let valid = samples.filter { $0.start < $0.end && seen.insert($0.id).inserted }
-        let intervals = Self.union(valid.filter { $0.phase.countsAsSleep }
+        resolutions = SleepResolution.resolve(valid, preferredSource: preferredSource)
+        let resolved = resolutions.compactMap(\.selected)
+        let intervals = Self.union(resolved.filter { $0.phase.countsAsSleep }
             .map { DateInterval(start: $0.start, end: $0.end) })
         sleepingIntervals = intervals
-        sessions = Self.episodes(intervals)
-        self.samples = Self.attribute(valid, to: sessions)
+        sessions = Self.episodes(intervals, calendar: calendar)
+        self.samples = Self.attribute(resolved + valid.filter { $0.phase == .inBed }, to: sessions)
         let loggedIDs = Set(naps.map(\.id))
         let candidates = valid.filter { sample in
             sample.phase == .inBed && !loggedIDs.contains(sample.id) &&
@@ -92,7 +96,7 @@ public struct SleepReview: Sendable {
     }
 
     public static func day(_ date: Date, samples: [SleepSample], naps: [Nap], calendar: Calendar) -> SleepDay {
-        SleepReview(samples: samples, naps: naps).day(date, calendar: calendar)
+        SleepReview(samples: samples, naps: naps, calendar: calendar).day(date, calendar: calendar)
     }
 
     /// 以起床日期归档，合并各来源重叠的睡着时段。
@@ -120,6 +124,10 @@ public struct SleepReview: Sendable {
         return SleepDay(
             mainDuration: mainDuration, observedNapDuration: napDuration > 0 ? napDuration : nil,
             totalDuration: total.isEmpty ? nil : totalDuration,
+            mainInterval: main.flatMap { parts in
+                guard let start = parts.first?.start, let end = parts.last?.end else { return nil }
+                return DateInterval(start: start, end: end)
+            },
             samples: observed, naps: localNaps
         )
     }
@@ -212,13 +220,71 @@ public struct SleepReview: Sendable {
         return result
     }
 
-    private static func episodes(_ intervals: [DateInterval]) -> [[DateInterval]] {
+    /// 以最近完整夜晚的起床时刻中位数辅助辨认凌晨续睡，历史不足时只认清晨。
+    private static func episodes(_ intervals: [DateInterval], calendar: Calendar) -> [[DateInterval]] {
         var result: [[DateInterval]] = []
+        var wakeHours: [Int] = []
         for interval in intervals {
-            if let last = result.last?.last, interval.start.timeIntervalSince(last.end) <= 60 * 60 {
+            guard let last = result.last?.last else {
+                result.append([interval])
+                continue
+            }
+            let gap = interval.start.timeIntervalSince(last.end)
+            let hour = calendar.component(.hour, from: interval.start)
+            let wake = wakeHours.count >= 3 ? wakeHours.sorted()[wakeHours.count / 2] : 7
+            let morningLimit = min(12, wake + 1)
+            let sameDay = calendar.isDate(last.end, inSameDayAs: interval.start)
+            let evening = calendar.component(.hour, from: last.end) >= 18
+            let overnight = hour < morningLimit && (sameDay || evening)
+            let samePeriod = sameDay && (calendar.component(.hour, from: last.end) < 12) == (hour < 12)
+            if (overnight && gap <= 3 * 3600) || (samePeriod && gap <= 3600) {
                 result[result.count - 1].append(interval)
             } else {
+                let endHour = calendar.component(.hour, from: last.end)
+                if endHour < 12, let session = result.last, duration(session) >= 3 * 3600 {
+                    wakeHours.append(endHour)
+                    if wakeHours.count > 28 { wakeHours.removeFirst() }
+                }
                 result.append([interval])
+            }
+        }
+        return result
+    }
+}
+
+public extension SleepReview {
+    struct Change: Sendable {
+        public let previous: SleepDay?
+        public let current: SleepDay?
+
+        public var summary: String {
+            let old = DurationFormat.text(previous?.mainDuration)
+            let new = DurationFormat.text(current?.mainDuration)
+            if old != new { return "主睡眠从\(old)更新为\(new)" }
+            if previous?.observedNapDuration != current?.observedNapDuration { return "午睡时长已更新" }
+            return "睡眠时段或来源已更新"
+        }
+    }
+
+    /// 先比较归档后的原始片段，只为变化日期重算摘要，跨日起床日更正时两侧都更新。
+    func changes(from old: SleepReview, calendar: Calendar) -> [Date: Change] {
+        func buckets(_ review: SleepReview) -> [Date: [SleepSample]] {
+            Dictionary(grouping: review.samples, by: { calendar.startOfDay(for: $0.wakeTime) })
+                .mapValues { $0.map(\.sample) }
+        }
+        let before = buckets(old)
+        let after = buckets(self)
+        let napDates = old.naps == naps ? [] : (old.naps + naps).map { calendar.startOfDay(for: $0.end) }
+        var dates = Set(napDates)
+        for date in Set(before.keys).union(after.keys) where before[date] != after[date] {
+            dates.insert(date)
+        }
+        var result: [Date: Change] = [:]
+        for date in dates {
+            let previous = old.day(date, calendar: calendar)
+            let current = day(date, calendar: calendar)
+            if previous != current {
+                result[date] = Change(previous: previous, current: current)
             }
         }
         return result

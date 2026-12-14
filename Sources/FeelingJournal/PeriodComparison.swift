@@ -118,7 +118,7 @@ public struct PeriodComparisonIndex: Sendable {
         }
         let samples = health.sleep.filter { $0.end <= now }
         let naps = naps.filter { $0.end <= now }
-        let sleep = SleepReview(samples: samples, naps: naps)
+        let sleep = SleepReview(samples: samples, naps: naps, calendar: calendar)
         for day in Set((samples.map(\.end) + naps.map(\.end)).map(calendar.startOfDay(for:))) {
             let result = sleep.day(day, calendar: calendar)
             values[.sleep, default: [:]][day] = result.totalDuration
@@ -155,9 +155,13 @@ public struct PeriodComparisonIndex: Sendable {
 
     /// 昨夜卡片仅比较主睡眠；不改变其他报告中包含午睡的全天总量。
     func mainSleepComparison() -> PeriodComparison {
+        nightIndex.comparison(.sleep, period: .week, containing: now)
+    }
+
+    var nightIndex: Self {
         var overnight = self
         overnight.values[.sleep] = nights
-        return overnight.comparison(.sleep, period: .week, containing: now)
+        return overnight
     }
 
     /// 图表原始日值保留当天进行中的步数。

@@ -23,7 +23,6 @@ struct DayTimelineView: View {
 
     @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var sleepExpanded = false
     @State private var explanationExpanded = false
     @State private var expandedCardiacIDs: Set<String> = []
     @State private var showDatePicker = false
@@ -179,7 +178,6 @@ struct DayTimelineView: View {
         .task(id: input) { await loadRows(input) }
         .sheet(isPresented: $showDatePicker) { datePickerSheet }
         .onChange(of: selectedDate) { _, _ in
-            sleepExpanded = false
             explanationExpanded = false
             expandedCardiacIDs.removeAll()
         }
@@ -568,46 +566,22 @@ struct DayTimelineView: View {
     private func eventCard(_ event: TimelineEvent) -> some View {
         switch event.payload {
         case .sleepSummary(let duration, let summary):
-            FGCard(padding: 15, cornerRadius: 18) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .center) {
-                        Text("昨夜睡眠 · \(DurationFormat.text(duration))")
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(FGTheme.brand)
-                        Spacer()
-                        Button {
-                            selectionTick += 1
-                            withAnimation(reduceMotion ? nil : FGMotion.standard) {
-                                sleepExpanded.toggle()
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(sleepExpanded ? "收起" : "分期")
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .rotationEffect(.degrees(sleepExpanded ? 180 : 0))
-                            }
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(FGTheme.inkSecondary)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(FGRecess(cornerRadius: 999))
+            NavigationLink {
+                SleepDetailView(date: selectedDate, data: data)
+            } label: {
+                FGCard(padding: 15, cornerRadius: 18) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("夜间睡眠 · \(DurationFormat.text(duration))").font(.headline)
+                            Spacer()
+                            Image(systemName: "chevron.right")
                         }
-                        .buttonStyle(.plain)
-                    }
-
-                    Text("\(summary.start.formatted(.dateTime.hour().minute())) – \(summary.end.formatted(.dateTime.hour().minute())) · \(summary.sourceLabel)")
-                        .font(.system(size: 11.5))
-                        .monospacedDigit()
-                        .foregroundStyle(FGTheme.inkTertiary)
-
-                    if sleepExpanded {
-                        Rectangle().fill(FGTheme.hairline).frame(height: 0.5).padding(.vertical, 2)
-                        SleepStagesChartView(summary: summary)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        Text("\(summary.start.sleepTime) – \(summary.end.sleepTime) · \(summary.sourceLabel)")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
+            .buttonStyle(FGPressButtonStyle())
 
         case .nap(let nap):
             let span = DurationFormat.text(nap.end.timeIntervalSince(nap.start))

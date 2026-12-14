@@ -9,6 +9,7 @@ import FeelingJournal
 @Observable
 final class ReviewData {
     private let healthKit = HealthKitImport()
+    let wakingJournal: WakingJournal
     private let napFile: LocalFile<[Nap]>
     private let readingFile: LocalFile<[HealthReading]>
     private let snapshotFile: LocalFile<HealthDataQuality>
@@ -40,6 +41,19 @@ final class ReviewData {
 
     private var pendingStart: Date?
     private(set) var revision = 0
+    private(set) var sleepChanges: [Date: SleepReview.Change] = [:]
+    var sleepLastSuccess: Date? { quality.lastSuccess[.sleep] }
+    var sleepReadFailed: Bool { quality.failed.contains(.sleep) }
+
+    /// 调用方用选中日期和 revision 驱动可取消任务，结果不写入共享的“当前夜晚”。
+    func nightReadings(on date: Date, calendar: Calendar) async -> NightReadings? {
+        guard let interval = sleep(on: date, calendar: calendar).mainInterval else { return nil }
+        let version = revision
+        let result = await healthKit.nightReadings(in: interval)
+        guard !Task.isCancelled, version == revision else { return nil }
+        return result
+    }
+
     private(set) var analysis: ReviewAnalysis?
 
     func analyze(entries: [FeelingEntry], assessments: [StressAssessment], calendar: Calendar,
@@ -65,6 +79,7 @@ final class ReviewData {
     var canReadHealth: Bool { healthKit.isAvailable }
 
     init(directory: URL) {
+        wakingJournal = WakingJournal(directory: directory, calendar: .autoupdatingCurrent)
         napFile = LocalFile(directory.appending(path: "naps.json"))
         readingFile = LocalFile(directory.appending(path: "measurements.json"))
         snapshotFile = LocalFile(directory.appending(path: "health-snapshot-cache.json"), protected: true)
@@ -147,7 +162,10 @@ final class ReviewData {
             pendingObserver = false
             let updated = await hk.load(from: targetStart, to: Date(), calendar: calendar,
                                         previous: quality, observer: fromObserver)
+            let priorSleep = sleepIndex
+            let compareSleep = sleepLastSuccess != nil && !updated.failed.contains(.sleep)
             quality = updated
+            sleepChanges = [:]
             healthFailed = !updated.failed.isEmpty
             lastLoadedAt = healthFailed ? nil : updated.cache.savedAt
             if updated.failed.count < HealthItem.all.count {
@@ -161,9 +179,10 @@ final class ReviewData {
                         readings: loaded.readings + currentManual,
                         workouts: loaded.workouts
                     )
-                    let sleepIdx = SleepReview(samples: combined.sleep, naps: currentNaps)
+                    let sleepIdx = SleepReview(samples: combined.sleep, naps: currentNaps, calendar: calendar)
                     let dayIdx = HealthDayIndex(health: combined, calendar: calendar)
-                    return (combined, sleepIdx, dayIdx)
+                    let changes = compareSleep ? sleepIdx.changes(from: priorSleep, calendar: calendar) : [:]
+                    return (combined, sleepIdx, dayIdx, changes)
                 }.value
 
                 health = loaded
@@ -171,10 +190,12 @@ final class ReviewData {
                     allHealth = built.0
                     sleepIndex = built.1
                     dayIndex = built.2
+                    sleepChanges = built.3
                     revision += 1
                 } else {
                     // 后台建索引时用户仍可更正或删除记录，以最新本机数据为准。
                     rebuildLocalIndexes(calendar: calendar)
+                    if compareSleep { sleepChanges = sleepIndex.changes(from: priorSleep, calendar: calendar) }
                 }
                 loadedStart = targetStart
                 snapshotDate = updated.lastSuccess[.metric(.steps)]
@@ -257,7 +278,7 @@ final class ReviewData {
             updated.append(nap)
             try napFile.save(updated)
             naps = updated
-            sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated)
+            sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated, calendar: calendar)
             revision += 1
             Diagnostics.event("午睡保存或确认", batch: UUID(), count: 1)
         } catch {
@@ -271,7 +292,7 @@ final class ReviewData {
         updated.removeAll { $0.id == id }
         try napFile.save(updated)
         naps = updated
-        sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated)
+        sleepIndex = SleepReview(samples: allHealth.sleep, naps: updated, calendar: calendar)
         revision += 1
     }
 
@@ -303,7 +324,7 @@ final class ReviewData {
             workouts: health.workouts
         )
         allHealth = combined
-        sleepIndex = SleepReview(samples: combined.sleep, naps: naps)
+        sleepIndex = SleepReview(samples: combined.sleep, naps: naps, calendar: calendar)
         dayIndex = HealthDayIndex(health: combined, calendar: calendar)
         revision += 1
     }

@@ -60,7 +60,6 @@ struct TodayView: View {
 
     var body: some View {
         let sleep = data.sleep(on: referenceNow, calendar: calendar)
-        let sleepSummary = SleepStageSummary.build(from: sleep)
         let result = analysis
         let loading = result == nil || (!data.hasLocalSnapshot && data.canReadHealth && !data.hasCompletedInitialLoad)
 
@@ -81,8 +80,8 @@ struct TodayView: View {
                 summaryCard(result?.recent, loading: loading)
 
                 Group {
-                    if result?.recent.lastNight != nil || loading {
-                        sleepCard(result, summary: sleepSummary)
+                    if sleep.mainDuration != nil || loading {
+                        sleepCard(sleep)
                     }
 
                     bentoRow {
@@ -92,8 +91,8 @@ struct TodayView: View {
 
                     stepsCard(result)
 
-                    if result?.recent.lastNight == nil && !loading {
-                        sleepCard(result, summary: sleepSummary)
+                    if sleep.mainDuration == nil && !loading {
+                        sleepCard(sleep)
                     }
                 }
                 .redacted(reason: loading ? .placeholder : [])
@@ -247,106 +246,30 @@ struct TodayView: View {
         .accessibilityLabel("\(kind.title)，\(feeling?.descriptor.title ?? "未记录")，轻点记录")
     }
 
-    // MARK: - Card 2: 昨夜睡眠（有数据置顶，未戴表自然下沉）
-
-    private func sleepCard(_ result: ReviewAnalysis?, summary: SleepStageSummary?) -> some View {
-        let night = result?.recent.lastNight
-        let comparison = result?.homeHealth.sleep
-
-        return Button { openTrend(.sleep) } label: {
-            FGCard(padding: 20, cornerRadius: 24) {
-                VStack(alignment: .leading, spacing: 0) {
+    private func sleepCard(_ sleep: SleepDay) -> some View {
+        NavigationLink {
+            SleepDetailView(date: referenceNow, data: data)
+        } label: {
+            FGCard {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("昨夜睡眠")
-                            .font(.system(size: 12, weight: .medium))
-                            .tracking(0.2)
-                            .foregroundStyle(FGTheme.inkSecondary)
+                        Label("昨夜睡眠", systemImage: "moon.stars.fill")
                         Spacer()
-                        if night != nil, let summary {
-                            Text("\(summary.start.formatted(.dateTime.hour().minute())) – \(summary.end.formatted(.dateTime.hour().minute()))")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(FGTheme.inkTertiary)
-                        } else if night == nil {
-                            Text("未戴表")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(FGTheme.inkTertiary)
-                        }
+                        Image(systemName: "chevron.right")
                     }
-
-                    if let night {
-                        HStack(alignment: .bottom, spacing: 12) {
-                            FGDurationHero(duration: night.duration, size: 32)
-                            Spacer(minLength: 6)
-                            sleepStageMiniBar(deep: night.deepPercent, rem: night.remPercent)
-                        }
-                        .padding(.top, 12)
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    if let night = sleep.night {
+                        SleepOverview(night: night, data: data, date: referenceNow, compact: true)
                     } else {
-                        HStack(alignment: .bottom, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("昨夜未佩戴")
-                                    .font(.system(size: 20, weight: .semibold))
-                                    .tracking(-0.4)
-                                    .foregroundStyle(FGTheme.inkSecondary)
-                                Text("不影响白天心率与状态记录")
-                                    .font(.system(size: 11.5))
-                                    .foregroundStyle(FGTheme.inkTertiary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                            }
-                            Spacer(minLength: 4)
-                            compactWeekBars(result?.homeHealth.days ?? [], sleep: true, width: 118, height: 42)
-                        }
-                        .padding(.top, 12)
+                        Text(sleep.observedNapDuration == nil ? "暂无昨夜睡眠记录" : "仅有午睡记录")
+                            .font(.headline)
+                        Text(data.sleepReadFailed ? "睡眠读取失败，点此重试" : "查看历史或检查健康权限")
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
-
-                    comparisonStrip(comparison, avgLabel: "本周均", prevLabel: "较上周")
                 }
             }
         }
         .buttonStyle(FGPressButtonStyle())
-    }
-
-    private func sleepStageMiniBar(deep: Int?, rem: Int?) -> some View {
-        let deepVal = max(0, min(100, deep ?? 0))
-        let remVal = max(0, min(100 - deepVal, rem ?? 0))
-        let coreVal = max(0, 100 - deepVal - remVal)
-        let hasStages = deep != nil || rem != nil
-
-        return VStack(alignment: .trailing, spacing: 5) {
-            HStack(spacing: 8) {
-                Text("深睡 \(deep.map { "\($0)%" } ?? "–")")
-                Text("快速眼动 \(rem.map { "\($0)%" } ?? "–")")
-            }
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(FGTheme.inkTertiary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-
-            GeometryReader { geo in
-                let totalW = max(1, geo.size.width - 4)
-                HStack(spacing: 2) {
-                    if hasStages {
-                        if deepVal > 0 {
-                            Capsule().fill(FGTheme.sleepDeep)
-                                .frame(width: totalW * CGFloat(deepVal) / 100)
-                        }
-                        if coreVal > 0 {
-                            Capsule().fill(FGTheme.sleepCore)
-                                .frame(width: totalW * CGFloat(coreVal) / 100)
-                        }
-                        if remVal > 0 {
-                            Capsule().fill(FGTheme.sleepREM)
-                                .frame(width: totalW * CGFloat(remVal) / 100)
-                        }
-                    } else {
-                        Capsule().fill(FGTheme.barMid)
-                    }
-                }
-            }
-            .frame(height: 6)
-        }
-        .frame(width: 136)
     }
 
     // MARK: - Card 3: 双列对称 Bento（身体状态 + 体重）

@@ -62,7 +62,10 @@ public struct SleepStageSummary: Equatable, Sendable {
     }
 
     public static func build(from day: SleepDay) -> SleepStageSummary? {
-        let sleeping = day.samples.filter { $0.phase != .inBed }
+        guard let night = day.mainInterval else { return nil }
+        let sleeping = day.samples.filter {
+            $0.phase != .inBed && $0.start >= night.start && $0.end <= night.end
+        }
         guard let first = sleeping.min(by: { $0.start < $1.start }),
               let last = sleeping.max(by: { $0.end < $1.end }) else {
             return nil
@@ -77,7 +80,8 @@ public struct SleepStageSummary: Equatable, Sendable {
             let span = max(0, sample.end.timeIntervalSince(sample.start))
             switch sample.phase {
             case .deep: deep += span
-            case .core, .asleep: core += span
+            case .core: core += span
+            case .asleep: break
             case .rem: rem += span
             case .awake: awake += span
             case .inBed: break

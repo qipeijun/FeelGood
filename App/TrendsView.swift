@@ -634,8 +634,18 @@ private struct TrendPanel: View {
 
     private func lockedActionPill(date: Date, clear: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
-            Button { openDay(date) } label: {
-                FGGlassPillLabel(text: "看当日 ›", active: true, compact: true)
+            Group {
+                if metric == .sleep {
+                    NavigationLink {
+                        SleepDetailView(date: date, data: data)
+                    } label: {
+                        FGGlassPillLabel(text: "看当晚 ›", active: true, compact: true)
+                    }
+                } else {
+                    Button { openDay(date) } label: {
+                        FGGlassPillLabel(text: "看当日 ›", active: true, compact: true)
+                    }
+                }
             }
             .buttonStyle(FGPressButtonStyle(scale: 0.94))
 
@@ -1075,7 +1085,7 @@ private struct TrendPanel: View {
 
             HStack(spacing: 12) {
                 if isSleep {
-                    Text("虚线为 7 小时参考 · 轻点或横拖柱体查看当日 · 含已确认午睡")
+                    Text("虚线为 7 小时参考 · 轻点或横拖柱体查看当晚 · 不含午睡")
                 } else {
                     HStack(spacing: 5) {
                         RoundedRectangle(cornerRadius: 2.5).fill(FGTheme.barMid).frame(width: 8, height: 8)

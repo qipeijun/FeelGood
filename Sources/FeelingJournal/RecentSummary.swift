@@ -43,7 +43,7 @@ public struct RecentSummary: Equatable, Sendable {
 
     public init(index: PeriodComparisonIndex, health: HealthReview, entries: [FeelingEntry]) {
         let now = index.now
-        let sleepReview = SleepReview(samples: health.sleep.filter { $0.end <= now }, naps: [])
+        let sleepReview = SleepReview(samples: health.sleep.filter { $0.end <= now }, naps: [], calendar: index.calendar)
         lastNight = sleepReview.mainStages(on: now, calendar: index.calendar).map { night in
             LastNight(duration: night.duration,
                       deepPercent: night.deep.map { Int(($0 * 100).rounded()) },
