@@ -107,6 +107,15 @@ struct SleepDetailView: View {
                     SleepOverview(night: night, data: data, date: day)
                     SleepNightChart(night: night, data: data, date: day, selected: $selectedSpan) { sheet = .segments }
                         .id(SleepRequest(day: day, revision: data.revision))
+                } else if !data.sleepReadFailed && !data.loading && !sourceRows.isEmpty {
+                    FGCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("睡眠记录有冲突").font(.headline)
+                            Text("不同来源对同一时段的判断不一致，暂未计入睡眠。").font(.subheadline)
+                            Button("查看冲突来源") { sheet = .sources }
+                            Button("修正本晚记录") { sheet = .correction }
+                        }
+                    }
                 } else {
                     empty
                 }
@@ -174,11 +183,15 @@ struct SleepDetailView: View {
         selected = calendar.date(byAdding: .day, value: days, to: day)
     }
 
+    private var sourceRows: [SleepResolution] {
+        data.sleepIndex.sourceRows(on: day, calendar: calendar)
+    }
+
     private var napText: String {
         if let duration = sleep.observedNapDuration {
             return "午睡 \(DurationFormat.text(duration)) · 全天 \(DurationFormat.text(sleep.totalDuration))"
         }
-        return "午睡待确认"
+        return sleep.naps.contains { $0.status == .pending } ? "午睡待确认" : "查看午睡修正"
     }
 
     private var empty: some View {
@@ -221,13 +234,17 @@ struct SleepDetailView: View {
                 }
             } else { Text("暂无夜间时段") }
         case .sources:
-            if let span = sleep.mainInterval {
-                ForEach(data.sleepIndex.resolutions.filter { $0.interval.start < span.end && $0.interval.end > span.start }, id: \.interval) { row in
+            let rows = sourceRows
+            if !rows.isEmpty {
+                ForEach(rows, id: \.interval) { row in
                     VStack(alignment: .leading) {
                         Text(row.interval.sleepRange + " · " + row.reason.explanation)
                         Text(row.records.map { "\($0.source) · \($0.phase.sleepLabel)" }.joined(separator: " / "))
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                }
+                if rows.contains(where: { $0.reason == .uncertain }) {
+                    Button("修正记录或选择首选来源") { sheet = .correction }
                 }
             } else { Text("暂无主睡眠来源") }
         case .naps:

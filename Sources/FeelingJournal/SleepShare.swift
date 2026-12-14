@@ -34,7 +34,7 @@ public enum SleepShare {
             if privacy.measurements, let body { lines.append(body) }
             if privacy.morning, let feeling { lines.append(feeling) }
         case .week, .month:
-            let durations = report.days.compactMap(\.night).filter { $0.gaps.isEmpty }.map(\.duration)
+            let durations = report.days.compactMap { $0.night?.durationForAverage }
             guard !durations.isEmpty else { return [] }
             lines.append("平均睡眠 " + DurationFormat.text(durations.reduce(0,+) / Double(durations.count)))
             lines.append("完整记录 \(durations.count) / \(report.days.count) 晚")

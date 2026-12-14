@@ -117,6 +117,7 @@ struct SleepTrendsView: View {
 
         var hint: String {
             switch self {
+            case .sleep: "均值只统计记录无空缺的夜晚。缺测夜可点开查看已记录的时段。"
             case .gap: "按当天目标计算，午睡不抵消。没有目标或记录不全的夜晚不参与。"
             case .shift: "相邻两晚入睡、起床时间变化中较大的一个。记录断开时不跨天比较。"
             case .bedtime, .rise: "按当地时刻比较，入睡时间以中午为分界，跨午夜连续统计。"
@@ -134,7 +135,7 @@ struct SleepTrendsView: View {
 
     private func value(_ row: SleepTrend.Day) -> Double? {
         switch metric {
-        case .sleep: return row.night?.duration
+        case .sleep: return row.night?.durationForAverage
         case .nap: return row.sleep.observedNapDuration
         case .longest: return row.night?.longestSleep.duration
         case .gap: return row.gap
@@ -204,7 +205,14 @@ struct SleepTrendsView: View {
         let bucket = buckets.first { $0.id == selected }
         Text("截至 \(date.sleepDate) · 有效 \(numbers.count) / \(days.count) 晚").font(.caption)
 
-        if numbers.isEmpty {
+        if numbers.isEmpty && metric == .sleep && days.contains(where: { $0.night != nil }) {
+            Text("该范围内的夜晚都有记录空缺，暂不计算均值。")
+            ForEach(days.reversed().filter { $0.night != nil }) { day in
+                NavigationLink { SleepDetailView(date: day.id, data: data) } label: {
+                    LabeledContent(day.id.sleepDate, value: description(day))
+                }
+            }
+        } else if numbers.isEmpty {
             Text(metric.vital == nil ? "该范围暂无可用记录" : "暂无可读实测，请核对苹果健康记录和权限")
         } else {
             if metric == .morning {
@@ -253,6 +261,9 @@ struct SleepTrendsView: View {
 
     private func description(_ row: SleepTrend.Day) -> String {
         if metric == .morning { return feelings[row.id]?.label ?? "未回答" }
+        if metric == .sleep, let night = row.night, night.durationForAverage == nil {
+            return "已记录 " + DurationFormat.text(night.duration) + " · 有空缺"
+        }
         if metric == .gap && row.goal.duration == nil { return "未设目标" }
         return value(row).map(formatted) ?? "缺测"
     }

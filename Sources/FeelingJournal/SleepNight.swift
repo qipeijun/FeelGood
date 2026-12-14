@@ -37,6 +37,9 @@ public struct SleepNight: Equatable, Sendable {
     }
 
     /// 首次入睡到最后醒来的墙钟区间中点，不扣中途清醒。
+    /// 跨夜时长均值只使用无空缺的夜晚。单晚查看仍使用实际记录的 duration。
+    public var durationForAverage: TimeInterval? { gaps.isEmpty ? duration : nil }
+
     public var midpoint: Date { interval.start.addingTimeInterval(interval.duration / 2) }
     public var latency: TimeInterval? { bed.map { interval.start.timeIntervalSince($0.start) } }
     public var efficiency: Double? {

@@ -291,6 +291,7 @@ final class ReviewData {
     func updateSleep(calendar: Calendar, _ change: (inout SleepPreferences) throws -> Void) throws {
         var next = try preferencesFile.load() ?? SleepPreferences()
         try change(&next)
+        guard next != preferences else { return }
         try preferencesFile.save(next)
         guard preferences.edits != next.edits else {
             preferences = next

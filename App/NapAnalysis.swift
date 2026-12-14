@@ -50,7 +50,11 @@ struct NapAnalysis: View {
                         }
                     }
                 } else {
-                    NapDetail(id: nap.id, interval: span, source: nap.source, data: data).id(span)
+                    let duration = data.sleepIndex.confirmedDuration(of: nap)
+                    NapDetail(id: nap.id, interval: span, source: nap.source, data: data, duration: duration).id(span)
+                    if duration < span.duration {
+                        Text("已扣除本人修正的清醒时段 " + DurationFormat.text(span.duration - duration)).font(.caption)
+                    }
                     HStack {
                         Button("改时") { editing = nap }
                         let candidate = data.health.sleep.contains { $0.id == nap.id && $0.phase == .inBed }
@@ -86,11 +90,12 @@ private struct NapDetail: View {
     let source: String
     let data: ReviewData
     @Environment(\.calendar) private var calendar
+    var duration: TimeInterval? = nil
     @State private var measurements: NightReadings?
     @State private var failed = false
 
     var body: some View {
-        DisclosureGroup(source + " · " + interval.sleepRange + " · " + DurationFormat.text(interval.duration)) {
+        DisclosureGroup(source + " · " + interval.sleepRange + " · " + DurationFormat.text(duration ?? interval.duration)) {
             VStack(alignment: .leading, spacing: 10) {
                 if let measurements {
                     ForEach([HealthMetric.heartRate, .hrv], id: \.self) { metric in

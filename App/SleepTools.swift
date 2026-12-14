@@ -11,6 +11,7 @@ struct SleepCorrection: View {
     @State private var action = SleepEdits.Action.awake
     @State private var message = ""
     @State private var preview: String?
+    @State private var previewHint = ""
     @State private var dirty = false
 
     init(date: Date, data: ReviewData, selected: DateInterval?) {
@@ -29,11 +30,12 @@ struct SleepCorrection: View {
 
     private func save(_ change: (inout SleepEdits) throws -> Void) {
         do {
-            let before = sleep.mainDuration
+            let before = sleep
             let count = edits.items.count
             try data.updateSleep(calendar: calendar) { try change(&$0.edits) }
             if data.preferences.edits.items.count > count { dirty = false }
-            message = "已保存 · 主睡 " + DurationFormat.text(before) + " → " + DurationFormat.text(sleep.mainDuration)
+            preview = nil
+            message = before == sleep ? "已保存" : "已保存 · " + SleepReview.Change(previous: before, current: sleep).summary
         } catch { message = "修正未保存，请检查时间并重试" }
     }
 
@@ -48,9 +50,15 @@ struct SleepCorrection: View {
                 }
             }
         }
-        .onChange(of: start) { dirty = true }
-        .onChange(of: end) { dirty = true }
-        .onChange(of: action) { dirty = true }
+        .onChange(of: start) { edited() }
+        .onChange(of: end) { edited() }
+        .onChange(of: action) { edited() }
+    }
+
+    private func edited() {
+        dirty = true
+        message = ""
+        preview = nil
     }
 
     private var fields: some View {
@@ -65,7 +73,7 @@ struct SleepCorrection: View {
             DatePicker("开始", selection: $start, in: ...Date())
             DatePicker("结束", selection: $end, in: ...Date())
             if let preview { Text(preview).monospacedDigit() }
-            else { Text("请选择有效时段，最长 24 小时。调整起止需要原有主睡眠。").font(.caption) }
+            else if !previewHint.isEmpty && message.isEmpty { Text(previewHint).font(.caption) }
             if !message.isEmpty { Text(message).font(.caption) }
             Divider()
             Picker("全部日期首选来源", selection: Binding(get: { edits.preferredSource }, set: { value in
@@ -83,8 +91,16 @@ struct SleepCorrection: View {
         }
         .task(id: "\(start.timeIntervalSince1970)/\(end.timeIntervalSince1970)/\(action.rawValue)/\(data.revision)") {
             preview = nil
+            previewHint = ""
             var next = edits
-            guard (try? next.add(action, start: start, end: end, original: sleep.mainInterval)) != nil else { return }
+            guard (try? next.add(action, start: start, end: end, original: sleep.mainInterval)) != nil else {
+                previewHint = "请选择有效时段，最长 24 小时。调整起止须与原主睡眠有交集。"
+                return
+            }
+            guard next != edits else {
+                previewHint = "与已保存记录一致"
+                return
+            }
             let samples = data.health.sleep
             let naps = data.naps
             let calendar = calendar
@@ -93,7 +109,8 @@ struct SleepCorrection: View {
                 SleepReview(samples: samples, naps: naps, calendar: calendar, edits: next).day(date, calendar: calendar)
             }.value
             guard !Task.isCancelled else { return }
-            preview = date.sleepDate + " 主睡 " + DurationFormat.text(sleep.mainDuration) + " → " + DurationFormat.text(after.mainDuration)
+            let change = SleepReview.Change(previous: sleep, current: after)
+            preview = date.sleepDate + " · " + (sleep == after ? "当日时长不变" : change.summary)
         }
     }
 }

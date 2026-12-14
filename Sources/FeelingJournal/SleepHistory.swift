@@ -105,7 +105,10 @@ public struct SleepHistory: Sendable {
         }
         var rows: [Metric: Row] = [:]
         for metric in Metric.allCases {
-            let values = nights.compactMap { day, night in metric.value(night, readings: readings[day]) }
+            let values = nights.compactMap { day, night -> Double? in
+                if case .mean28 = reference, metric == .sleep { return night.durationForAverage }
+                return metric.value(night, readings: readings[day])
+            }
             rows[metric] = Row(current: current.flatMap { metric.value($0, readings: readings[key]) },
                                reference: values.isEmpty ? nil : values.reduce(0, +) / Double(values.count),
                                referenceCount: values.count)

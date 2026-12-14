@@ -80,6 +80,7 @@ public struct PeriodComparisonIndex: Sendable {
     private let weights: [HealthReading]
     private var weightValues: [String: [Date: Double]] = [:]
     private var values: [ComparisonMetric: [Date: Double]] = [:]
+    private var completeNights: [Date: TimeInterval] = [:]
     private(set) var nights: [Date: TimeInterval] = [:]
     private var moods: [Date: Feeling] = [:]
 
@@ -124,6 +125,7 @@ public struct PeriodComparisonIndex: Sendable {
             let result = sleep.day(day, calendar: calendar)
             values[.sleep, default: [:]][day] = result.totalDuration
             nights[day] = result.mainDuration
+            completeNights[day] = result.night?.durationForAverage
         }
         // 全天心情优先；同类即时感受以最后一次为准。
         let reports = Self.currentEntries(entries, now: now)
@@ -161,7 +163,7 @@ public struct PeriodComparisonIndex: Sendable {
 
     var nightIndex: Self {
         var overnight = self
-        overnight.values[.sleep] = nights
+        overnight.values[.sleep] = completeNights
         return overnight
     }
 

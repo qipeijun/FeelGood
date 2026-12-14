@@ -31,6 +31,18 @@ public struct SleepEdits: Codable, Equatable, Sendable {
         }
     }
 
+    /// 同一时段最新一次调整决定边界。重新放回已裁剪的区间时，恢复之前的明确修正或当前实测。
+    func effectiveEdit(at date: Date, hasMeasurement: Bool) -> Edit? {
+        guard let latest = items.last(where: { $0.covers(date) }) else { return nil }
+        guard latest.action == .adjust, latest.interval.start <= date, date < latest.interval.end else {
+            return latest
+        }
+        if let explicit = items.last(where: { $0.action != .adjust && $0.covers(date) }) {
+            return explicit
+        }
+        return hasMeasurement ? nil : latest
+    }
+
     public struct Invalid: Error {}
     public var items: [Edit] = []
     public var dismissed: Set<UUID> = []
@@ -40,7 +52,12 @@ public struct SleepEdits: Codable, Equatable, Sendable {
     public mutating func add(_ action: Action, start: Date, end: Date, original: DateInterval? = nil) throws {
         guard start < end, end.timeIntervalSince(start) <= 86400,
               action != .adjust || original.map({ $0.start < end && $0.end > start }) == true else { throw Invalid() }
-        items.append(Edit(id: UUID(), action: action, interval: DateInterval(start: start, end: end),
+        let interval = DateInterval(start: start, end: end)
+        if action == .adjust, original == interval { return }
+        // 区间内已有同一操作时不追加。其间若另有交叠修正，仍允许再次覆盖。
+        if let last = items.last(where: { $0.bounds.start < end && start < $0.bounds.end }),
+           last.interval == interval, last.action == action, action != .adjust || last.original == original { return }
+        items.append(Edit(id: UUID(), action: action, interval: interval,
                           original: action == .adjust ? original : nil))
     }
 }

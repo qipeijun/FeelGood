@@ -77,7 +77,8 @@ public struct SleepReview: Sendable {
     public let resolutions: [SleepResolution]
     private let samples: [AttributedSample]
     private let sessions: [[DateInterval]]
-    private let sleepingIntervals: [DateInterval]
+    private let napExclusions: [DateInterval]
+    private let correctedAwake: [DateInterval]
     private let naps: [Nap]
 
     public init(samples: [SleepSample], naps: [Nap], calendar: Calendar = .current, preferredSource: String? = nil, edits: SleepEdits = SleepEdits()) {
@@ -87,7 +88,12 @@ public struct SleepReview: Sendable {
         let resolved = resolutions.compactMap(\.selected)
         let intervals = Self.union(resolved.filter { $0.phase.countsAsSleep }
             .map { DateInterval(start: $0.start, end: $0.end) })
-        sleepingIntervals = intervals
+        let awake = resolutions.compactMap { row in
+            row.reason == .corrected && row.selected?.phase == .awake ? row.interval : nil
+        }
+        correctedAwake = awake
+        // 已确认午睡不能填回本人明确标为清醒的时段。设备原始判定仍可被本人确认覆盖。
+        napExclusions = awake.isEmpty ? intervals : Self.union(intervals + awake)
         sessions = Self.episodes(intervals, calendar: calendar, edits: edits)
         self.samples = Self.attribute(resolved + valid.filter { $0.phase == .inBed }, to: sessions)
         let bounds = sessions.compactMap { group -> DateInterval? in
@@ -110,6 +116,27 @@ public struct SleepReview: Sendable {
 
     public static func day(_ date: Date, samples: [SleepSample], naps: [Nap], calendar: Calendar) -> SleepDay {
         SleepReview(samples: samples, naps: naps, calendar: calendar).day(date, calendar: calendar)
+    }
+
+    /// 无法确定主睡眠时，按连续冲突的结束日提供原始依据，不把冲突计作睡着。
+    public func sourceRows(on date: Date, calendar: Calendar) -> [SleepResolution] {
+        let main = day(date, calendar: calendar).mainInterval
+        var result = [SleepResolution]()
+        var conflictEnd: Date?
+        var nextStart: Date?
+        for row in resolutions.reversed() {
+            if row.reason == .uncertain {
+                if conflictEnd == nil || nextStart != row.interval.end { conflictEnd = row.interval.end }
+            } else {
+                conflictEnd = nil
+            }
+            let overlaps = main.map { row.interval.start < $0.end && row.interval.end > $0.start } ?? false
+            if overlaps || conflictEnd.map({ calendar.isDate($0, inSameDayAs: date) }) == true {
+                result.append(row)
+            }
+            nextStart = row.interval.start
+        }
+        return result.reversed()
     }
 
     /// 以起床日期归档，合并各来源重叠的睡着时段。
@@ -167,11 +194,18 @@ public struct SleepReview: Sendable {
         return (total, ratio(.deep), ratio(.rem))
     }
 
+    /// 保留原始午睡及其标识供改时、删除和撤销，只显示扣除本人清醒修正后的实睡。
+    public func confirmedDuration(of nap: Nap) -> TimeInterval {
+        guard nap.status == .confirmed, nap.start < nap.end else { return 0 }
+        let span = DateInterval(start: nap.start, end: nap.end)
+        return span.duration - correctedAwake.reduce(0) { $0 + ($1.intersection(with: span)?.duration ?? 0) }
+    }
+
     private func uncoveredNap(start: Date, end: Date) -> [DateInterval] {
         // 起床日可能在次日时，已归档的睡眠仍优先于本人补记。
         var remainingStart = start
         var remaining: [DateInterval] = []
-        for interval in sleepingIntervals {
+        for interval in napExclusions {
             if interval.end <= remainingStart { continue }
             if interval.start >= end { break }
             if remainingStart < interval.start {
@@ -275,12 +309,20 @@ public extension SleepReview {
         public let previous: SleepDay?
         public let current: SleepDay?
 
+        public init(previous: SleepDay?, current: SleepDay?) {
+            self.previous = previous
+            self.current = current
+        }
+
         public var summary: String {
-            let old = DurationFormat.text(previous?.mainDuration)
-            let new = DurationFormat.text(current?.mainDuration)
-            if old != new { return "主睡眠从\(old)更新为\(new)" }
-            if previous?.observedNapDuration != current?.observedNapDuration { return "午睡时长已更新" }
-            return "睡眠时段或来源已更新"
+            var parts: [String] = []
+            if previous?.mainDuration != current?.mainDuration {
+                parts.append("主睡眠从" + DurationFormat.text(previous?.mainDuration) + "更新为" + DurationFormat.text(current?.mainDuration))
+            }
+            if previous?.observedNapDuration != current?.observedNapDuration {
+                parts.append("午睡从" + DurationFormat.text(previous?.observedNapDuration) + "更新为" + DurationFormat.text(current?.observedNapDuration))
+            }
+            return parts.isEmpty ? "睡眠时段或来源已更新" : parts.joined(separator: "，")
         }
     }
 
@@ -296,6 +338,13 @@ public extension SleepReview {
         var dates = Set(napDates)
         for date in Set(before.keys).union(after.keys) where before[date] != after[date] {
             dates.insert(date)
+        }
+        // 拆分已有空缺或合并两段时，原始样本和起床日期都可能不变。
+        if sessions != old.sessions {
+            let previous = Set(old.sessions)
+            for group in previous.symmetricDifference(sessions) {
+                if let end = group.last?.end { dates.insert(calendar.startOfDay(for: end)) }
+            }
         }
         var result: [Date: Change] = [:]
         for date in dates {
