@@ -1,0 +1,2410 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-phase="p0" data-width="393" data-font="normal" data-gray="off" data-opaque="off">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FeelGood 睡眠专题 · 琉璃交互评审 (v1.1-review)</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      --font-num: ui-rounded, "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --sf: 1;
+    }
+
+    [data-theme="dark"] {
+      --stage-bg: #050507;
+      --stage-bar: rgba(24, 25, 31, 0.78);
+      --stage-border: rgba(255, 255, 255, 0.09);
+      --stage-ink: #F5F5F7;
+      --stage-muted: rgba(255, 255, 255, 0.50);
+
+      --phone-bg: #07080C;
+      --glass: rgba(20, 21, 26, 0.60);
+      --glass-strong: rgba(28, 30, 38, 0.88);
+      --glass-recess: rgba(255, 255, 255, 0.04);
+      --glass-pill: rgba(255, 255, 255, 0.07);
+      --glass-pill-active: rgba(255, 255, 255, 0.16);
+      --glass-tabbar: rgba(22, 23, 28, 0.76);
+      --glass-sheet: rgba(18, 19, 24, 0.94);
+
+      --rim-top: rgba(255, 255, 255, 0.17);
+      --rim-mid: rgba(255, 255, 255, 0.07);
+      --rim-bottom: rgba(255, 255, 255, 0.025);
+      --hairline: rgba(255, 255, 255, 0.075);
+      --hairline-strong: rgba(255, 255, 255, 0.15);
+
+      --ink: #FFFFFF;
+      --ink-2: rgba(255, 255, 255, 0.58);
+      --ink-3: rgba(255, 255, 255, 0.34);
+
+      --cta-bg: #FFFFFF;
+      --cta-ink: #090A0E;
+
+      --bar-low: rgba(255, 255, 255, 0.18);
+      --bar-mid: rgba(255, 255, 255, 0.46);
+      --bar-hi: rgba(255, 255, 255, 0.92);
+
+      --emerald: #22C55E;
+      --emerald-soft: rgba(34, 197, 94, 0.12);
+      --amber: #EAB308;
+      --crimson: #F43F5E;
+
+      --st-deep: #FFFFFF;
+      --st-core: rgba(255, 255, 255, 0.46);
+      --st-rem: #22C55E;
+      --st-awake: #EAB308;
+      --st-unstaged: rgba(255, 255, 255, 0.36);
+      --st-gap-stroke: rgba(255, 255, 255, 0.25);
+      --st-gap-fill: rgba(255, 255, 255, 0.02);
+      --curtain: rgba(255, 255, 255, 0.085);
+
+      --shadow-card: 0 16px 38px rgba(0, 0, 0, 0.38);
+      --fade-bottom: rgba(7, 8, 12, 0.94);
+    }
+
+    [data-theme="light"] {
+      --stage-bg: #E5E9F0;
+      --stage-bar: rgba(255, 255, 255, 0.80);
+      --stage-border: rgba(9, 11, 16, 0.08);
+      --stage-ink: #0B0D12;
+      --stage-muted: rgba(9, 11, 16, 0.52);
+
+      --phone-bg: #E9EDF3;
+      --glass: rgba(255, 255, 255, 0.70);
+      --glass-strong: rgba(255, 255, 255, 0.94);
+      --glass-recess: rgba(9, 11, 16, 0.038);
+      --glass-pill: rgba(255, 255, 255, 0.65);
+      --glass-pill-active: #FFFFFF;
+      --glass-tabbar: rgba(255, 255, 255, 0.82);
+      --glass-sheet: rgba(248, 249, 252, 0.96);
+
+      --rim-top: rgba(255, 255, 255, 0.98);
+      --rim-mid: rgba(255, 255, 255, 0.56);
+      --rim-bottom: rgba(9, 11, 16, 0.075);
+      --hairline: rgba(9, 11, 16, 0.075);
+      --hairline-strong: rgba(9, 11, 16, 0.15);
+
+      --ink: #090B10;
+      --ink-2: rgba(9, 11, 16, 0.55);
+      --ink-3: rgba(9, 11, 16, 0.34);
+
+      --cta-bg: #090B10;
+      --cta-ink: #FFFFFF;
+
+      --bar-low: rgba(10, 12, 16, 0.13);
+      --bar-mid: rgba(10, 12, 16, 0.34);
+      --bar-hi: rgba(10, 12, 16, 0.84);
+
+      --emerald: #16A34A;
+      --emerald-soft: rgba(22, 163, 74, 0.10);
+      --amber: #CA8A04;
+      --crimson: #E11D48;
+
+      --st-deep: #0A0C10;
+      --st-core: rgba(10, 12, 16, 0.35);
+      --st-rem: #16A34A;
+      --st-awake: #CA8A04;
+      --st-unstaged: rgba(10, 12, 16, 0.30);
+      --st-gap-stroke: rgba(10, 12, 16, 0.24);
+      --st-gap-fill: rgba(10, 12, 16, 0.02);
+      --curtain: rgba(9, 11, 16, 0.06);
+
+      --shadow-card: 0 10px 28px rgba(15, 23, 42, 0.06);
+      --fade-bottom: rgba(233, 237, 243, 0.94);
+    }
+
+    [data-opaque="on"][data-theme="dark"] { --glass: #15171D; --glass-tabbar: #15171D; --glass-sheet: #13151B; }
+    [data-opaque="on"][data-theme="light"] { --glass: #FFFFFF; --glass-tabbar: #FFFFFF; --glass-sheet: #F7F8FB; }
+    [data-opaque="on"] .card, [data-opaque="on"] .tab-bar, [data-opaque="on"] .plus-orb, [data-opaque="on"] .sheet {
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    }
+    [data-gray="on"] .phone-screen { filter: grayscale(100%); }
+    [data-font="large"] { --sf: 1.16; }
+    [data-font="large"] .readout-slot { min-height: 76px; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--stage-bg);
+      color: var(--stage-ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 14px 28px;
+      gap: 14px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.3s ease;
+    }
+
+    /* =========================================================
+       ULTRA-QUIET SINGLE-LINE FLOATING REVIEW PILL (NO DASHBOARD CLUTTER!)
+    ========================================================= */
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: var(--stage-bar);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--stage-border);
+      max-width: 100%;
+    }
+    .sp-btn {
+      border: none; background: transparent; color: var(--stage-muted);
+      font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 999px;
+      cursor: pointer; font-family: inherit; transition: all 0.15s ease; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .sp-btn:hover { color: var(--stage-ink); }
+    .sp-btn.active { background: var(--glass-pill-active); color: var(--stage-ink); font-weight: 600; }
+    .sp-sep { width: 1px; height: 14px; background: var(--stage-border); margin: 0 2px; }
+    .sp-select {
+      border: none; background: transparent; color: var(--stage-ink);
+      font-size: 12px; font-weight: 600; padding: 5px 6px; cursor: pointer;
+      font-family: inherit; outline: none;
+    }
+
+    /* COLLAPSIBLE REVIEW DRAWER (SLIDES OUT ONLY WHEN USER NEEDS SCENARIOS/A11Y) */
+    .drawer-scrim {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(0, 0, 0, 0.35);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .drawer-scrim.open { opacity: 1; pointer-events: auto; }
+    .review-drawer {
+      position: fixed; top: 14px; right: 14px; bottom: 14px; z-index: 95;
+      width: 310px; max-width: calc(100vw - 28px);
+      border-radius: 26px;
+      background: var(--glass-sheet);
+      backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px);
+      border: 1px solid var(--rim-top);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.28s var(--ease);
+      display: flex; flex-direction: column; overflow: hidden;
+      color: var(--ink);
+    }
+    .review-drawer.open { transform: translateX(0); }
+    .rd-head { padding: 18px 18px 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--hairline); }
+    .rd-body { padding: 14px 18px 24px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+    .rd-label { font-size: 11px; font-weight: 600; color: var(--ink-3); letter-spacing: 0.04em; margin-bottom: 8px; }
+    .rd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rd-chip {
+      border: 1px solid var(--hairline); background: var(--glass-recess);
+      color: var(--ink-2); font-size: 11.5px; padding: 6px 10px; border-radius: 10px;
+      cursor: pointer; font-family: inherit; transition: all 0.14s ease;
+    }
+    .rd-chip:hover { color: var(--ink); border-color: var(--rim-mid); }
+    .rd-chip.active { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; font-weight: 600; }
+
+    /* =========================================================
+       IPHONE FRAME
+    ========================================================= */
+    .phone-frame {
+      width: 393px; height: 852px; border-radius: 54px; padding: 9px;
+      background: linear-gradient(155deg, rgba(255,255,255,0.18), rgba(255,255,255,0.03) 42%, rgba(0,0,0,0.45));
+      box-shadow: 0 42px 110px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255,255,255,0.10);
+      position: relative; max-width: 100%; transition: width 0.25s var(--ease);
+    }
+    [data-width="375"] .phone-frame { width: 375px; height: 812px; border-radius: 48px; }
+    [data-theme="light"] .phone-frame {
+      background: linear-gradient(155deg, #FFFFFF, #CFD5DF 55%, #B4BCC9);
+      box-shadow: 0 32px 84px rgba(15, 23, 42, 0.15), 0 0 0 1px rgba(255,255,255,0.85);
+    }
+
+    .phone-screen {
+      width: 100%; height: 100%; border-radius: 45px;
+      background: var(--phone-bg); position: relative; overflow: hidden;
+      display: flex; flex-direction: column; isolation: isolate;
+    }
+    [data-width="375"] .phone-screen { border-radius: 40px; }
+
+    .satin-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+    .satin-bg svg { width: 100%; height: 100%; display: block; }
+    [data-theme="light"] .satin-dark { opacity: 0; }
+    [data-theme="dark"] .satin-light { opacity: 0; }
+    [data-opaque="on"] .satin-bg { opacity: 0; }
+
+    .status-bar {
+      position: relative; z-index: 20; height: 52px; padding: 13px 26px 0;
+      display: flex; align-items: center; justify-content: space-between;
+      color: var(--ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; flex-shrink: 0;
+    }
+    .island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 114px; height: 32px; border-radius: 20px; background: #000; }
+    .status-right { display: flex; align-items: center; gap: 6px; }
+    .batt { width: 23px; height: 11px; border-radius: 3.5px; border: 1.2px solid currentColor; padding: 1.5px; display: flex; align-items: center; opacity: 0.9; }
+    .batt i { width: 76%; height: 100%; background: currentColor; border-radius: 1.5px; display: block; }
+
+    .viewport {
+      position: relative; z-index: 5; flex: 1; overflow-y: auto;
+      padding: 6px 18px 110px; scrollbar-width: none;
+    }
+    .viewport::-webkit-scrollbar { display: none; }
+    .viewport.no-dock { padding-bottom: 44px; }
+    .bottom-fade {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 96px;
+      background: linear-gradient(to top, var(--fade-bottom) 20%, transparent);
+      z-index: 12; pointer-events: none;
+    }
+
+    /* =========================================================
+       MINIMALIST GLASS & EDITORIAL PRIMITIVES
+    ========================================================= */
+    .card {
+      position: relative; border-radius: 24px;
+      background: var(--glass);
+      backdrop-filter: blur(36px) saturate(140%); -webkit-backdrop-filter: blur(36px) saturate(140%);
+      box-shadow: var(--shadow-card); padding: 18px 18px 16px;
+      transition: transform 0.14s ease;
+    }
+    .card::before {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+      background: linear-gradient(150deg, var(--rim-top) 0%, var(--rim-mid) 36%, var(--rim-bottom) 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+    }
+    .card.tap { cursor: pointer; }
+    .card.tap:active { transform: scale(0.985); }
+
+    .recess { border-radius: 14px; background: var(--glass-recess); border: 1px solid var(--hairline); }
+
+    .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.038em; line-height: 1; }
+    .tab-num { font-variant-numeric: tabular-nums; }
+    .h1 { font-size: calc(30px * var(--sf)); font-weight: 700; letter-spacing: -0.035em; color: var(--ink); line-height: 1.06; }
+    .eyebrow { font-size: calc(12.5px * var(--sf)); color: var(--ink-2); font-weight: 500; letter-spacing: 0.01em; }
+    .meta { font-size: calc(11.5px * var(--sf)); color: var(--ink-3); font-weight: 400; letter-spacing: 0.01em; }
+    .col { display: flex; flex-direction: column; gap: 16px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .divider { height: 1px; background: var(--hairline); }
+
+    .d-good { color: var(--emerald); font-weight: 600; }
+    .d-amber { color: var(--amber); font-weight: 600; }
+    .d-neu { color: var(--ink); font-weight: 600; }
+
+    .link-btn {
+      border: none; background: transparent; color: var(--ink-2);
+      font-size: calc(12px * var(--sf)); font-weight: 500;
+      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 3px;
+    }
+    .link-btn:hover { color: var(--ink); }
+
+    .mini-seg {
+      display: inline-flex; background: var(--glass-recess);
+      border: 1px solid var(--hairline); border-radius: 999px; padding: 2px;
+    }
+    .mini-seg button {
+      border: none; background: transparent; color: var(--ink-2);
+      font-size: calc(11px * var(--sf)); font-weight: 500; padding: 3.5px 9px; border-radius: 999px;
+      cursor: pointer; font-family: inherit; transition: all 0.14s ease; white-space: nowrap;
+    }
+    .mini-seg button.active { background: var(--glass-pill-active); color: var(--ink); font-weight: 600; }
+
+    .pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--glass-pill); border: 1px solid var(--rim-mid);
+      color: var(--ink-2); font-size: calc(12px * var(--sf)); font-weight: 500;
+      cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+    .pill.active { background: var(--glass-pill-active); border-color: var(--rim-top); color: var(--ink); font-weight: 600; }
+    .pill.cta { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; font-weight: 600; }
+    .pill.sm { padding: 4px 10px; font-size: calc(11px * var(--sf)); }
+
+    /* CLEAN SUBPAGE NAV (3 QUIET ANCHORS ONLY) */
+    .sub-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 0 6px; min-height: 38px;
+    }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 2px;
+      border: none; background: transparent; color: var(--ink);
+      font-size: calc(14px * var(--sf)); font-weight: 500; cursor: pointer; font-family: inherit;
+    }
+    .date-trigger {
+      border: none; background: transparent; color: var(--ink);
+      font-size: calc(14px * var(--sf)); font-weight: 600;
+      display: inline-flex; align-items: center; gap: 4px;
+      cursor: pointer; font-family: inherit; padding: 4px 8px; border-radius: 999px;
+    }
+    .date-trigger:hover { background: var(--glass-recess); }
+    .nav-right { display: inline-flex; align-items: center; gap: 6px; }
+    .nav-text-btn {
+      border: none; background: var(--glass-pill); border: 1px solid var(--rim-mid);
+      color: var(--ink); font-size: calc(12px * var(--sf)); font-weight: 500;
+      height: 30px; padding: 0 11px; border-radius: 999px; cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .nav-more-btn {
+      width: 30px; height: 30px; border-radius: 50%;
+      border: 1px solid var(--rim-mid); background: var(--glass-pill);
+      color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* EDITORIAL UNBOXED HERO (FLOATS DIRECTLY ON SATIN CANVAS) */
+    .hero-block { padding: 6px 4px 2px; }
+    .hero-num { font-size: calc(42px * var(--sf)); font-weight: 700; color: var(--ink); }
+    .hero-meta-line {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-top: 8px; font-size: calc(13px * var(--sf)); color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-3); }
+    .hero-note {
+      margin-top: 8px; font-size: calc(13px * var(--sf)); color: var(--ink-2); line-height: 1.5;
+    }
+    .subtle-notice {
+      margin-top: 12px; padding: 9px 13px; border-radius: 14px;
+      background: var(--glass); border: 1px solid var(--hairline);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: calc(12px * var(--sf)); color: var(--ink-2); line-height: 1.4;
+    }
+
+    /* QUIET ADR-0002 FIXED READOUT SLOT */
+    .readout-slot {
+      min-height: 54px;
+      padding: 8px 11px;
+      border-radius: 13px;
+      background: var(--glass-recess);
+      display: flex; flex-direction: column; justify-content: center; gap: 3px;
+      margin-top: 12px;
+      transition: background 0.16s ease;
+    }
+    .readout-slot.locked { background: var(--glass-pill); }
+    .rs-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rs-title { font-size: calc(13px * var(--sf)); font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+    .rs-sub { font-size: calc(11.5px * var(--sf)); color: var(--ink-2); font-variant-numeric: tabular-nums; line-height: 1.38; }
+
+    /* CHART SHELL */
+    .chart-shell { position: relative; margin-top: 10px; user-select: none; touch-action: pan-y; }
+    .chart-shell svg { width: 100%; display: block; overflow: visible; }
+    .chart-hit { cursor: crosshair; }
+
+    /* BORDERLESS TEXT STAGE LEGEND (ZERO PILL CLUTTER!) */
+    .stage-legend {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 6px 12px; margin-top: 10px; padding: 2px 2px 0;
+    }
+    .sl-item {
+      border: none; background: transparent; padding: 3px 0;
+      display: inline-flex; align-items: center; gap: 5px;
+      color: var(--ink-2); font-size: calc(11.5px * var(--sf)); cursor: pointer;
+      font-family: inherit; font-variant-numeric: tabular-nums; transition: opacity 0.15s ease, color 0.15s ease;
+    }
+    .sl-item:hover { color: var(--ink); }
+    .sl-item.active { color: var(--ink); font-weight: 600; }
+    .sl-item.dim { opacity: 0.35; }
+    .sw { width: 8px; height: 8px; border-radius: 2.5px; display: inline-block; flex-shrink: 0; }
+    .sw-deep { background: var(--st-deep); }
+    .sw-core { background: var(--st-core); }
+    .sw-rem { background: var(--st-rem); }
+    .sw-awake { background: var(--st-awake); }
+    .sw-unstaged { background: repeating-linear-gradient(45deg, var(--st-unstaged) 0 2px, transparent 2px 4px); border: 1px solid var(--st-unstaged); }
+    .sw-gap { background: transparent; border: 1.2px dashed var(--st-gap-stroke); }
+
+    /* ZOOM SLIDER (HIDDEN UNTIL 2x) */
+    .zoom-bar {
+      display: none; align-items: center; gap: 8px; margin-top: 8px;
+      font-size: 11px; color: var(--ink-3);
+    }
+    .zoom-bar.show { display: flex; }
+    .zoom-bar input[type="range"] { flex: 1; accent-color: var(--ink); height: 2px; cursor: pointer; }
+
+    /* CLEAN NATIVE LIST INSIDE SINGLE CARD (NO CARD-IN-CARD) */
+    .clean-list { display: flex; flex-direction: column; margin-top: 6px; }
+    .cl-row {
+      width: 100%; border: none; background: transparent; text-align: left; font-family: inherit;
+      padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border-bottom: 1px solid var(--hairline); cursor: pointer; transition: opacity 0.14s ease;
+      position: relative;
+    }
+    .cl-row:last-child { border-bottom: none; padding-bottom: 4px; }
+    .cl-row.active .cl-t { color: var(--ink); }
+    .cl-row.active::before {
+      content: ""; position: absolute; left: -18px; top: 12px; bottom: 12px;
+      width: 3px; border-radius: 0 3px 3px 0; background: var(--ink);
+    }
+    .cl-t { font-size: calc(13.5px * var(--sf)); font-weight: 600; color: var(--ink); }
+    .cl-s { font-size: calc(12px * var(--sf)); color: var(--ink-2); margin-top: 3px; line-height: 1.4; }
+    .cl-r { font-size: calc(12px * var(--sf)); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* COMPACT 1-ROW WAKING SELF-REPORT */
+    .wake-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px; }
+    .wake-opt {
+      border: none; background: var(--glass-recess); border-radius: 14px;
+      padding: 9px 2px 7px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+      color: var(--ink-2); font-size: calc(10.5px * var(--sf)); cursor: pointer; font-family: inherit;
+      transition: all 0.14s ease;
+    }
+    .wake-opt:hover { color: var(--ink); }
+    .wake-opt.selected { background: var(--cta-bg); color: var(--cta-ink); font-weight: 600; }
+    .wake-opt.selected svg { color: var(--cta-ink) !important; }
+
+    /* COMPARE CLEAN ROWS (NO HEAVY BORDERS) */
+    .cmp-list { display: flex; flex-direction: column; margin-top: 6px; }
+    .cmp-line {
+      display: grid; grid-template-columns: 74px 1fr auto 1fr; align-items: center; gap: 6px;
+      padding: 11px 0; border-bottom: 1px solid var(--hairline);
+      font-size: calc(12.5px * var(--sf)); font-variant-numeric: tabular-nums;
+    }
+    .cmp-line:last-child { border-bottom: none; padding-bottom: 2px; }
+    .cmp-k { color: var(--ink-2); }
+    .cmp-a { color: var(--ink); font-weight: 600; }
+    .cmp-d { color: var(--ink-3); font-size: calc(11px * var(--sf)); text-align: center; padding: 0 4px; }
+    .cmp-b { color: var(--ink-2); text-align: right; }
+
+    /* MINI STAGE BAR (HOME) */
+    .mini-bar { height: 8px; border-radius: 99px; overflow: hidden; display: flex; gap: 1.5px; margin-top: 14px; background: var(--glass-recess); }
+    .mb-s { height: 100%; border-radius: 2px; }
+    .mb-s.deep { background: var(--st-deep); }
+    .mb-s.core { background: var(--st-core); }
+    .mb-s.rem { background: var(--st-rem); }
+    .mb-s.awake { background: var(--st-awake); }
+    .mb-s.unstaged { background: repeating-linear-gradient(45deg, var(--st-unstaged) 0 2px, transparent 2px 4px); }
+    .mb-s.gap { background: transparent; border: 1px dashed var(--st-gap-stroke); }
+
+    /* TRENDS BARS */
+    .t-bar-wrap { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; cursor: pointer; }
+    .t-bar { width: 100%; max-width: 22px; border-radius: 6px; background: var(--bar-mid); transition: all 0.16s ease; }
+    .t-bar.hi { background: var(--bar-hi); }
+    .t-bar.dim { opacity: 0.3; }
+    .t-bar.lock { background: var(--ink); box-shadow: 0 0 0 2px var(--rim-top); }
+    .t-bar.none { height: 2px !important; background: var(--hairline-strong); border-radius: 1px; }
+
+    /* TIMELINE (DAILY) */
+    .tl { display: flex; flex-direction: column; gap: 12px; }
+    .tl-row { display: grid; grid-template-columns: 38px 12px 1fr; gap: 10px; align-items: start; }
+    .tl-t { font-size: 11px; color: var(--ink-3); padding-top: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+    .tl-axis { display: flex; flex-direction: column; align-items: center; align-self: stretch; padding-top: 18px; position: relative; }
+    .tl-axis::after { content: ""; position: absolute; top: 28px; bottom: -22px; width: 1px; background: var(--hairline); }
+    .tl-row:last-child .tl-axis::after { display: none; }
+    .nd-o { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--ink-2); background: var(--phone-bg); z-index: 1; }
+    .nd-s { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); z-index: 1; }
+
+    /* FLOATING DOCK */
+    .dock { position: absolute; left: 16px; right: 16px; bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 10px; transition: opacity 0.2s ease, transform 0.2s ease; }
+    .dock.hidden { opacity: 0; pointer-events: none; transform: translateY(16px); }
+    .tab-bar {
+      flex: 1; height: 56px; border-radius: 999px;
+      background: var(--glass-tabbar); backdrop-filter: blur(34px) saturate(160%); -webkit-backdrop-filter: blur(34px) saturate(160%);
+      border: 1px solid var(--rim-mid); box-shadow: 0 16px 38px rgba(0,0,0,0.34), inset 0 1px 0 var(--rim-top);
+      padding: 4px; display: grid; grid-template-columns: repeat(3, 1fr);
+    }
+    .tab-btn {
+      border: none; background: transparent; border-radius: 999px; color: var(--ink-2);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      font-size: 10px; font-weight: 500; cursor: pointer; font-family: inherit;
+    }
+    .tab-btn.active { background: var(--glass-pill-active); color: var(--ink); font-weight: 600; }
+    .plus-orb {
+      width: 56px; height: 56px; border-radius: 50%;
+      border: 1px solid var(--rim-top); background: var(--glass-tabbar);
+      backdrop-filter: blur(34px) saturate(160%); -webkit-backdrop-filter: blur(34px) saturate(160%);
+      box-shadow: 0 16px 36px rgba(0,0,0,0.34), inset 0 1px 0 var(--rim-top);
+      color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    /* ADR-0003 SHEETS */
+    .scrim {
+      position: absolute; inset: 0; z-index: 50;
+      background: rgba(0,0,0,0.46); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+      display: flex; align-items: flex-end;
+    }
+    .scrim.open { opacity: 1; pointer-events: auto; }
+    .sheet {
+      width: 100%; max-height: 82%; border-radius: 30px 30px 0 0;
+      background: var(--glass-sheet); backdrop-filter: blur(42px); -webkit-backdrop-filter: blur(42px);
+      border-top: 1px solid var(--rim-top);
+      transform: translateY(100%); transition: transform 0.28s var(--ease);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .scrim.open .sheet { transform: translateY(0); }
+    .grabber { width: 36px; height: 4px; border-radius: 99px; background: var(--ink-3); margin: 10px auto 4px; flex-shrink: 0; }
+    .sheet-head { padding: 6px 20px 12px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .sheet-title { font-size: 17px; font-weight: 700; color: var(--ink); }
+    .sheet-body { padding: 0 20px 18px; overflow-y: auto; flex: 1; scrollbar-width: none; }
+    .sheet-dock { padding: 10px 20px 24px; border-top: 1px solid var(--hairline); flex-shrink: 0; display: flex; gap: 8px; }
+    .btn-primary {
+      flex: 1; height: 46px; border-radius: 14px; border: none;
+      background: var(--cta-bg); color: var(--cta-ink); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .btn-secondary {
+      height: 46px; padding: 0 16px; border-radius: 14px;
+      border: 1px solid var(--rim-mid); background: var(--glass-pill);
+      color: var(--ink); font-size: 13.5px; font-weight: 500; cursor: pointer; font-family: inherit;
+    }
+
+    /* ACTION MENU ITEM INSIDE ··· SHEET */
+    .menu-item {
+      width: 100%; border: none; background: transparent; font-family: inherit;
+      padding: 14px 2px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 1px solid var(--hairline); cursor: pointer; text-align: left;
+    }
+    .menu-item:last-child { border-bottom: none; }
+    .menu-item strong { font-size: 14px; color: var(--ink); font-weight: 600; display: block; }
+    .menu-item span { font-size: 11.5px; color: var(--ink-2); display: block; margin-top: 2px; }
+
+    /* CALENDAR */
+    .cal-head { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; color: var(--ink-3); margin-bottom: 6px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .cal-day {
+      aspect-ratio: 1; border-radius: 13px; background: var(--glass-recess); border: 1px solid var(--hairline);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      cursor: pointer; position: relative; color: var(--ink); font-size: 12.5px; font-weight: 600;
+      font-variant-numeric: tabular-nums; font-family: inherit;
+    }
+    .cal-day.empty { opacity: 0.38; }
+    .cal-day.sel { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; }
+    .cal-day.sel .cal-bar { background: var(--cta-ink) !important; border-color: var(--cta-ink) !important; }
+    .cal-bar { width: 15px; height: 3px; border-radius: 99px; background: var(--bar-hi); }
+    .cal-bar.unstaged { background: repeating-linear-gradient(45deg, var(--ink-2) 0 2px, transparent 2px 4px); }
+    .cal-bar.nap { width: 5px; height: 5px; border-radius: 50%; background: transparent; border: 1.2px solid var(--ink-2); }
+    .cal-bar.none { background: transparent; }
+    .cal-dot { position: absolute; top: 5px; right: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--emerald); }
+
+    /* TOGGLE & SHARE POSTER */
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 2px; border-bottom: 1px solid var(--hairline); font-size: 13px; color: var(--ink); cursor: pointer;
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    .toggle-pill { width: 38px; height: 22px; border-radius: 99px; background: var(--hairline-strong); position: relative; flex-shrink: 0; transition: background 0.16s ease; }
+    .toggle-pill::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #FFF; transition: transform 0.16s var(--ease); }
+    .toggle-pill.on { background: var(--emerald); }
+    .toggle-pill.on::after { transform: translateX(16px); }
+
+    .poster-card {
+      border-radius: 22px; padding: 20px 18px 16px;
+      background: radial-gradient(circle at 18% 12%, #1E2438 0%, #0B0D14 55%, #05060A 100%);
+      border: 1px solid rgba(255,255,255,0.16); color: #FFFFFF;
+    }
+    [data-theme="light"] .poster-card {
+      background: linear-gradient(155deg, #FFFFFF 0%, #EDF1F8 58%, #E1E7F2 100%);
+      border-color: rgba(10,12,16,0.10); color: #090B10;
+    }
+
+    .toast {
+      position: absolute; top: 56px; left: 50%; transform: translate(-50%, -14px); z-index: 70;
+      padding: 8px 15px; border-radius: 999px; background: var(--glass-strong);
+      backdrop-filter: blur(22px); border: 1px solid var(--rim-top); color: var(--ink);
+      font-size: 12px; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: all 0.22s var(--ease); white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .prog-track { height: 4px; border-radius: 99px; background: var(--hairline); overflow: hidden; margin-top: 7px; }
+    .prog-fill { height: 100%; border-radius: 99px; }
+  </style>
+</head>
+<body>
+  <!-- =========================================================
+       MINIMAL SINGLE-LINE STAGE CONTROL (95% FOCUS ON THE PHONE)
+  ========================================================= -->
+  <div class="stage-pill">
+    <button class="sp-btn active" id="phase-p0" onclick="setPhase('p0')">P0</button>
+    <button class="sp-btn" id="phase-p1" onclick="setPhase('p1')">P1</button>
+    <span class="sp-sep"></span>
+    <select class="sp-select" id="screen-select" onchange="goScreen(this.value)" aria-label="快捷切换页面">
+      <option value="today">首页 · 今天</option>
+      <option value="detail" selected>睡眠详情（主屏）</option>
+      <option value="compare">两晚对比</option>
+      <option value="deep">深度解读</option>
+      <option value="trends">趋势 · 睡眠</option>
+      <option value="daily">洞察 · 日报</option>
+    </select>
+    <span class="sp-sep"></span>
+    <button class="sp-btn" id="btn-theme" onclick="toggleTheme()">浅色</button>
+    <button class="sp-btn" onclick="toggleReviewDrawer(true)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      评审抽屉
+    </button>
+  </div>
+
+  <!-- SLIDE-OUT REVIEW DRAWER (SCENARIOS A-H, A11Y, P1 MODEL GATES) -->
+  <div class="drawer-scrim" id="drawer-scrim" onclick="toggleReviewDrawer(false)"></div>
+  <aside class="review-drawer" id="review-drawer" aria-label="评审与样例控制台">
+    <div class="rd-head">
+      <div>
+        <div style="font-size:15px;font-weight:700">评审抽屉 · v1.1</div>
+        <div class="meta">全部数据为合成示例 · 不含真实记录</div>
+      </div>
+      <button class="pill sm" onclick="toggleReviewDrawer(false)">收起</button>
+    </div>
+    <div class="rd-body">
+      <div>
+        <div class="rd-label">合成样例切换（A–H）</div>
+        <div class="rd-chips" id="drawer-scenarios">
+          <button class="rd-chip active" data-sc="std" onclick="loadScenario('std')">标准完整夜</button>
+          <button class="rd-chip" data-sc="A" onclick="loadScenario('A')">A 跨夜清醒</button>
+          <button class="rd-chip" data-sc="B" onclick="loadScenario('B')">B 中间空缺</button>
+          <button class="rd-chip" data-sc="C" onclick="loadScenario('C')">C 去重/未分期/午睡</button>
+          <button class="rd-chip" data-sc="D" onclick="loadScenario('D')">D 稀疏HRV联动</button>
+          <button class="rd-chip" data-sc="E" onclick="loadScenario('E')">E 补传与删除</button>
+          <button class="rd-chip" data-sc="F" onclick="loadScenario('F')">F 本机修正(P1)</button>
+          <button class="rd-chip" data-sc="G" onclick="loadScenario('G')">G 目标缺口(P1)</button>
+          <button class="rd-chip" data-sc="H" onclick="loadScenario('H')">H 无记录/权限/隐私</button>
+        </div>
+      </div>
+
+      <div id="drawer-subcontrols"></div>
+
+      <div>
+        <div class="rd-label">P1 独立模型开关（未开放默认隐藏）</div>
+        <div class="rd-chips">
+          <button class="rd-chip" id="rd-score" onclick="toggleModel('score')">睡眠评分: 关</button>
+          <button class="rd-chip" id="rd-rec" onclick="toggleModel('recovery')">身体恢复: 关</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="rd-label">多屏与无障碍校验</div>
+        <div class="rd-chips">
+          <button class="rd-chip" id="rd-width" onclick="toggleWidth()">393pt 标准屏</button>
+          <button class="rd-chip" id="rd-font" onclick="toggleFont()">标准字号</button>
+          <button class="rd-chip" id="rd-gray" onclick="toggleGray()">灰度检查: 关</button>
+          <button class="rd-chip" id="rd-opaque" onclick="toggleOpaque()">降低透明度: 关</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       IPHONE MOCKUP
+  ========================================================= -->
+  <div class="phone-frame">
+    <div class="phone-screen">
+      <!-- SATIN SILK BACKDROP -->
+      <div class="satin-bg" aria-hidden="true">
+        <svg viewBox="0 0 393 852" preserveAspectRatio="none">
+          <defs>
+            <radialGradient id="d-g1" cx="14%" cy="16%" r="65%">
+              <stop offset="0%" stop-color="#343A5C" stop-opacity="0.76"/>
+              <stop offset="100%" stop-color="#07090F" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="d-g2" cx="88%" cy="78%" r="60%">
+              <stop offset="0%" stop-color="#2C3250" stop-opacity="0.68"/>
+              <stop offset="100%" stop-color="#07090F" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="d-fold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+              <stop offset="48%" stop-color="#DEE6FA" stop-opacity="0.20"/>
+              <stop offset="58%" stop-color="#949EC0" stop-opacity="0.08"/>
+              <stop offset="100%" stop-color="#07090F" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="l-g1" cx="16%" cy="12%" r="65%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+              <stop offset="100%" stop-color="#E7ECF4" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="l-g2" cx="84%" cy="82%" r="60%">
+              <stop offset="0%" stop-color="#D5DCE8" stop-opacity="0.78"/>
+              <stop offset="100%" stop-color="#E7ECF4" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g class="satin-dark">
+            <rect width="393" height="852" fill="#07080C"/>
+            <rect width="393" height="852" fill="url(#d-g1)"/>
+            <rect width="393" height="852" fill="url(#d-g2)"/>
+            <path d="M-80 245 C60 115, 220 260, 480 145 L480 350 C250 440, 80 310, -80 430 Z" fill="url(#d-fold)"/>
+          </g>
+          <g class="satin-light">
+            <rect width="393" height="852" fill="#E9EDF3"/>
+            <rect width="393" height="852" fill="url(#l-g1)"/>
+            <rect width="393" height="852" fill="url(#l-g2)"/>
+            <path d="M-80 245 C60 115, 220 260, 480 145 L480 350 C250 440, 80 310, -80 430 Z" fill="#FFFFFF" opacity="0.34"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- STATUS BAR -->
+      <div class="status-bar">
+        <span>08:16</span>
+        <div class="island"></div>
+        <div class="status-right">
+          <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="0" y="6" width="2.5" height="4" rx="1"/><rect x="3.8" y="4" width="2.5" height="6" rx="1"/><rect x="7.6" y="2" width="2.5" height="8" rx="1"/><rect x="11.4" y="0" width="2.5" height="10" rx="1"/></svg>
+          <div class="batt"><i></i></div>
+        </div>
+      </div>
+
+      <!-- SCROLLABLE VIEWPORT -->
+      <div class="viewport" id="viewport"></div>
+      <div class="bottom-fade" id="bottom-fade"></div>
+
+      <!-- FLOATING DOCK (ONLY TOP-LEVEL TABS) -->
+      <div class="dock" id="dock">
+        <div class="tab-bar">
+          <button class="tab-btn" id="dock-today" onclick="goScreen('today')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            今天
+          </button>
+          <button class="tab-btn" id="dock-trends" onclick="goScreen('trends')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+            趋势
+          </button>
+          <button class="tab-btn" id="dock-daily" onclick="goScreen('daily')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h8M8 13h5M8 17h6"/></svg>
+            洞察
+          </button>
+        </div>
+        <button class="plus-orb" aria-label="快记" onclick="openQuickLogSheet()">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+
+      <!-- UNIFIED ADR-0003 SHEET -->
+      <div class="scrim" id="scrim" onclick="if(event.target===this) closeSheet()">
+        <div class="sheet" role="dialog" aria-modal="true">
+          <div class="grabber"></div>
+          <div class="sheet-head">
+            <div class="sheet-title" id="sheet-title">标题</div>
+            <button class="pill sm" onclick="closeSheet()">关闭</button>
+          </div>
+          <div class="sheet-body" id="sheet-body"></div>
+          <div class="sheet-dock" id="sheet-dock"></div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       SYNTHETIC DATASETS (A–H · DEMO ONLY)
+    ===================================================================== */
+    const WAKE_LEVELS = [
+      { id: 'fresh',  label: '精神饱满', color: 'var(--emerald)', mouth: 'M7 13.5c1.2 2.2 4.8 2.2 6 0', eyes: 'dots' },
+      { id: 'good',   label: '还不错',   color: 'var(--ink)',     mouth: 'M7.5 13.8c1 1.4 4 1.4 5 0', eyes: 'dots' },
+      { id: 'ok',     label: '一般',     color: 'var(--ink-2)',   mouth: 'M7.8 14h4.4', eyes: 'dots' },
+      { id: 'tired',  label: '有点累',   color: 'var(--amber)',   mouth: 'M7.5 14.8c1-1.2 4-1.2 5 0', eyes: 'flat' },
+      { id: 'exhaust',label: '很疲惫',   color: 'var(--crimson)', mouth: 'M7 15.2c1.2-2 4.8-2 6 0', eyes: 'slump' }
+    ];
+    const WAKE_TAGS = ['多梦', '半夜醒来', '入睡困难', '起床困难', '身体不适', '睡前饮酒', '睡前咖啡'];
+
+    function faceSVG(lv, size = 20) {
+      const eyeSvg = lv.eyes === 'flat'
+        ? '<line x1="6.8" y1="9.5" x2="8.8" y2="9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><line x1="11.2" y1="9.5" x2="13.2" y2="9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'
+        : lv.eyes === 'slump'
+        ? '<path d="M6.6 9.8l2.2-.8M13.4 9.8l-2.2-.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'
+        : '<circle cx="7.6" cy="9.2" r="1" fill="currentColor"/><circle cx="12.4" cy="9.2" r="1" fill="currentColor"/>';
+      return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" style="color:${lv.color}"><circle cx="10" cy="10" r="8.2" stroke="currentColor" stroke-width="1.35"/>${eyeSvg}<path d="${lv.mouth}" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+    }
+
+    function fmtClock(mFrom22) {
+      const total = ((22 * 60 + Math.round(mFrom22)) % 1440 + 1440) % 1440;
+      return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    }
+    function fmtDur(mins) {
+      if (mins == null || isNaN(mins)) return '—';
+      const m = Math.round(mins);
+      if (m < 60) return `${m}分`;
+      const h = Math.floor(m / 60), r = m % 60;
+      return r === 0 ? `${h}时00分` : `${h}时${String(r).padStart(2, '0')}分`;
+    }
+    function fmtCompact(mins) {
+      if (mins == null) return '—';
+      const m = Math.round(mins);
+      if (m < 60) return `${m}分`;
+      const h = Math.floor(m / 60), r = m % 60;
+      return `${h}:${String(r).padStart(2, '0')}`;
+    }
+
+    const STAGE_META = {
+      awake:    { label: '夜间清醒', short: '清醒',   color: 'var(--st-awake)',    sw: 'sw-awake' },
+      rem:      { label: '快速眼动', short: 'REM',    color: 'var(--st-rem)',      sw: 'sw-rem' },
+      core:     { label: '核心睡眠', short: '核心',   color: 'var(--st-core)',     sw: 'sw-core' },
+      deep:     { label: '深睡',     short: '深睡',   color: 'var(--st-deep)',     sw: 'sw-deep' },
+      unstaged: { label: '未分期睡眠', short: '未分期', color: 'var(--st-unstaged)', sw: 'sw-unstaged' },
+      gap:      { label: '记录空缺', short: '空缺',   color: 'var(--st-gap-stroke)', sw: 'sw-gap' }
+    };
+
+    function buildScenarios() {
+      return {
+        std: {
+          code: '标准完整夜', dateLabel: '昨夜 · 12月14日', isLastNight: true,
+          summary: '入睡顺利、前半夜深睡集中，凌晨 03:10 短醒 8 分钟后很快续睡。',
+          deltaText: '较平时多 26 分', deltaTone: 'd-good',
+          bedStart: 64, bedEnd: 546, inBedReliable: true,
+          sources: [
+            { name: 'Apple Watch Series 10', role: '已采用（首选 · 完整分期）', range: '23:12 – 06:58', status: 'adopted' },
+            { name: 'AutoSleep（第三方）', role: '重叠时段已自动去重排除', range: '23:15 – 06:55', status: 'excluded' }
+          ],
+          segments: [
+            { id: 's1', s: 72, e: 88, stage: 'core' }, { id: 's2', s: 88, e: 134, stage: 'deep' },
+            { id: 's3', s: 134, e: 178, stage: 'core' }, { id: 's4', s: 178, e: 204, stage: 'rem' },
+            { id: 's5', s: 204, e: 244, stage: 'core' }, { id: 's6', s: 244, e: 280, stage: 'deep' },
+            { id: 's7', s: 280, e: 310, stage: 'core' }, { id: 's8', s: 310, e: 318, stage: 'awake' },
+            { id: 's9', s: 318, e: 372, stage: 'core' }, { id: 's10', s: 372, e: 408, stage: 'rem' },
+            { id: 's11', s: 408, e: 428, stage: 'deep' }, { id: 's12', s: 428, e: 472, stage: 'core' },
+            { id: 's13', s: 472, e: 508, stage: 'rem' }, { id: 's14', s: 508, e: 538, stage: 'core' }
+          ],
+          hr: [{t:74,v:63},{t:92,v:58},{t:112,v:55},{t:136,v:56},{t:162,v:57},{t:188,v:59},{t:218,v:55},{t:252,v:53},{t:286,v:54},{t:312,v:64},{t:316,v:61},{t:336,v:56},{t:360,v:53},{t:382,v:51},{t:402,v:55},{t:420,v:52},{t:448,v:54},{t:484,v:58},{t:512,v:56},{t:534,v:60}],
+          hrv: [{t:95,v:52},{t:155,v:58},{t:225,v:49},{t:285,v:44},{t:365,v:55},{t:450,v:68},{t:515,v:61}],
+          hrvBaseline: [38, 56],
+          optional: {
+            resp: { state: 'ok', avg: '13.8 次/分', vs: '接近平时', points: [{t:90,v:14.2},{t:180,v:13.6},{t:270,v:13.2},{t:360,v:13.8},{t:450,v:14.0},{t:520,v:14.4}] },
+            spo2: { state: 'no_sample', note: '已授权血氧，昨夜无有效样本' },
+            temp: { state: 'unauth', note: '未开启睡眠手腕温度读取授权' }
+          },
+          events: [
+            { id: 'e1', title: '首次深睡 46 分', sub: '入睡 16 分钟后进入，前半夜恢复起点', start: 88, end: 134, metric: 'hr', badge: '23:28' },
+            { id: 'e2', title: '凌晨清醒 8 分', sub: '03:12、03:16 实测心率 61–64 · 无 HRV 实测', start: 310, end: 318, metric: 'hr', badge: '03:10' },
+            { id: 'e3', title: '夜间最低心率 51 次/分', sub: '核心睡眠中段，较平时低点低 2 次/分', start: 382, end: 382, metric: 'hr', badge: '04:22' }
+          ],
+          naps: [{ id: 'n1', status: 'pending', start: '13:20', end: '13:45', dur: 25, note: '白天仅检测到卧床，待确认是否睡着' }],
+          goal: { enabled: true, durMins: 480, dayType: '工作日' },
+          modelScore: { total: 86, dur: 41, cont: 25, reg: 20, top: '时长接近目标且连续性稳定' },
+          modelRecovery: { tier: '恢复偏弱', tone: 'd-amber', note: '后段心率略高而 HRV 偏高，允许与高睡眠分并存' }
+        },
+
+        A: {
+          code: '样例 A · 跨夜清醒', dateLabel: '昨夜 · 样例 A', isLastNight: true,
+          summary: '前后两段合为同一主睡眠；03:00–04:10 明确清醒 70 分，后段不归午睡。',
+          deltaText: '明确清醒 70 分', deltaTone: 'd-amber',
+          bedStart: 60, bedEnd: 540, inBedReliable: true,
+          sources: [{ name: 'Apple Watch Series 10', role: '跨夜两段合并为同一主睡眠', range: '23:00 – 07:00', status: 'adopted' }],
+          segments: [
+            { id: 'a1', s: 60, e: 110, stage: 'core' }, { id: 'a2', s: 110, e: 170, stage: 'deep' },
+            { id: 'a3', s: 170, e: 235, stage: 'core' }, { id: 'a4', s: 235, e: 300, stage: 'rem' },
+            { id: 'a5', s: 300, e: 370, stage: 'awake' },
+            { id: 'a6', s: 370, e: 440, stage: 'core' }, { id: 'a7', s: 440, e: 485, stage: 'deep' },
+            { id: 'a8', s: 485, e: 540, stage: 'rem' }
+          ],
+          hr: [{t:70,v:61},{t:120,v:55},{t:180,v:56},{t:240,v:58},{t:295,v:59},{t:315,v:69},{t:335,v:72},{t:355,v:67},{t:385,v:58},{t:445,v:54},{t:500,v:57},{t:535,v:61}],
+          hrv: [{t:100,v:48},{t:220,v:46},{t:330,v:32},{t:450,v:51},{t:520,v:54}],
+          hrvBaseline: [38, 56],
+          optional: { resp:{state:'ok',avg:'14.1 次/分',vs:'接近平时',points:[{t:90,v:14},{t:335,v:15.4},{t:450,v:13.6}]}, spo2:{state:'no_sample',note:'暂无样本'}, temp:{state:'unauth',note:'未授权'} },
+          events: [
+            { id: 'ea1', title: '跨夜清醒 70 分', sub: '03:00–04:10 明确清醒，前后合算实睡 6时50分', start: 300, end: 370, metric: 'hr', badge: '03:00' },
+            { id: 'ea2', title: '04:10 续睡 2时50分', sub: '归入本晚主睡眠，不转为午睡', start: 370, end: 540, metric: 'hr', badge: '04:10' }
+          ],
+          naps: [], goal: { enabled: true, durMins: 480, dayType: '工作日' },
+          modelScore: { total: 74, dur: 38, cont: 14, reg: 22, top: '70 分钟明确清醒拉低连续性' },
+          modelRecovery: { tier: '接近平时', tone: 'd-neu', note: '除清醒时段心率上升外，其余时段平稳' }
+        },
+
+        B: {
+          code: '样例 B · 中间空缺', dateLabel: '昨夜 · 样例 B', isLastNight: true,
+          summary: '已知实睡 6时50分；03:00–04:10 缺少记录留白标空缺，未计入清醒。',
+          deltaText: '含 70 分空缺', deltaTone: 'd-neu',
+          bedStart: 60, bedEnd: 540, inBedReliable: false,
+          sources: [{ name: 'Apple Watch Series 10', role: '03:00–04:10 缺少传感器记录（留白）', range: '23:00–03:00、04:10–07:00', status: 'adopted' }],
+          segments: [
+            { id: 'b1', s: 60, e: 110, stage: 'core' }, { id: 'b2', s: 110, e: 170, stage: 'deep' },
+            { id: 'b3', s: 170, e: 235, stage: 'core' }, { id: 'b4', s: 235, e: 300, stage: 'rem' },
+            { id: 'b5', s: 300, e: 370, stage: 'gap' },
+            { id: 'b6', s: 370, e: 440, stage: 'core' }, { id: 'b7', s: 440, e: 485, stage: 'deep' },
+            { id: 'b8', s: 485, e: 540, stage: 'rem' }
+          ],
+          hr: [{t:70,v:61},{t:120,v:55},{t:180,v:56},{t:240,v:58},{t:295,v:57},{t:385,v:56},{t:445,v:53},{t:500,v:56},{t:535,v:60}],
+          hrv: [{t:100,v:48},{t:220,v:46},{t:450,v:52}],
+          hrvBaseline: [38, 56],
+          optional: { resp:{state:'no_sample',note:'无样本'}, spo2:{state:'no_sample',note:'无样本'}, temp:{state:'unauth',note:'未授权'} },
+          events: [
+            { id: 'eb1', title: '记录空缺 70 分', sub: '缺少足够证据，既不计实睡也不增加清醒次数', start: 300, end: 370, metric: 'hr', badge: '03:00' },
+            { id: 'eb2', title: '前半夜深睡 60 分', sub: '23:50–00:50，心率平稳在 55 次/分', start: 110, end: 170, metric: 'hr', badge: '23:50' }
+          ],
+          naps: [], goal: { enabled: true, durMins: 480, dayType: '工作日' },
+          modelScore: { paused: true, reason: '中段存在 70 分钟记录空缺，暂停本晚总评分。' },
+          modelRecovery: { paused: true, reason: '中段缺测，仅保留已测数值。' }
+        },
+
+        C: {
+          code: '样例 C · 去重/未分期/午睡', dateLabel: '昨夜 · 样例 C', isLastNight: true,
+          summary: '夜间实睡 2时00分（核心 1时 + 未分期 1时），第三方重叠已去重；白天午睡 30 分，全天 2时30分。',
+          deltaText: '全天含午睡 2时30分', deltaTone: 'd-neu',
+          bedStart: 60, bedEnd: 180, inBedReliable: true,
+          sources: [
+            { name: 'Apple Watch Series 10', role: '已采用 23:00–00:00（核心 1时）', range: '23:00 – 00:00', status: 'adopted' },
+            { name: '第三方睡眠 App', role: '23:30–00:00 重叠段已排除（不重复计）', range: '23:30 – 00:00', status: 'excluded' },
+            { name: '系统睡眠（无分期）', role: '已采用 00:00–01:00（归入未分期，不并核心）', range: '00:00 – 01:00', status: 'adopted' }
+          ],
+          segments: [{ id: 'c1', s: 60, e: 120, stage: 'core' }, { id: 'c2', s: 120, e: 180, stage: 'unstaged' }],
+          hr: [{t:70,v:60},{t:95,v:58},{t:115,v:57},{t:140,v:56},{t:170,v:58}],
+          hrv: [{t:85,v:45},{t:150,v:49}],
+          hrvBaseline: [38, 56],
+          optional: { resp:{state:'no_sample',note:'无样本'}, spo2:{state:'no_sample',note:'无样本'}, temp:{state:'unauth',note:'未授权'} },
+          events: [
+            { id: 'ec1', title: '重叠记录已去重', sub: '23:30–00:00 第三方重叠仅计一次，可在右上 ··· 查依据', start: 60, end: 120, metric: 'hr', badge: '23:00' },
+            { id: 'ec2', title: '未分期睡眠 1 小时', sub: '确认睡着但无分期细节，单独留斜纹轨不并核心', start: 120, end: 180, metric: 'hr', badge: '00:00' }
+          ],
+          naps: [{ id: 'nc1', status: 'confirmed', start: '13:00', end: '13:30', dur: 30, note: '已确认午睡 · 计入全天 2时30分，不改夜间主睡眠' }],
+          goal: { enabled: true, durMins: 480, dayType: '工作日' },
+          modelScore: { paused: true, reason: '未分期占比较高，暂不评分。' }
+        },
+
+        D: {
+          code: '样例 D · 稀疏 HRV 联动', dateLabel: '昨夜 · 样例 D', isLastNight: true,
+          summary: '选中 03:10–03:18 清醒：心率仅显示 03:12、03:16 实测；切 HRV 显示无当时实测，02:45 仅标相邻参考。',
+          deltaText: '实测时间精确对照', deltaTone: 'd-amber',
+          bedStart: 60, bedEnd: 520, inBedReliable: true,
+          sources: [{ name: 'Apple Watch Series 10', role: '间歇采样 · 保留每个实测点原始时刻', range: '23:06 – 06:36', status: 'adopted' }],
+          segments: [
+            { id: 'd1', s: 66, e: 130, stage: 'core' }, { id: 'd2', s: 130, e: 182, stage: 'deep' },
+            { id: 'd3', s: 182, e: 245, stage: 'core' }, { id: 'd4', s: 245, e: 310, stage: 'rem' },
+            { id: 'd5', s: 310, e: 318, stage: 'awake' }, { id: 'd6', s: 318, e: 400, stage: 'core' },
+            { id: 'd7', s: 400, e: 445, stage: 'deep' }, { id: 'd8', s: 445, e: 516, stage: 'core' }
+          ],
+          hr: [{t:80,v:60},{t:145,v:54},{t:210,v:55},{t:275,v:57},{t:312,v:64},{t:316,v:61},{t:355,v:55},{t:420,v:52},{t:490,v:56}],
+          hrv: [{t:120,v:51},{t:285,v:44},{t:430,v:59}],
+          hrvBaseline: [38, 56],
+          optional: { resp:{state:'ok',avg:'13.5 次/分',vs:'平稳',points:[{t:100,v:13.6},{t:240,v:13.4},{t:420,v:13.5}]}, spo2:{state:'no_sample',note:'无样本'}, temp:{state:'unauth',note:'未授权'} },
+          events: [
+            { id: 'ed1', title: '凌晨清醒 8 分', sub: '心率实测 03:12、03:16；最近 HRV 在 02:45（非当时）', start: 310, end: 318, metric: 'hr', badge: '03:10' },
+            { id: 'ed2', title: '最近 HRV 实测 44 ms', sub: '实际采样于 02:45（清醒前 25 分钟）', start: 285, end: 285, metric: 'hrv', badge: '02:45' }
+          ],
+          autoSelectEvent: 'ed1',
+          naps: [], goal: { enabled: true, durMins: 480, dayType: '工作日' }
+        },
+
+        E: {
+          code: '样例 E · 补传与删除', dateLabel: '昨夜 · 样例 E', isLastNight: true,
+          summary: '可在右上「评审抽屉」逐步模拟：初始 4时 → 补传 +2时 → 重复同步 → 来源删去补传段。',
+          deltaText: '支持迟到数据变化提示', deltaTone: 'd-neu',
+          bedStart: 60, bedEnd: 300, inBedReliable: true,
+          sources: [{ name: 'Apple Watch Series 10', role: '当前读取到前半夜 4 小时', range: '23:00 – 03:00', status: 'adopted' }],
+          segments: [{ id: 'e1', s: 60, e: 120, stage: 'core' }, { id: 'e2', s: 120, e: 180, stage: 'deep' }, { id: 'e3', s: 180, e: 240, stage: 'core' }, { id: 'e4', s: 240, e: 300, stage: 'rem' }],
+          hr: [{t:80,v:59},{t:140,v:54},{t:200,v:55},{t:260,v:57}],
+          hrv: [{t:110,v:47},{t:230,v:52}],
+          hrvBaseline: [38, 56],
+          optional: { resp:{state:'no_sample',note:'等待同步'}, spo2:{state:'no_sample',note:'等待同步'}, temp:{state:'unauth',note:'未授权'} },
+          events: [{ id: 'ee1', title: '前半夜深睡 1 小时', sub: '00:00–01:00，心率最低 54 次/分', start: 120, end: 180, metric: 'hr', badge: '00:00' }],
+          naps: [], goal: { enabled: true, durMins: 480, dayType: '工作日' }
+        },
+
+        F: {
+          code: '样例 F · 本机修正 (P1)', dateLabel: '昨夜 · 样例 F', isLastNight: true,
+          summary: '点右上「··· → 修正本晚记录」，将 60 分核心中 10 分改清醒（实睡 50 分），再一键撤销恢复 60 分。',
+          deltaText: '不改写苹果健康', deltaTone: 'd-good',
+          bedStart: 120, bedEnd: 180, inBedReliable: true,
+          sources: [{ name: 'Apple Watch（原始只读）', role: '原始测量 00:00–01:00 核心 60 分', range: '00:00 – 01:00', status: 'adopted' }],
+          segments: [{ id: 'f1', s: 120, e: 180, stage: 'core' }],
+          hr: [{t:128,v:56},{t:145,v:63},{t:152,v:64},{t:168,v:55}],
+          hrv: [{t:135,v:48},{t:170,v:52}],
+          hrvBaseline: [38, 56],
+          optional: { resp:{state:'no_sample',note:'无样本'}, spo2:{state:'no_sample',note:'无样本'}, temp:{state:'unauth',note:'未授权'} },
+          events: [{ id: 'ef1', title: '00:20–00:30 心率小幅抬升', sub: '若当时醒着，可在右上 ··· 中本机改为清醒', start: 140, end: 150, metric: 'hr', badge: '00:20' }],
+          naps: [], goal: { enabled: true, durMins: 480, dayType: '工作日' }
+        },
+
+        G: {
+          code: '样例 G · 目标缺口 (P1)', dateLabel: '昨夜 · 样例 G', isLastNight: true,
+          summary: '目标 8 时，主睡 7 时、午睡 1 时 → 夜间缺口 1 时、全天 8 时；右上 ··· 或深度解读可切无目标日。',
+          deltaText: '夜间缺口 1 时', deltaTone: 'd-amber',
+          bedStart: 60, bedEnd: 480, inBedReliable: true,
+          sources: [{ name: 'Apple Watch Series 10', role: '主睡眠 7时 + 已确认午睡 1时', range: '23:00 – 06:00', status: 'adopted' }],
+          segments: [{ id: 'g1', s: 60, e: 150, stage: 'core' }, { id: 'g2', s: 150, e: 230, stage: 'deep' }, { id: 'g3', s: 230, e: 320, stage: 'core' }, { id: 'g4', s: 320, e: 390, stage: 'rem' }, { id: 'g5', s: 390, e: 480, stage: 'core' }],
+          hr: [{t:80,v:58},{t:180,v:52},{t:280,v:54},{t:360,v:56},{t:450,v:57}],
+          hrv: [{t:130,v:50},{t:270,v:54},{t:410,v:58}],
+          hrvBaseline: [38, 56],
+          optional: { resp:{state:'ok',avg:'13.9 次/分',vs:'平稳',points:[{t:100,v:14},{t:260,v:13.8},{t:420,v:13.9}]}, spo2:{state:'no_sample',note:'无样本'}, temp:{state:'unauth',note:'未授权'} },
+          events: [{ id: 'eg1', title: '整夜连续无中断', sub: '23:00–06:00 实睡 7时00分', start: 60, end: 480, metric: 'hr', badge: '23:00' }],
+          naps: [{ id: 'ng1', status: 'confirmed', start: '13:00', end: '14:00', dur: 60, note: '计入全天 8时00分，不抵消夜间 1 小时目标缺口' }],
+          goal: { enabled: true, durMins: 480, dayType: '工作日' }
+        },
+
+        H: {
+          code: '样例 H · 无记录与隐私', dateLabel: '昨夜 · 12月14日', isLastNight: true,
+          summary: '暂无可读睡眠记录。我们不推断你未佩戴手表；可检查苹果健康权限或在评审抽屉切至仅卧床/部分权限。',
+          deltaText: '暂无记录', deltaTone: 'd-neu',
+          segments: [], hr: [], hrv: [], hrvBaseline: [38, 56],
+          optional: { resp:{state:'unauth',note:'未授权'}, spo2:{state:'unauth',note:'未授权'}, temp:{state:'unauth',note:'未授权'} },
+          events: [], naps: [], goal: { enabled: false, durMins: 480, dayType: '休息日' }
+        }
+      };
+    }
+
+    const COMPARE_NIGHTS = {
+      prev: {
+        id: 'prev', label: '前一晚 · 12月13日', short: '前一晚',
+        sleepStart: 106, sleepEnd: 534,
+        segments: [
+          { s: 106, e: 146, stage: 'core' }, { s: 146, e: 180, stage: 'deep' }, { s: 180, e: 235, stage: 'core' },
+          { s: 235, e: 262, stage: 'rem' }, { s: 262, e: 280, stage: 'awake' }, { s: 280, e: 356, stage: 'core' },
+          { s: 356, e: 392, stage: 'deep' }, { s: 392, e: 446, stage: 'rem' }, { s: 446, e: 534, stage: 'core' }
+        ],
+        hr: [{t:112,v:65},{t:156,v:59},{t:210,v:58},{t:270,v:68},{t:320,v:58},{t:372,v:54},{t:430,v:58},{t:495,v:60},{t:528,v:63}],
+        hrv: [{t:150,v:44},{t:240,v:41},{t:365,v:47},{t:480,v:51}],
+        wakeMood: '一般'
+      },
+      lateNight: {
+        id: 'lateNight', label: '晚睡晚 · 12月08日', short: '12月08日',
+        sleepStart: 155, sleepEnd: 515,
+        segments: [
+          { s: 155, e: 205, stage: 'core' }, { s: 205, e: 245, stage: 'deep' }, { s: 245, e: 315, stage: 'core' },
+          { s: 315, e: 327, stage: 'awake' }, { s: 327, e: 400, stage: 'core' }, { s: 400, e: 452, stage: 'rem' }, { s: 452, e: 515, stage: 'core' }
+        ],
+        hr: [{t:165,v:68},{t:220,v:61},{t:290,v:60},{t:322,v:70},{t:380,v:58},{t:450,v:60},{t:505,v:64}],
+        hrv: [{t:210,v:36},{t:350,v:39},{t:470,v:42}],
+        wakeMood: '有点累'
+      },
+      gapNight: {
+        id: 'gapNight', label: '缺测晚 · 12月10日', short: '12月10日',
+        isMissing: true, segments: [], hr: [], hrv: [], wakeMood: null
+      },
+      avg28: {
+        id: 'avg28', label: '近 28 天均值 (24 有效晚)', short: '近28天均',
+        isAvg28: true,
+        stats: { asleep: 412, deep: 88, rem: 92, core: 232, awake: 14, awakeCount: 1.2, hrAvg: 57, hrvAvg: 50, bedClock: '23:24' },
+        wakeMood: '多为还不错'
+      }
+    };
+
+    /* =====================================================================
+       STATE
+    ===================================================================== */
+    const state = {
+      phase: 'p0',
+      screen: 'detail', // today | detail | compare | deep | trends | daily
+      returnTo: 'today',
+      returnDateLabel: null,
+      scenarioKey: 'std',
+      scenarios: buildScenarios(),
+      activeDateIdx: 0,
+
+      // Timeline & linked chart
+      selectedTime: null,
+      highlightStage: null,
+      linkedMetric: 'hr',
+      zoom: 1,
+      panRatio: 0.5,
+      activeEventId: null,
+
+      // Waking check-in
+      wakeDismissed: false,
+      wakeRecord: null,
+      wakeEditing: false,
+
+      // Compare
+      compareTarget: 'prev',
+      compareAlign: 'onset',
+      compareMetric: 'hr',
+      compareScrub: null,
+
+      // Deep insight subpage
+      deepTab: 'stages', // stages | metrics | shortfall
+      deepRange: '28d',
+      deepSched: 'all',
+
+      // Trends
+      trendPeriod: 'week',
+      trendLockedIdx: 3,
+
+      // Scenarios special
+      syncStepE: 0,
+      fCorrected: false,
+      gHasGoal: true,
+      hSubmode: 'none',
+
+      // Independent P1 models
+      modelScoreOn: false,
+      modelRecoveryOn: false,
+
+      // Share
+      shareScope: 'night',
+      sharePrivacy: { hideTimes: true, hideBiometrics: true, hideMood: true },
+
+      // Visual & A11y
+      theme: 'dark', width: '393', font: 'normal', gray: 'off', opaque: 'off'
+    };
+
+    function getNight() {
+      const sc = state.scenarios[state.scenarioKey];
+      let segs = sc.segments.map(x => ({ ...x }));
+      let hr = sc.hr.map(x => ({ ...x }));
+      let hrv = sc.hrv.map(x => ({ ...x }));
+      let notice = null;
+
+      if (state.scenarioKey === 'E') {
+        if (state.syncStepE === 0) notice = { text: '部分同步 · 当前读到 4时00分，手表稍后可能补传' };
+        else if (state.syncStepE === 1) {
+          segs.push({ id: 'e5', s: 300, e: 360, stage: 'core' }, { id: 'e6', s: 360, e: 420, stage: 'rem' });
+          hr.push({t:330,v:53},{t:390,v:56}); hrv.push({t:375,v:59});
+          notice = { text: '补传 +2时 · 实睡由 4时00分 更新为 6时00分', tone: 'd-good' };
+        } else if (state.syncStepE === 2) {
+          segs.push({ id: 'e5', s: 300, e: 360, stage: 'core' }, { id: 'e6', s: 360, e: 420, stage: 'rem' });
+          hr.push({t:330,v:53},{t:390,v:56}); hrv.push({t:375,v:59});
+          notice = { text: '再次同步无变化 · 实睡保持 6时00分' };
+        } else if (state.syncStepE === 3) {
+          notice = { text: '来源删去补传段 · 实睡回落为 4时00分（非同步失败）', tone: 'd-amber' };
+        }
+      }
+
+      if (state.scenarioKey === 'F' && state.fCorrected) {
+        segs = [
+          { id: 'f1a', s: 120, e: 140, stage: 'core' },
+          { id: 'f1b', s: 140, e: 150, stage: 'awake', localEdited: true },
+          { id: 'f1c', s: 150, e: 180, stage: 'core' }
+        ];
+        notice = { text: '已本机修正（00:20–00:30 改清醒）· 苹果健康未改', undo: true };
+      }
+
+      if (state.scenarioKey === 'H' && state.hSubmode === 'partial_perm') {
+        segs = [{ id: 'h1', s: 70, e: 190, stage: 'unstaged' }, { id: 'h2', s: 190, e: 320, stage: 'unstaged' }, { id: 'h3', s: 320, e: 450, stage: 'unstaged' }];
+        notice = { text: '仅读取到未分期实睡 · 可选身体指标无样本' };
+      }
+
+      const totals = { deep:0, core:0, rem:0, awake:0, unstaged:0, gap:0, awakeCount:0, segCounts:{deep:0,core:0,rem:0,awake:0,unstaged:0,gap:0}, longestSleep:0, longestDeep:0 };
+      let run = 0;
+      segs.forEach(g => {
+        const d = g.e - g.s;
+        totals[g.stage] = (totals[g.stage] || 0) + d;
+        totals.segCounts[g.stage] = (totals.segCounts[g.stage] || 0) + 1;
+        if (g.stage === 'awake') { totals.awakeCount += 1; run = 0; }
+        else if (g.stage === 'gap') { run = 0; }
+        else {
+          run += d;
+          if (run > totals.longestSleep) totals.longestSleep = run;
+          if (g.stage === 'deep' && d > totals.longestDeep) totals.longestDeep = d;
+        }
+      });
+
+      const asleep = totals.deep + totals.core + totals.rem + totals.unstaged;
+      const stagedAsleep = totals.deep + totals.core + totals.rem;
+      const minT = segs.length ? Math.min(...segs.map(x => x.s)) : 60;
+      const maxT = segs.length ? Math.max(...segs.map(x => x.e)) : 540;
+      const inBed = sc.inBedReliable && segs.length ? Math.max(asleep + totals.awake, (sc.bedEnd || maxT) - (sc.bedStart || minT)) : null;
+      const eff = inBed ? Math.round((asleep / inBed) * 100) : null;
+      const hrAvg = hr.length ? Math.round(hr.reduce((a, b) => a + b.v, 0) / hr.length) : null;
+      const hrMinObj = hr.length ? hr.reduce((m, x) => x.v < m.v ? x : m, hr[0]) : null;
+      const hrvAvg = hrv.length ? Math.round(hrv.reduce((a, b) => a + b.v, 0) / hrv.length) : null;
+      const confirmedNapMins = (sc.naps || []).filter(n => n.status === 'confirmed' || n.status === 'auto').reduce((a, b) => a + b.dur, 0);
+
+      return {
+        ...sc, segments: segs, hr, hrv, notice, totals, asleep, stagedAsleep,
+        hasStages: stagedAsleep > 0, hasUnstaged: totals.unstaged > 0, hasGap: totals.gap > 0,
+        minT, maxT, inBed, eff, hrAvg, hrMinObj, hrvAvg, confirmedNapMins, allDaySleep: asleep + confirmedNapMins
+      };
+    }
+
+    function queryBio(night, start, end, metric) {
+      const isPt = start === end;
+      const ws = isPt ? start - 2 : start, we = isPt ? end + 2 : end;
+      const list = metric === 'hr' ? night.hr : metric === 'hrv' ? night.hrv : (night.optional[metric]?.points || []);
+      const inside = list.filter(p => p.t >= ws && p.t <= we);
+      let nearest = null;
+      if (!inside.length && list.length) {
+        const mid = (start + end) / 2;
+        nearest = list.reduce((b, p) => Math.abs(p.t - mid) < Math.abs(b.t - mid) ? p : b, list[0]);
+      }
+      return { inside, nearest };
+    }
+
+    /* =====================================================================
+       RENDER ROUTER
+    ===================================================================== */
+    function render() {
+      document.documentElement.dataset.theme = state.theme;
+      document.documentElement.dataset.phase = state.phase;
+      document.documentElement.dataset.width = state.width;
+      document.documentElement.dataset.font = state.font;
+      document.documentElement.dataset.gray = state.gray;
+      document.documentElement.dataset.opaque = state.opaque;
+
+      document.getElementById('phase-p0').classList.toggle('active', state.phase === 'p0');
+      document.getElementById('phase-p1').classList.toggle('active', state.phase === 'p1');
+      document.getElementById('screen-select').value = state.screen;
+      document.getElementById('btn-theme').textContent = state.theme === 'dark' ? '浅色' : '深色';
+
+      // Sync drawer chips
+      document.querySelectorAll('#drawer-scenarios .rd-chip').forEach(c => c.classList.toggle('active', c.dataset.sc === state.scenarioKey));
+      document.getElementById('rd-score').textContent = state.modelScoreOn ? '睡眠评分: 开(示例)' : '睡眠评分: 关';
+      document.getElementById('rd-score').classList.toggle('active', state.modelScoreOn);
+      document.getElementById('rd-rec').textContent = state.modelRecoveryOn ? '身体恢复: 开(示例)' : '身体恢复: 关';
+      document.getElementById('rd-rec').classList.toggle('active', state.modelRecoveryOn);
+      document.getElementById('rd-width').textContent = state.width === '393' ? '393pt 标准屏' : '375pt 窄屏';
+      document.getElementById('rd-width').classList.toggle('active', state.width === '375');
+      document.getElementById('rd-font').textContent = state.font === 'normal' ? '标准字号' : '放大字体 AX2';
+      document.getElementById('rd-font').classList.toggle('active', state.font === 'large');
+      document.getElementById('rd-gray').textContent = state.gray === 'off' ? '灰度检查: 关' : '灰度检查: 开';
+      document.getElementById('rd-gray').classList.toggle('active', state.gray === 'on');
+      document.getElementById('rd-opaque').textContent = state.opaque === 'off' ? '降低透明度: 关' : '降低透明度: 开';
+      document.getElementById('rd-opaque').classList.toggle('active', state.opaque === 'on');
+      renderDrawerSubcontrols();
+
+      const isTopTab = ['today', 'trends', 'daily'].includes(state.screen);
+      document.getElementById('dock').classList.toggle('hidden', !isTopTab);
+      document.getElementById('bottom-fade').style.display = isTopTab ? 'block' : 'none';
+      const vp = document.getElementById('viewport');
+      vp.classList.toggle('no-dock', !isTopTab);
+      ['today', 'trends', 'daily'].forEach(t => document.getElementById('dock-' + t).classList.toggle('active', state.screen === t));
+
+      if (state.screen === 'today') vp.innerHTML = renderToday();
+      else if (state.screen === 'detail') vp.innerHTML = renderDetail();
+      else if (state.screen === 'compare') vp.innerHTML = renderCompare();
+      else if (state.screen === 'deep') vp.innerHTML = renderDeepInsight();
+      else if (state.screen === 'trends') vp.innerHTML = renderTrends();
+      else if (state.screen === 'daily') vp.innerHTML = renderDaily();
+
+      bindCharts();
+    }
+
+    function renderDrawerSubcontrols() {
+      const box = document.getElementById('drawer-subcontrols');
+      if (state.scenarioKey === 'E') {
+        const steps = ['① 初始 4时', '② 补传 +2时', '③ 重复同步', '④ 来源删除'];
+        box.innerHTML = `<div class="rd-label">样例 E · 补传四步演进</div><div class="rd-chips">${steps.map((s,i)=>`<button class="rd-chip ${state.syncStepE===i?'active':''}" onclick="setSyncStepE(${i})">${s}</button>`).join('')}</div>`;
+      } else if (state.scenarioKey === 'H') {
+        const modes = [['none','无可读记录'],['inbed_only','仅有卧床'],['partial_perm','仅睡眠无身体指标']];
+        box.innerHTML = `<div class="rd-label">样例 H · 空态与权限切换</div><div class="rd-chips">${modes.map(([k,t])=>`<button class="rd-chip ${state.hSubmode===k?'active':''}" onclick="setHSubmode('${k}')">${t}</button>`).join('')}</div>`;
+      } else if (state.scenarioKey === 'G') {
+        box.innerHTML = `<div class="rd-label">样例 G · 目标开关</div><div class="rd-chips"><button class="rd-chip ${state.gHasGoal?'active':''}" onclick="toggleGoalG()">${state.gHasGoal?'当前：8h 目标':'当前：无目标日'}</button></div>`;
+      } else {
+        box.innerHTML = '';
+      }
+    }
+
+    /* =====================================================================
+       SCREEN 1: HOME (TODAY) — ONE-TAP TO SLEEP DETAIL
+    ===================================================================== */
+    function renderToday() {
+      const n = getNight();
+      const isEmpty = !n.segments.length;
+      const span = Math.max(1, n.maxT - n.minT);
+      const miniBar = isEmpty ? '' : `<div class="mini-bar">${n.segments.map(s=>`<span class="mb-s ${s.stage}" style="width:${((s.e-s.s)/span*100).toFixed(2)}%"></span>`).join('')}</div>`;
+      const showMorning = !state.wakeDismissed && !state.wakeRecord && n.isLastNight;
+
+      return `
+        <div class="col">
+          <div style="padding:4px 2px 2px">
+            <div class="h1">今天</div>
+            <div class="meta" style="margin-top:4px">12月14日 · 星期一</div>
+          </div>
+
+          ${showMorning ? renderWakeCard(true) : ''}
+
+          <!-- ONE-TAP LAST NIGHT CARD -->
+          <div class="card tap" onclick="enterDetailFrom('today')">
+            <div class="row">
+              <span class="eyebrow">昨夜睡眠</span>
+              <span class="meta tab-num">${isEmpty ? '无记录' : `${fmtClock(n.minT)} – ${fmtClock(n.maxT)}`} ›</span>
+            </div>
+            <div class="row" style="margin-top:10px;align-items:baseline">
+              <div class="num" style="font-size:36px;font-weight:700;color:var(--ink)">${isEmpty ? '暂无记录' : fmtDur(n.asleep)}</div>
+              <span class="${n.deltaTone}" style="font-size:12px">${n.deltaText}</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--ink-2);margin-top:7px;line-height:1.45">${n.summary}</div>
+            ${miniBar}
+          </div>
+
+          <div class="card">
+            <div class="row"><span class="eyebrow">近期状态 · 较上月</span><span class="meta">平稳</span></div>
+            <div style="font-size:15px;font-weight:600;color:var(--ink);margin-top:8px">整体节奏比上月更稳，昨晚睡够了 7 小时</div>
+            <div style="display:flex;gap:14px;margin-top:12px;font-size:12px;color:var(--ink-2)">
+              <span>睡眠 <strong class="d-good">↑ 18分</strong></span>
+              <span>恢复力 <strong class="d-good">↑ 3ms</strong></span>
+              <span>步数 <strong class="d-good">↑ 8%</strong></span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       SCREEN 2: SLEEP DETAIL — DE-CLUTTERED (1 UNBOXED HERO + 3 QUIET CARDS)
+    ===================================================================== */
+    function renderDetail() {
+      const n = getNight();
+      const isEmpty = !n.segments.length;
+      const backTxt = state.returnTo === 'trends' ? '趋势' : state.returnTo === 'daily' ? '日报' : '今天';
+      const dateTxt = state.activeDateIdx === 0 ? n.dateLabel
+        : state.activeDateIdx === 1 ? '12月13日'
+        : state.activeDateIdx === 2 ? '12月12日' : '12月10日';
+
+      // Optional P1 independent model light rows (ZERO placeholder when off)
+      let modelRows = '';
+      if (state.phase === 'p1' && !isEmpty && (state.modelScoreOn || state.modelRecoveryOn)) {
+        const items = [];
+        if (state.modelScoreOn) {
+          const s = n.modelScore || { paused: true, reason: '证据不足，暂停评分' };
+          items.push(s.paused
+            ? `<div class="row" style="padding:9px 0"><span class="eyebrow">睡眠评分</span><span class="meta">${s.reason}</span></div>`
+            : `<div class="row" style="padding:9px 0;cursor:pointer" onclick="openModelDetailSheet('score')"><span class="eyebrow">睡眠评分 <span class="meta">示例</span></span><span class="tab-num" style="font-size:14px;font-weight:600;color:var(--ink)">${s.total} / 100 ›</span></div>`
+          );
+        }
+        if (state.modelRecoveryOn) {
+          const r = n.modelRecovery || { paused: true, reason: '仅保留已测数值' };
+          items.push(r.paused
+            ? `<div class="row" style="padding:9px 0"><span class="eyebrow">身体恢复</span><span class="meta">${r.reason}</span></div>`
+            : `<div class="row" style="padding:9px 0;cursor:pointer" onclick="openModelDetailSheet('recovery')"><span class="eyebrow">身体恢复 <span class="meta">独立</span></span><span class="${r.tone}" style="font-size:13.5px">${r.tier} ›</span></div>`
+          );
+        }
+        modelRows = `<div class="card" style="padding:6px 18px">${items.join('<div class="divider"></div>')}</div>`;
+      }
+
+      // Quiet 1-line nap row ONLY when naps exist
+      const napRow = n.naps && n.naps.length ? `
+        <div class="card tap" style="padding:14px 18px" onclick="openNapManageSheet()">
+          <div class="row">
+            <div>
+              <span style="font-size:13.5px;font-weight:600;color:var(--ink)">当日午睡 · ${n.naps[0].dur}分</span>
+              <span class="meta" style="margin-left:6px">${n.naps[0].status==='pending'?'待确认':'已计入全天'}</span>
+            </div>
+            <span class="meta">${n.naps[0].start} ›</span>
+          </div>
+        </div>
+      ` : '';
+
+      return `
+        <div class="col">
+          <!-- CLEAN 3-ANCHOR TOP BAR -->
+          <div class="sub-nav">
+            <button class="back-btn" onclick="goScreen('${state.returnTo}')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+              ${backTxt}
+            </button>
+            <button class="date-trigger" onclick="openCalendarSheet()" aria-label="切换日期">
+              ${dateTxt} <span style="font-size:10px;opacity:.55">▾</span>
+            </button>
+            <div class="nav-right">
+              <button class="nav-text-btn" onclick="goScreen('compare')">对比</button>
+              <button class="nav-more-btn" onclick="openMoreMenuSheet()" aria-label="更多功能">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+              </button>
+            </div>
+          </div>
+
+          ${state.activeDateIdx !== 0 ? `
+            <div style="display:flex;gap:8px">
+              <button class="pill sm cta" onclick="jumpToDateIdx(0)">回到昨晚</button>
+              ${state.returnDateLabel && state.activeDateIdx !== 3 ? `<button class="pill sm" onclick="jumpToDateIdx(3)">回到 ${state.returnDateLabel}</button>` : ''}
+            </div>
+          ` : ''}
+
+          <!-- 0. UNBOXED EDITORIAL HERO (BREATHES ON SATIN CANVAS) -->
+          <div class="hero-block">
+            <div class="row" style="align-items:baseline">
+              <div class="num hero-num">${isEmpty ? (state.hSubmode==='inbed_only'?'仅卧床':'暂无记录') : fmtDur(n.asleep)}</div>
+              <span class="${n.deltaTone}" style="font-size:13px">${n.deltaText}</span>
+            </div>
+            ${!isEmpty ? `
+              <div class="hero-meta-line">
+                <span>${fmtClock(n.minT)} – ${fmtClock(n.maxT)}</span>
+                <span class="hero-dot"></span>
+                <span>实际睡眠</span>
+                ${n.eff != null ? `<span class="hero-dot"></span><span>效率 ${n.eff}%</span>` : ''}
+                ${n.confirmedNapMins > 0 ? `<span class="hero-dot"></span><span>全天 ${fmtDur(n.allDaySleep)}</span>` : ''}
+              </div>
+            ` : ''}
+            <div class="hero-note">${n.summary}</div>
+
+            ${n.notice ? `
+              <div class="subtle-notice">
+                <span class="${n.notice.tone || ''}">${n.notice.text}</span>
+                ${n.notice.undo ? `<button class="pill sm" onclick="undoCorrectionF()">撤销</button>` : ''}
+              </div>
+            ` : ''}
+
+            ${isEmpty ? `
+              <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+                <button class="pill cta" onclick="showToast('已打开系统健康睡眠读取权限检查')">检查苹果健康权限</button>
+                ${state.phase==='p1' ? `<button class="pill" onclick="openCorrectionSheet()">手动补记昨晚</button>` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          ${modelRows}
+
+          <!-- CARD 1: TIMELINE & LINKED BIOMETRICS (THE HERO VISUAL) -->
+          ${!isEmpty ? renderTimelineCard(n) : ''}
+
+          <!-- CARD 2: KEY EVENTS (CLEAN NATIVE LIST, 2-3 ROWS) -->
+          ${(!isEmpty && n.events.length) ? renderKeyEventsCard(n) : ''}
+
+          <!-- CARD 3: WAKING SELF-REPORT (COMPACT 1-ROW) -->
+          ${renderWakeCard(false)}
+
+          ${napRow}
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       CARD 1: SLEEP TIMELINE + LINKED BIOMETRICS (CLEAN & SURGICAL)
+    ===================================================================== */
+    function renderTimelineCard(n) {
+      const span = Math.max(10, n.maxT - n.minT);
+      let vs = n.minT, ve = n.maxT;
+      if (state.zoom === 2 && span > 60) {
+        const wl = span / 2;
+        vs = n.minT + (span - wl) * state.panRatio;
+        ve = vs + wl;
+      }
+
+      // Fixed-height readout slot
+      let topTitle = `轻点或横拖追溯 · ${fmtClock(n.minT)}–${fmtClock(n.maxT)}`;
+      let subLine = state.linkedMetric === 'hr'
+        ? (n.hrAvg ? `心率均 ${n.hrAvg} 次/分 · 最低 ${n.hrMinObj.v} (${fmtClock(n.hrMinObj.t)})` : '本晚暂无心率样本')
+        : state.linkedMetric === 'hrv'
+        ? (n.hrvAvg ? `HRV 均 ${n.hrvAvg} ms · 平时范围 ${n.hrvBaseline[0]}–${n.hrvBaseline[1]} ms` : '本晚暂无 HRV 样本')
+        : `当前联动：${metricName(state.linkedMetric)}`;
+      let locked = false;
+
+      if (state.highlightStage) {
+        locked = true;
+        const sm = STAGE_META[state.highlightStage];
+        topTitle = `<span class="sw ${sm.sw}"></span> ${sm.label} · ${fmtDur(n.totals[state.highlightStage])}（${n.totals.segCounts[state.highlightStage]} 段）`;
+        subLine = state.highlightStage === 'deep' ? `最长连续深睡 ${fmtDur(n.totals.longestDeep)}` : '已高亮全夜同类时段，再点图例恢复';
+      } else if (state.selectedTime) {
+        locked = true;
+        const st = state.selectedTime;
+        const sm = STAGE_META[st.stage] || STAGE_META.core;
+        const isPt = st.start === st.end;
+        topTitle = `<span class="sw ${sm.sw}"></span> ${st.label || sm.label} · ${isPt ? fmtClock(st.start) : `${fmtClock(st.start)}–${fmtClock(st.end)}`}${isPt ? '' : ` (${fmtDur(st.end - st.start)})`}`;
+
+        if (st.stage === 'gap') {
+          subLine = '缺少足够证据 · 未计入清醒，不吸附相邻测量';
+        } else {
+          const b = queryBio(n, st.start, st.end, state.linkedMetric);
+          if (state.linkedMetric === 'hr') {
+            subLine = b.inside.length
+              ? `心率 ${Math.min(...b.inside.map(x=>x.v))}–${Math.max(...b.inside.map(x=>x.v))} 次/分 · 实测于 ${b.inside.map(x=>fmtClock(x.t)).join('、')}`
+              : (b.nearest ? `该时段无心率实测 · 最近 ${fmtClock(b.nearest.t)} 为 ${b.nearest.v} 次/分` : '该时段无心率实测');
+          } else if (state.linkedMetric === 'hrv') {
+            subLine = b.inside.length
+              ? b.inside.map(x => `HRV ${x.v} ms（${fmtClock(x.t)} 实测）`).join(' · ')
+              : (b.nearest ? `该时段无 HRV 实测 · 最近 ${fmtClock(b.nearest.t)} 为 ${b.nearest.v} ms（相邻参考）` : '本晚无 HRV 实测');
+          } else {
+            const opt = n.optional[state.linkedMetric];
+            subLine = opt?.state === 'ok' ? `${metricName(state.linkedMetric)} ${opt.avg} · ${opt.vs}` : (opt?.note || '暂无实测');
+          }
+        }
+      }
+
+      const W = 328, lpad = 38, pw = W - lpad - 6;
+      const toX = t => lpad + ((t - vs) / Math.max(1, ve - vs)) * pw;
+      const lanes = ['awake', 'rem', 'core', 'deep', ...(n.hasUnstaged ? ['unstaged'] : [])];
+      const lh = 21, tpad = 8;
+      const sH = tpad + lanes.length * lh + 18;
+      const ticks = [0, 0.33, 0.66, 1].map(r => vs + (ve - vs) * r);
+
+      let curS = '', curB = '';
+      if (state.selectedTime) {
+        const x1 = Math.max(lpad, Math.min(lpad + pw, toX(state.selectedTime.start)));
+        const x2 = Math.max(lpad, Math.min(lpad + pw, toX(state.selectedTime.end)));
+        const cw = Math.max(2, x2 - x1);
+        curS = `<rect x="${x1}" y="4" width="${cw}" height="${sH - 18}" rx="4" fill="var(--curtain)"/><line x1="${x1}" y1="4" x2="${x1}" y2="${sH - 14}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2" opacity="0.6"/>`;
+        curB = `<rect x="${x1}" y="4" width="${cw}" height="82" rx="4" fill="var(--curtain)"/><line x1="${x1}" y1="4" x2="${x1}" y2="86" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2" opacity="0.6"/>`;
+      }
+
+      let conn = '';
+      for (let i = 0; i < n.segments.length - 1; i++) {
+        const a = n.segments[i], b = n.segments[i + 1];
+        if (a.stage === 'gap' || b.stage === 'gap' || b.s > a.e + 1) continue;
+        const x = toX(a.e);
+        if (x < lpad || x > lpad + pw) continue;
+        conn += `<line x1="${x}" y1="${tpad + lanes.indexOf(a.stage)*lh + 8}" x2="${x}" y2="${tpad + lanes.indexOf(b.stage)*lh + 8}" stroke="var(--hairline-strong)" stroke-width="0.9" opacity="0.65"/>`;
+      }
+
+      const segsSvg = n.segments.map(s => {
+        if (s.e < vs || s.s > ve) return '';
+        const x1 = Math.max(lpad, toX(s.s)), x2 = Math.min(lpad + pw, toX(s.e)), w = Math.max(3, x2 - x1);
+        const isSel = state.selectedTime && state.selectedTime.start === s.s && state.selectedTime.end === s.e;
+        const isHl = state.highlightStage === s.stage;
+        const dim = (state.highlightStage && !isHl) || (state.selectedTime && !state.highlightStage && !isSel);
+        if (s.stage === 'gap') {
+          return `<g opacity="${dim?0.3:1}"><rect x="${x1}" y="${tpad-2}" width="${w}" height="${lanes.length*lh-2}" rx="5" fill="var(--st-gap-fill)" stroke="var(--st-gap-stroke)" stroke-dasharray="3 3"/><text x="${x1+w/2}" y="${tpad+10}" text-anchor="middle" fill="var(--ink-3)" font-size="9">◌ 空缺</text></g>`;
+        }
+        const y = tpad + lanes.indexOf(s.stage) * lh + (isSel ? 1 : 3);
+        const fill = s.stage === 'unstaged' ? 'url(#u-hatch)' : STAGE_META[s.stage].color;
+        return `<rect x="${x1}" y="${y}" width="${w}" height="${isSel?15:11}" rx="3.5" fill="${fill}" opacity="${dim?0.28:1}" stroke="${s.stage==='unstaged'?'var(--st-unstaged)':(isSel?'var(--ink)':'none')}" stroke-width="${isSel?1.2:0.8}"/>`;
+      }).join('');
+
+      const stageSvg = `
+        <svg viewBox="0 0 ${W} ${sH}" id="stage-svg" class="chart-hit" data-vstart="${vs}" data-vend="${ve}" data-lpad="${lpad}" data-pw="${pw}">
+          <defs><pattern id="u-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--st-unstaged)" stroke-width="2.4"/></pattern></defs>
+          ${lanes.map((lk, i) => `<text x="0" y="${tpad + i*lh + 11.5}" fill="var(--ink-3)" font-size="9.5">${STAGE_META[lk].short}</text>`).join('')}
+          ${curS}${conn}${segsSvg}
+          ${ticks.map((tk, i) => `<text x="${toX(tk)}" y="${sH - 2}" text-anchor="${i===0?'start':i===3?'end':'middle'}" fill="var(--ink-3)" font-size="9.5" class="tab-num">${fmtClock(tk)}</text>`).join('')}
+        </svg>
+      `;
+
+      const bioSvg = renderBioPlot(n, vs, ve, W, lpad, pw, curB);
+
+      const legendKeys = ['deep', 'core', 'rem', 'awake', ...(n.hasUnstaged ? ['unstaged'] : []), ...(n.hasGap ? ['gap'] : [])];
+      const legendHtml = legendKeys.map(k => {
+        const sm = STAGE_META[k];
+        const act = state.highlightStage === k;
+        const dim = state.highlightStage && !act;
+        return `<button class="sl-item ${act?'active':''} ${dim?'dim':''}" onclick="toggleHighlightStage('${k}')"><span class="sw ${sm.sw}"></span>${sm.short} ${fmtCompact(n.totals[k])}</button>`;
+      }).join('');
+
+      const bottomStat = state.linkedMetric === 'hr'
+        ? (n.hrAvg ? `心率均 ${n.hrAvg} · 最低 ${n.hrMinObj.v}` : '暂无心率')
+        : state.linkedMetric === 'hrv'
+        ? (n.hrvAvg ? `HRV 均 ${n.hrvAvg} ms · 离散实测` : '暂无 HRV')
+        : `${metricName(state.linkedMetric)}`;
+
+      return `
+        <div class="card" id="timeline-card">
+          <div class="row">
+            <span class="eyebrow">整晚过程</span>
+            <div style="display:flex;align-items:center;gap:6px">
+              <div class="mini-seg">
+                <button class="${state.linkedMetric==='hr'?'active':''}" onclick="setLinkedMetric('hr')">心率</button>
+                <button class="${state.linkedMetric==='hrv'?'active':''}" onclick="setLinkedMetric('hrv')">HRV</button>
+                ${state.phase==='p1' ? `<button class="${['resp','spo2','temp'].includes(state.linkedMetric)?'active':''}" onclick="openOptMetricPicker()">更多▾</button>` : ''}
+              </div>
+              <button class="link-btn" onclick="setZoom(state.zoom===1?2:1)" aria-label="缩放时间轴" style="padding:3px 4px">
+                ${state.zoom === 1 ? '2×' : '复原'}
+              </button>
+            </div>
+          </div>
+
+          <!-- FIXED READOUT SLOT (ADR-0002) -->
+          <div class="readout-slot ${locked?'locked':''}">
+            <div class="rs-top">
+              <div class="rs-title">${topTitle}</div>
+              ${locked ? `<button class="link-btn" onclick="clearLock()" aria-label="清除选中">✕</button>` : ''}
+            </div>
+            <div class="rs-sub">${subLine}</div>
+          </div>
+
+          <div class="chart-shell" ondblclick="setZoom(1)">${stageSvg}</div>
+
+          <div class="zoom-bar ${state.zoom===2?'show':''}">
+            <span>平移</span>
+            <input type="range" min="0" max="100" value="${Math.round(state.panRatio*100)}" oninput="setPan(this.value)"/>
+            <span class="tab-num">${fmtClock(vs)}–${fmtClock(ve)}</span>
+          </div>
+
+          <!-- BORDERLESS TEXT LEGEND -->
+          <div class="stage-legend">${legendHtml}</div>
+
+          <div class="divider" style="margin:12px 0 8px"></div>
+
+          <div class="chart-shell" style="margin-top:4px">${bioSvg}</div>
+
+          <div class="row" style="margin-top:8px">
+            <span class="meta tab-num">${bottomStat}</span>
+            <button class="link-btn" onclick="goScreen('deep')">深度解读 ›</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function metricName(k) { return { hr:'心率', hrv:'HRV', resp:'呼吸频率', spo2:'血氧', temp:'手腕温度' }[k] || k; }
+
+    function renderBioPlot(n, vs, ve, W, lpad, pw, curB) {
+      const toX = t => lpad + ((t - vs) / Math.max(1, ve - vs)) * pw;
+
+      if (['resp','spo2','temp'].includes(state.linkedMetric)) {
+        const opt = n.optional[state.linkedMetric];
+        if (!opt || opt.state === 'unauth') {
+          return `<div style="padding:14px 0;text-align:center"><div class="meta">${opt?.note || '未授权读取'}</div><button class="pill sm cta" style="margin-top:8px" onclick="authorizeOpt('${state.linkedMetric}')">模拟授权</button></div>`;
+        }
+        if (opt.state === 'no_sample') {
+          return `<div style="padding:16px 0;text-align:center" class="meta">${opt.note}</div>`;
+        }
+        const toY = v => 80 - ((v - 11) / 6) * 68;
+        const vis = opt.points.filter(p => p.t >= vs && p.t <= ve);
+        const d = vis.map((p, i) => `${i===0?'M':'L'}${toX(p.t).toFixed(1)} ${toY(p.v).toFixed(1)}`).join(' ');
+        return `<svg viewBox="0 0 ${W} 92" id="bio-svg" class="chart-hit" data-vstart="${vs}" data-vend="${ve}" data-lpad="${lpad}" data-pw="${pw}"><text x="0" y="16" fill="var(--ink-3)" font-size="9">17</text><text x="0" y="82" fill="var(--ink-3)" font-size="9">11</text>${curB}<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>${vis.map(p=>`<circle cx="${toX(p.t)}" cy="${toY(p.v)}" r="2.8" fill="var(--ink)"/>`).join('')}</svg>`;
+      }
+
+      if (state.linkedMetric === 'hr') {
+        if (!n.hr.length) return `<div style="padding:14px 0;text-align:center" class="meta">本晚暂无心率样本</div>`;
+        const toY = v => 80 - ((Math.max(45, Math.min(78, v)) - 45) / 33) * 68;
+        const vis = n.hr.filter(p => p.t >= vs && p.t <= ve);
+        let d = '';
+        for (let i = 0; i < vis.length; i++) {
+          const prev = vis[i - 1], cur = vis[i];
+          const brk = prev && ((cur.t - prev.t) > 75 || n.segments.some(g => g.stage === 'gap' && g.s >= prev.t && g.e <= cur.t));
+          d += `${(i===0 || brk)?'M':'L'}${toX(cur.t).toFixed(1)} ${toY(cur.v).toFixed(1)} `;
+        }
+        const win = state.selectedTime && state.selectedTime.stage !== 'gap' ? queryBio(n, state.selectedTime.start, state.selectedTime.end, 'hr') : { inside: [] };
+        return `
+          <svg viewBox="0 0 ${W} 92" id="bio-svg" class="chart-hit" data-vstart="${vs}" data-vend="${ve}" data-lpad="${lpad}" data-pw="${pw}">
+            <text x="0" y="16" fill="var(--ink-3)" font-size="9" class="tab-num">75</text>
+            <text x="0" y="82" fill="var(--ink-3)" font-size="9" class="tab-num">45</text>
+            ${curB}
+            <path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.55" stroke-linecap="round" opacity="${win.inside.length?0.5:0.88}"/>
+            ${vis.map(p => {
+              const hit = win.inside.some(x => x.t === p.t);
+              return `<circle cx="${toX(p.t)}" cy="${toY(p.v)}" r="${hit?4:2.2}" fill="${hit?'var(--amber)':'var(--ink)'}"/>${hit?`<text x="${toX(p.t)}" y="${toY(p.v)-7}" text-anchor="middle" fill="var(--ink)" font-size="9.5" font-weight="600">${p.v}</text>`:''}`;
+            }).join('')}
+          </svg>
+        `;
+      }
+
+      // HRV discrete hollow circles + personal band
+      if (!n.hrv.length) return `<div style="padding:14px 0;text-align:center" class="meta">本晚暂无 HRV 样本</div>`;
+      const toY = v => 80 - ((Math.max(25, Math.min(78, v)) - 25) / 53) * 68;
+      const vis = n.hrv.filter(p => p.t >= vs && p.t <= ve);
+      const bTop = toY(n.hrvBaseline[1]), bBot = toY(n.hrvBaseline[0]);
+      const win = state.selectedTime && state.selectedTime.stage !== 'gap' ? queryBio(n, state.selectedTime.start, state.selectedTime.end, 'hrv') : { inside: [], nearest: null };
+
+      let nearTag = '';
+      if (state.selectedTime && state.selectedTime.stage !== 'gap' && !win.inside.length && win.nearest) {
+        const nx = toX(win.nearest.t), ny = toY(win.nearest.v);
+        if (nx >= lpad && nx <= lpad + pw) {
+          nearTag = `<circle cx="${nx}" cy="${ny}" r="6" fill="none" stroke="var(--ink-2)" stroke-dasharray="2 2"/><text x="${nx}" y="${Math.max(12, ny-9)}" text-anchor="middle" fill="var(--ink-2)" font-size="9">相邻 ${fmtClock(win.nearest.t)} · ${win.nearest.v}ms</text>`;
+        }
+      }
+
+      return `
+        <svg viewBox="0 0 ${W} 92" id="bio-svg" class="chart-hit" data-vstart="${vs}" data-vend="${ve}" data-lpad="${lpad}" data-pw="${pw}">
+          <rect x="${lpad}" y="${bTop}" width="${pw}" height="${bBot - bTop}" rx="4" fill="var(--emerald-soft)"/>
+          <text x="${lpad+pw-2}" y="${bTop+10}" text-anchor="end" fill="var(--emerald)" font-size="8.5" opacity="0.85">平时 ${n.hrvBaseline[0]}–${n.hrvBaseline[1]}ms</text>
+          <text x="0" y="16" fill="var(--ink-3)" font-size="9" class="tab-num">75</text>
+          <text x="0" y="82" fill="var(--ink-3)" font-size="9" class="tab-num">25</text>
+          ${curB}
+          ${vis.map(p => {
+            const x = toX(p.t), y = toY(p.v);
+            const hit = win.inside.some(ip => ip.t === p.t);
+            const col = p.v >= n.hrvBaseline[0] ? 'var(--emerald)' : 'var(--amber)';
+            return `<line x1="${x}" y1="${y+4}" x2="${x}" y2="82" stroke="${col}" stroke-width="0.9" stroke-dasharray="2 2" opacity="0.4"/><circle cx="${x}" cy="${y}" r="${hit?4.5:3.3}" fill="var(--phone-bg)" stroke="${col}" stroke-width="1.7"/>`;
+          }).join('')}
+          ${nearTag}
+        </svg>
+      `;
+    }
+
+    /* =====================================================================
+       CARD 2: KEY EVENTS (CLEAN HAIRLINE LIST INSIDE 1 CARD)
+    ===================================================================== */
+    function renderKeyEventsCard(n) {
+      return `
+        <div class="card">
+          <div class="row">
+            <span class="eyebrow">值得回看</span>
+            <button class="link-btn" onclick="openAllSegmentsSheet()">全部时段 ›</button>
+          </div>
+          <div class="clean-list">
+            ${n.events.map(ev => `
+              <button class="cl-row ${state.activeEventId===ev.id?'active':''}" onclick="selectEvent('${ev.id}')">
+                <div style="min-width:0">
+                  <div class="cl-t">${ev.title}</div>
+                  <div class="cl-s">${ev.sub}</div>
+                </div>
+                <div class="cl-r">${ev.badge}</div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       CARD 3: WAKING SELF-REPORT (COMPACT 1-ROW)
+    ===================================================================== */
+    function renderWakeCard(isHome) {
+      const rec = state.wakeRecord;
+      if (rec && !state.wakeEditing) {
+        const lv = WAKE_LEVELS.find(x => x.id === rec.levelId);
+        return `
+          <div class="card" style="padding:14px 18px">
+            <div class="row">
+              <div style="display:flex;align-items:center;gap:10px">
+                ${faceSVG(lv, 22)}
+                <div>
+                  <div style="font-size:13.5px;font-weight:600;color:var(--ink)">晨起感受 · ${lv.label}</div>
+                  <div class="meta">${rec.tags.length ? rec.tags.join(' · ') : '自愿记录，不改写客观数据'}</div>
+                </div>
+              </div>
+              <button class="link-btn" onclick="state.wakeEditing=true;render()">修改</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (!isHome && state.wakeDismissed && !state.wakeEditing) {
+        return `
+          <div class="card tap" style="padding:14px 18px" onclick="state.wakeEditing=true;render()">
+            <div class="row">
+              <span style="font-size:13.5px;color:var(--ink-2)">补记今晨感受</span>
+              <span class="meta">可选 ›</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="card" style="padding:15px 18px">
+          <div class="row">
+            <span class="eyebrow">醒来感觉怎么样？</span>
+            <button class="link-btn" onclick="skipWake()">跳过</button>
+          </div>
+          <div class="wake-strip">
+            ${WAKE_LEVELS.map(lv => `
+              <button class="wake-opt ${rec?.levelId===lv.id?'selected':''}" onclick="pickWake('${lv.id}')">
+                ${faceSVG(lv, 19)}<span>${lv.label}</span>
+              </button>
+            `).join('')}
+          </div>
+          ${rec ? `
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:11px">
+              ${WAKE_TAGS.map(t => `<button class="pill sm ${rec.tags.includes(t)?'active':''}" onclick="toggleTag('${t}')">${t}</button>`).join('')}
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:10px">
+              <button class="pill sm cta" onclick="finishWake()">完成</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       SCREEN 3: TWO-NIGHT COMPARISON (CLEAN 2-CARD SUBPAGE)
+    ===================================================================== */
+    function renderCompare() {
+      const a = getNight();
+      const b = COMPARE_NIGHTS[state.compareTarget];
+      const bS = b.isAvg28 ? b.stats : calcStats(b.segments, b.hr, b.hrv);
+      const isOnset = state.compareAlign === 'onset';
+
+      const rows = [
+        { k: '实际睡眠', a: a.asleep ? fmtDur(a.asleep) : '—', b: b.isMissing ? '—' : fmtDur(bS.asleep), d: (!a.asleep||b.isMissing)?'—':signedMins(a.asleep - bS.asleep) },
+        { k: '入睡时刻', a: a.segments.length ? fmtClock(a.minT) : '—', b: b.isMissing ? '—' : (b.isAvg28 ? bS.bedClock : fmtClock(b.sleepStart)), d: (!a.segments.length||b.isMissing||b.isAvg28)?'—':shiftTxt(a.minT - b.sleepStart) },
+        { k: '深睡', a: a.hasStages ? fmtDur(a.totals.deep) : '—', b: b.isMissing ? '—' : fmtDur(bS.deep), d: (!a.hasStages||b.isMissing)?'—':signedMins(a.totals.deep - bS.deep) },
+        { k: '快速眼动', a: a.hasStages ? fmtDur(a.totals.rem) : '—', b: b.isMissing ? '—' : fmtDur(bS.rem), d: (!a.hasStages||b.isMissing)?'—':signedMins(a.totals.rem - bS.rem) },
+        { k: '已知清醒', a: a.segments.length ? `${a.totals.awakeCount}次 · ${a.totals.awake}分` : '—', b: b.isMissing ? '—' : `${bS.awakeCount}次 · ${bS.awake}分`, d: (!a.segments.length||b.isMissing)?'—':signedMins(a.totals.awake - bS.awake) },
+        { k: '心率 / HRV', a: a.hrAvg ? `${a.hrAvg} / ${a.hrvAvg ?? '—'}` : '—', b: b.isMissing ? '—' : `${bS.hrAvg} / ${bS.hrvAvg ?? '—'}`, d: '均' },
+        { k: '晨起感受', a: state.wakeRecord ? WAKE_LEVELS.find(w=>w.id===state.wakeRecord.levelId).label : '未记', b: b.wakeMood || '未记', d: '主观' }
+      ];
+
+      return `
+        <div class="col">
+          <div class="sub-nav">
+            <button class="back-btn" onclick="goScreen('detail')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+              返回当晚
+            </button>
+            <strong style="font-size:14.5px;color:var(--ink)">两晚对比</strong>
+            <span style="width:62px"></span>
+          </div>
+
+          <!-- SINGLE CLEAN HEADER PAIR -->
+          <div class="row" style="padding:0 4px">
+            <div>
+              <div class="meta">A 基准晚（实线）</div>
+              <div style="font-size:15px;font-weight:700;color:var(--ink);margin-top:2px">${a.dateLabel}</div>
+            </div>
+            <button class="pill" onclick="openCompareTargetSheet()">B · ${b.short} ▾</button>
+          </div>
+
+          <!-- MERGED COMPARISON CHART CARD -->
+          ${renderCompareVisualCard(a, b, bS, isOnset)}
+
+          <!-- CLEAN SWISS COMPARISON LIST -->
+          <div class="card">
+            <div class="row"><span class="eyebrow">关键变化</span><span class="meta">A 基准 ｜ 差值 ｜ B 对比</span></div>
+            <div class="cmp-list">
+              ${rows.map(r => `<div class="cmp-line"><span class="cmp-k">${r.k}</span><span class="cmp-a">${r.a}</span><span class="cmp-d">${r.d}</span><span class="cmp-b">${r.b}</span></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCompareVisualCard(a, b, bS, isOnset) {
+      if (b.isAvg28) {
+        const items = [
+          ['深睡', a.totals.deep, bS.deep, 'var(--st-deep)'],
+          ['快速眼动', a.totals.rem, bS.rem, 'var(--st-rem)'],
+          ['核心睡眠', a.totals.core, bS.core, 'var(--st-core)'],
+          ['夜间清醒', a.totals.awake, bS.awake, 'var(--st-awake)']
+        ];
+        const mx = Math.max(240, ...items.map(i => Math.max(i[1], i[2])));
+        return `
+          <div class="card">
+            <div class="row"><span class="eyebrow">分期时长 · 与 28 晚均值对照</span><span class="meta">24 有效晚</span></div>
+            <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px">
+              ${items.map(([k, av, bv, c]) => `
+                <div>
+                  <div class="row" style="font-size:12px"><strong style="color:var(--ink)">${k}</strong><span class="meta tab-num">昨夜 ${fmtCompact(av)} · 均 ${fmtCompact(bv)}</span></div>
+                  <div class="prog-track" style="height:5px"><div class="prog-fill" style="width:${(av/mx*100).toFixed(1)}%;background:${c}"></div></div>
+                  <div class="prog-track" style="height:4px;margin-top:4px"><div class="prog-fill" style="width:${(bv/mx*100).toFixed(1)}%;background:var(--ink-3)"></div></div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="meta" style="margin-top:12px">均值基于 24 个有效夜，不拼凑单晚平均时间轴。</div>
+          </div>
+        `;
+      }
+
+      if (b.isMissing || !a.segments.length) {
+        return `<div class="card"><div class="eyebrow">阶段与指标对齐</div><div class="meta" style="margin-top:10px;line-height:1.5">${b.isMissing ? `${b.label}无可读睡眠记录，缺失一侧保持未知，不补零。` : '基准晚无可读记录。'}</div></div>`;
+      }
+
+      const xMin = 0, xMax = isOnset ? 510 : 600;
+      const W = 328, lpad = 26, pw = W - lpad - 6;
+      const toX = v => lpad + ((v - xMin) / (xMax - xMin)) * pw;
+      const norm = (segs, ref) => segs.map(s => ({ ...s, ns: isOnset ? s.s - ref : s.s, ne: isOnset ? s.e - ref : s.e }));
+      const segA = norm(a.segments, a.minT), segB = norm(b.segments, b.sleepStart);
+
+      let readout = '轻点或横拖对齐轴，核对同一时刻两晚阶段';
+      let cx = null;
+      if (state.compareScrub != null) {
+        cx = toX(state.compareScrub);
+        const hA = segA.find(s => state.compareScrub >= s.ns && state.compareScrub <= s.ne);
+        const hB = segB.find(s => state.compareScrub >= s.ns && state.compareScrub <= s.ne);
+        readout = `<strong style="color:var(--ink)">${isOnset ? '+'+fmtCompact(state.compareScrub) : fmtClock(state.compareScrub)}</strong> · A ${hA?STAGE_META[hA.stage].short:'未睡'} ｜ B ${hB?STAGE_META[hB.stage].short:'未睡'}`;
+      }
+
+      const drawT = (list, y0, isB) => list.map(s => {
+        const x1 = Math.max(lpad, toX(s.ns)), x2 = Math.min(lpad + pw, toX(s.ne));
+        if (x2 <= x1) return '';
+        const off = { awake:0, rem:9, core:18, deep:27, unstaged:18, gap:0 }[s.stage] ?? 18;
+        if (s.stage === 'gap') return `<rect x="${x1}" y="${y0}" width="${x2-x1}" height="34" rx="3" fill="var(--st-gap-fill)" stroke="var(--st-gap-stroke)" stroke-dasharray="2 2"/>`;
+        return `<rect x="${x1}" y="${y0+off}" width="${Math.max(2.5,x2-x1)}" height="6.5" rx="2.5" fill="${STAGE_META[s.stage].color}" opacity="${isB?0.5:0.95}" stroke="${isB?'var(--ink)':'none'}" stroke-width="${isB?0.5:0}" stroke-dasharray="${isB?'2 1.5':'none'}"/>`;
+      }).join('');
+
+      const isHR = state.compareMetric === 'hr';
+      const minV = isHR ? 46 : 28, maxV = isHR ? 76 : 74;
+      const toY = v => 176 - ((Math.max(minV, Math.min(maxV, v)) - minV) / (maxV - minV)) * 56;
+      const lA = (isHR ? a.hr : a.hrv).map(p => ({ x: isOnset ? p.t - a.minT : p.t, v: p.v }));
+      const lB = (isHR ? b.hr : b.hrv).map(p => ({ x: isOnset ? p.t - b.sleepStart : p.t, v: p.v }));
+      const pOf = ls => ls.map((p, i) => `${i===0?'M':'L'}${toX(p.x).toFixed(1)} ${toY(p.v).toFixed(1)}`).join(' ');
+      const ticks = isOnset ? [0, 120, 240, 360, 480] : [60, 180, 300, 420, 540];
+
+      return `
+        <div class="card">
+          <div class="row">
+            <div class="mini-seg">
+              <button class="${isOnset?'active':''}" onclick="state.compareAlign='onset';state.compareScrub=null;render()">入睡起点</button>
+              <button class="${!isOnset?'active':''}" onclick="state.compareAlign='clock';state.compareScrub=null;render()">按时钟</button>
+            </div>
+            <div class="mini-seg">
+              <button class="${isHR?'active':''}" onclick="state.compareMetric='hr';render()">心率</button>
+              <button class="${!isHR?'active':''}" onclick="state.compareMetric='hrv';render()">HRV</button>
+            </div>
+          </div>
+
+          <div class="readout-slot" style="min-height:38px;margin-top:10px">
+            <div class="rs-top">
+              <span class="rs-sub">${readout}</span>
+              ${state.compareScrub != null ? `<button class="link-btn" onclick="state.compareScrub=null;render()">✕</button>` : ''}
+            </div>
+          </div>
+
+          <div class="chart-shell">
+            <svg viewBox="0 0 ${W} 198" id="cmp-svg" class="chart-hit" data-xmin="${xMin}" data-xmax="${xMax}" data-lpad="${lpad}" data-pw="${pw}">
+              <text x="0" y="24" fill="var(--ink)" font-size="10" font-weight="700">A</text>
+              <text x="0" y="72" fill="var(--ink-2)" font-size="10">B</text>
+              <line x1="${lpad}" y1="48" x2="${lpad+pw}" y2="48" stroke="var(--hairline)"/>
+              ${drawT(segA, 8, false)}
+              ${drawT(segB, 56, true)}
+              <line x1="${lpad}" y1="104" x2="${lpad+pw}" y2="104" stroke="var(--hairline-strong)" stroke-dasharray="2 3"/>
+              <text x="0" y="128" fill="var(--ink-3)" font-size="9">${isHR?'心率':'HRV'}</text>
+              ${isHR ? `<path d="${pOf(lB)}" fill="none" stroke="var(--ink-2)" stroke-width="1.3" stroke-dasharray="4 3"/><path d="${pOf(lA)}" fill="none" stroke="var(--ink)" stroke-width="1.7"/>`
+                : `${lB.map(p=>`<circle cx="${toX(p.x)}" cy="${toY(p.v)}" r="3" fill="none" stroke="var(--ink-2)" stroke-width="1.3"/>`).join('')}${lA.map(p=>`<circle cx="${toX(p.x)}" cy="${toY(p.v)}" r="3.4" fill="var(--emerald)"/>`).join('')}`}
+              ${cx != null ? `<line x1="${cx}" y1="4" x2="${cx}" y2="180" stroke="var(--ink)" stroke-width="1.1" stroke-dasharray="3 2"/>` : ''}
+              ${ticks.map(tk => `<text x="${toX(tk)}" y="194" text-anchor="middle" fill="var(--ink-3)" font-size="9.5" class="tab-num">${isOnset?'+'+(tk/60)+'h':fmtClock(tk)}</text>`).join('')}
+            </svg>
+          </div>
+          <div class="meta" style="margin-top:4px">A 晚实心/实线 · B 晚虚边/虚线</div>
+        </div>
+      `;
+    }
+
+    function calcStats(segs, hr, hrv) {
+      const t = { deep:0, core:0, rem:0, awake:0, unstaged:0, awakeCount:0 };
+      segs.forEach(s => { t[s.stage] = (t[s.stage]||0) + (s.e - s.s); if (s.stage === 'awake') t.awakeCount++; });
+      return { ...t, asleep: t.deep+t.core+t.rem+t.unstaged, hrAvg: hr.length ? Math.round(hr.reduce((a,b)=>a+b.v,0)/hr.length) : null, hrvAvg: hrv.length ? Math.round(hrv.reduce((a,b)=>a+b.v,0)/hrv.length) : null };
+    }
+    function signedMins(d) { return d === 0 ? '持平' : `${d>0?'+':'−'}${fmtCompact(Math.abs(d))}`; }
+    function shiftTxt(d) { return Math.abs(d) < 3 ? '相近' : (d > 0 ? `晚${d}分` : `早${Math.abs(d)}分`); }
+
+    /* =====================================================================
+       SCREEN 4: DEEP INSIGHT SUBPAGE (P0 STAGES & CONTINUITY + P1 TRENDS/SHORTFALL)
+    ===================================================================== */
+    function renderDeepInsight() {
+      const n = getNight();
+      const tab = state.phase === 'p0' ? 'stages' : state.deepTab;
+
+      let body = '';
+      if (tab === 'stages') {
+        const list = [
+          { k:'deep', t:'深睡', d:'前半夜为主 · 物理修复关键期', avg:'均 1时28分' },
+          { k:'rem', t:'快速眼动', d:'后半夜增多 · 记忆与情绪整合', avg:'均 1时32分' },
+          { k:'core', t:'核心睡眠', d:'基础睡眠结构', avg:'均 3时52分' }
+        ];
+        body = `
+          <div class="card">
+            <div class="row"><span class="eyebrow">睡眠结构与比例</span><span class="meta">单晚比例不做健康定性</span></div>
+            ${n.hasStages ? `<div class="clean-list">${list.map(r => {
+              const dur = n.totals[r.k], pct = Math.round((dur / Math.max(1, n.stagedAsleep)) * 100);
+              return `<div style="padding:12px 0;border-bottom:1px solid var(--hairline)">
+                <div class="row"><strong style="font-size:13.5px;color:var(--ink)">${r.t} <span class="meta">${n.totals.segCounts[r.k]}段</span></strong><strong class="tab-num" style="font-size:13.5px">${fmtDur(dur)} <span class="meta">${pct}%</span></strong></div>
+                <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${STAGE_META[r.k].color}"></div></div>
+                <div class="row" style="margin-top:6px"><span class="meta">${r.d}</span><span class="meta">${r.avg}</span></div>
+              </div>`;
+            }).join('')}</div>` : `<div class="meta" style="margin-top:10px">本晚仅包含未分期睡眠，不编造分期比例。</div>`}
+            ${n.hasUnstaged ? `<div class="meta" style="margin-top:10px">未分期睡眠：${fmtDur(n.totals.unstaged)}（计入实睡，未混入核心）。</div>` : ''}
+          </div>
+          <div class="card">
+            <div class="eyebrow">连续性与缺测边界</div>
+            <div class="clean-list">
+              <div class="cl-row" style="cursor:default"><span class="cl-s" style="margin:0">最长连续睡眠</span><strong class="cl-r" style="color:var(--ink)">${fmtDur(n.totals.longestSleep)}</strong></div>
+              <div class="cl-row" style="cursor:default"><span class="cl-s" style="margin:0">已知明确清醒</span><strong class="cl-r" style="color:var(--ink)">${n.totals.awakeCount}次 · ${n.totals.awake}分</strong></div>
+              <div class="cl-row" style="cursor:default"><span class="cl-s" style="margin:0">记录空缺（不计入清醒）</span><strong class="cl-r" style="color:var(--ink)">${n.hasGap ? n.totals.gap + '分' : '无'}</strong></div>
+            </div>
+          </div>
+        `;
+      } else if (tab === 'metrics') {
+        const pts = [82, 95, 0, 88, 108, 76, 102];
+        body = `
+          <div class="card">
+            <div class="row">
+              <div class="mini-seg">${['7d','28d','90d'].map(r=>`<button class="${state.deepRange===r?'active':''}" onclick="state.deepRange='${r}';render()">${r==='7d'?'7天':r==='28d'?'28天':'90天'}</button>`).join('')}</div>
+              <div class="mini-seg">${['all','work','rest'].map(s=>`<button class="${state.deepSched===s?'active':''}" onclick="state.deepSched='${s}';render()">${s==='all'?'全部':s==='work'?'工作日':'休息日'}</button>`).join('')}</div>
+            </div>
+            <div class="row" style="margin-top:14px;align-items:baseline">
+              <div class="num" style="font-size:30px;font-weight:700;color:var(--ink)">${n.hrAvg ?? '—'} <span style="font-size:12px;font-weight:400;color:var(--ink-2)">次/分</span></div>
+              <span class="meta">有效覆盖 24/28 晚</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:96px;margin-top:14px">
+              ${pts.map((v,i)=>`<div class="t-bar-wrap" onclick="showToast('点选历史日可回跳该晚并返回此处')"><div class="t-bar ${v===0?'none':(i===6?'hi':'')}" style="height:${v?Math.round(v/110*90):0}%"></div><span class="meta">${['二','三','四','五','六','日','一'][i]}</span></div>`).join('')}
+            </div>
+            <div class="meta" style="margin-top:10px">周四缺测留空不归零 · 个人参考区间 54–60 次/分。</div>
+          </div>
+          <div class="card">
+            <div class="eyebrow">可选夜间身体指标</div>
+            <div class="clean-list">
+              <div class="cl-row" style="cursor:default"><div><div class="cl-t">呼吸频率</div><div class="cl-s">${n.optional.resp.state==='ok'?n.optional.resp.vs:n.optional.resp.note}</div></div><span class="cl-r">${n.optional.resp.state==='ok'?n.optional.resp.avg:'暂无'}</span></div>
+              <div class="cl-row" style="cursor:default"><div><div class="cl-t">血氧</div><div class="cl-s">${n.optional.spo2.note}</div></div><span class="cl-r">暂无</span></div>
+              <div class="cl-row" onclick="authorizeOpt('temp')"><div><div class="cl-t">睡眠手腕温度</div><div class="cl-s">${n.optional.temp.note}</div></div><span class="cl-r">${n.optional.temp.state==='unauth'?'去授权 ›':'+0.1°C'}</span></div>
+            </div>
+          </div>
+        `;
+      } else {
+        const en = state.scenarioKey === 'G' ? state.gHasGoal : n.goal?.enabled;
+        const sf = en ? Math.max(0, 480 - n.asleep) : null;
+        body = `
+          <div class="card">
+            <div class="row"><span class="eyebrow">睡眠缺口与日程 · ${en ? '目标 8时' : '无目标日'}</span><button class="link-btn" onclick="openGoalSheet()">设置 ›</button></div>
+            ${en ? `
+              <div class="num" style="font-size:32px;font-weight:700;margin-top:12px;color:${sf>0?'var(--amber)':'var(--emerald)'}">${sf>0 ? `昨夜缺口 ${fmtDur(sf)}` : '昨夜已达目标'}</div>
+              <div class="meta" style="margin-top:8px;line-height:1.5">近 7 天累计缺口 2时15分 · 午睡计入全天总量（${fmtDur(n.allDaySleep)}），但不抵消夜间缺口；缺口不等于需等量补睡。</div>
+            ` : `<div class="meta" style="margin-top:10px;line-height:1.5">今日未设定睡眠目标，不判定为未达标。</div>`}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="col">
+          <div class="sub-nav">
+            <button class="back-btn" onclick="goScreen('detail')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+              返回当晚
+            </button>
+            <strong style="font-size:14.5px;color:var(--ink)">深度解读</strong>
+            <span style="width:62px"></span>
+          </div>
+          ${state.phase==='p1' ? `
+            <div style="display:flex;justify-content:center">
+              <div class="mini-seg">
+                <button class="${tab==='stages'?'active':''}" onclick="state.deepTab='stages';render()">分期连续性</button>
+                <button class="${tab==='metrics'?'active':''}" onclick="state.deepTab='metrics';render()">夜间指标趋势</button>
+                <button class="${tab==='shortfall'?'active':''}" onclick="state.deepTab='shortfall';render()">目标缺口</button>
+              </div>
+            </div>
+          ` : ''}
+          ${body}
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       SCREEN 5 & 6: TRENDS & DAILY TIMELINE (UNCHANGED ENTRY CONTEXTS)
+    ===================================================================== */
+    function renderTrends() {
+      const days = [
+        { d:'12月8日', w:'二', m:348, idx:2 }, { d:'12月9日', w:'三', m:424, idx:2 }, { d:'12月10日', w:'四', m:0, idx:3 },
+        { d:'12月11日', w:'五', m:416, idx:2 }, { d:'12月12日', w:'六', m:462, idx:2 }, { d:'12月13日', w:'日', m:410, idx:1 }, { d:'12月14日', w:'一', m:438, idx:0 }
+      ];
+      const lk = state.trendLockedIdx != null ? days[state.trendLockedIdx] : null;
+      return `
+        <div class="col">
+          <div style="padding:4px 2px 0"><div class="h1">趋势</div></div>
+          <div style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none">
+            <button class="pill sm">体重</button><button class="pill sm active">睡眠</button><button class="pill sm">情绪</button><button class="pill sm">压力</button><button class="pill sm">活动</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <span class="eyebrow">主睡眠时长</span>
+              <div class="mini-seg">${['week','month','quarter','year'].map(p=>`<button class="${state.trendPeriod===p?'active':''}" onclick="state.trendPeriod='${p}';render()">${{week:'周',month:'月',quarter:'季',year:'年'}[p]}</button>`).join('')}</div>
+            </div>
+            <div class="readout-slot ${lk?'locked':''}">
+              <div class="rs-top">
+                <div class="rs-title">${lk ? `${lk.d} · ${lk.m?fmtDur(lk.m):'暂无记录'}` : '本周有效日均 · 6时56分'}</div>
+                ${lk ? `<button class="pill sm cta" onclick="enterDetailFromTrend(${lk.idx},'${lk.d}')">看当晚 ›</button>` : `<span class="meta">6/7 晚</span>`}
+              </div>
+              <div class="rs-sub">${lk ? '点击右侧直接查看该晚详情，返回保留此处' : '较上周 ↑ 14分 · 较今年均 ↑ 9分'}</div>
+            </div>
+            <div style="position:relative;height:132px;margin-top:16px;padding-top:14px">
+              <div style="position:absolute;left:0;right:24px;top:34px;border-top:1px dashed var(--hairline-strong)"></div>
+              <span style="position:absolute;right:0;top:27px;font-size:10px;color:var(--ink-3)">7h</span>
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:100%;padding-right:24px">
+                ${days.map((d,i)=>`<div class="t-bar-wrap" onclick="state.trendLockedIdx=state.trendLockedIdx===${i}?null:${i};render()"><div class="t-bar ${d.m===0?'none':(d.m>=420?'hi':'')} ${state.trendLockedIdx===i?'lock':''} ${state.trendLockedIdx!=null&&state.trendLockedIdx!==i?'dim':''}" style="height:${d.m?Math.round(d.m/500*100):0}%"></div><span class="meta">${d.w}</span></div>`).join('')}
+              </div>
+            </div>
+            <div class="meta" style="margin-top:10px">— 表示当晚无记录（绝不归零）</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDaily() {
+      const n = getNight();
+      return `
+        <div class="col">
+          <div class="row" style="padding:4px 2px 0">
+            <div class="h1">洞察</div>
+            <div class="mini-seg"><button class="active">日报</button><button onclick="showToast('周报沿用主睡眠口径')">周报</button><button onclick="showToast('月报走势')">月报</button></div>
+          </div>
+          <div class="tl">
+            <div class="tl-row">
+              <div class="tl-t">06:58</div><div class="tl-axis"><div class="nd-o"></div></div>
+              <div class="card tap" style="padding:14px 16px" onclick="enterDetailFrom('daily')">
+                <div class="row"><strong style="font-size:13.5px;color:var(--ink)">主睡眠 · ${n.asleep?fmtDur(n.asleep):'暂无记录'}</strong><span class="meta">详情 ›</span></div>
+                <div class="meta" style="margin-top:4px">${n.segments.length?`${fmtClock(n.minT)}–${fmtClock(n.maxT)} · 已知清醒 ${n.totals.awakeCount}次`:'无可读记录'}</div>
+              </div>
+            </div>
+            <div class="tl-row">
+              <div class="tl-t">07:15</div><div class="tl-axis"><div class="nd-s"></div></div>
+              <div class="card" style="padding:14px 16px">
+                <div class="row"><strong style="font-size:13.5px;color:var(--ink)">晨起感受 · ${state.wakeRecord?WAKE_LEVELS.find(w=>w.id===state.wakeRecord.levelId).label:'未记录'}</strong><span class="meta">主观</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       THIRD LAYER: CLEAN ··· MENU & ALL ADR-0003 SHEETS
+    ===================================================================== */
+    function openSheet(title, body, dock) {
+      document.getElementById('sheet-title').textContent = title;
+      document.getElementById('sheet-body').innerHTML = body;
+      document.getElementById('sheet-dock').innerHTML = dock || `<button class="btn-primary" onclick="closeSheet()">完成</button>`;
+      document.getElementById('scrim').classList.add('open');
+    }
+    function closeSheet() { document.getElementById('scrim').classList.remove('open'); }
+
+    function openMoreMenuSheet() {
+      const p1Menus = state.phase === 'p1' ? `
+        <button class="menu-item" onclick="openCorrectionSheet()"><div><strong>修正本晚记录（仅本机）</strong><span>改清醒、微调起止、合并/拆分、补记或撤销 · 不改写苹果健康</span></div><span class="meta">›</span></button>
+        <button class="menu-item" onclick="openNapManageSheet()"><div><strong>午睡管理与补记</strong><span>确认待确认卧床片段或手工补记午睡</span></div><span class="meta">›</span></button>
+        <button class="menu-item" onclick="openGoalSheet()"><div><strong>睡眠目标与个人日程</strong><span>可选目标、工作日/休息日分设与调休例外</span></div><span class="meta">›</span></button>
+        <button class="menu-item" onclick="openShareSheet()"><div><strong>分享睡眠报告</strong><span>默认隐私过滤，发送前所见即所得预览</span></div><span class="meta">›</span></button>
+      ` : '';
+      openSheet(
+        '本晚工具与记录依据',
+        `
+          <button class="menu-item" onclick="openAllSegmentsSheet()"><div><strong>查看整晚全部时段</strong><span>按时间顺序列出全部分期与空缺，点击定位图表</span></div><span class="meta">›</span></button>
+          <button class="menu-item" onclick="openSourceSheet()"><div><strong>数据来源与重叠去重</strong><span>查看采用来源及被排除的重叠记录依据</span></div><span class="meta">›</span></button>
+          ${p1Menus}
+        `,
+        `<button class="btn-secondary" style="width:100%" onclick="closeSheet()">取消</button>`
+      );
+    }
+
+    function openAllSegmentsSheet() {
+      const n = getNight();
+      openSheet(
+        '整晚全部时段',
+        `<div class="clean-list">${n.segments.map(s => {
+          const sm = STAGE_META[s.stage];
+          return `<button class="cl-row" onclick="selectSeg(${s.s},${s.e},'${s.stage}','${sm.label}');closeSheet()">
+            <div style="display:flex;align-items:center;gap:8px"><span class="sw ${sm.sw}"></span><strong style="font-size:13.5px;color:var(--ink)">${sm.label}</strong></div>
+            <span class="cl-r">${fmtClock(s.s)}–${fmtClock(s.e)} · ${fmtDur(s.e-s.s)}</span>
+          </button>`;
+        }).join('')}</div>`,
+        `<button class="btn-primary" onclick="closeSheet()">关闭</button>`
+      );
+    }
+
+    function openSourceSheet() {
+      const n = getNight();
+      openSheet(
+        '数据来源与重叠去重',
+        `<div class="meta" style="margin-bottom:10px;line-height:1.5">重叠时段优先级：本人修正 › 首选来源 › 完整分期设备 › 其他记录 › 仅卧床。重叠仅计一次。</div>
+        <div class="clean-list">${(n.sources||[]).map(s => `<div style="padding:11px 0;border-bottom:1px solid var(--hairline)"><div class="row"><strong style="font-size:13.5px;color:var(--ink)">${s.name}</strong><span class="meta">${s.status==='adopted'?'已采用':'已排除'}</span></div><div class="meta" style="margin-top:4px">${s.range} · ${s.role}</div></div>`).join('')}</div>`,
+        state.phase==='p1'
+          ? `<button class="btn-secondary" onclick="showToast('已切换首选来源并重新去重');closeSheet()">切换首选来源</button><button class="btn-primary" onclick="closeSheet()">知道了</button>`
+          : `<button class="btn-primary" onclick="closeSheet()">知道了</button>`
+      );
+    }
+
+    function openCalendarSheet() {
+      const days = Array.from({length:14}, (_, i) => {
+        const d = i + 1, type = d===10?'none':d===9?'nap':d===6?'unstaged':'full';
+        const sel = (state.activeDateIdx===0&&d===14)||(state.activeDateIdx===1&&d===13)||(state.activeDateIdx===2&&d===12)||(state.activeDateIdx===3&&d===10);
+        return `<button class="cal-day ${type==='none'?'empty':''} ${sel?'sel':''}" onclick="pickCal(${d})"><span>${d}</span><span class="cal-bar ${type}"></span>${d===14&&state.fCorrected?'<span class="cal-dot"></span>':''}</button>`;
+      }).join('');
+      openSheet(
+        '选择起床日 · 2026年12月',
+        `<div class="cal-head"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div class="cal-grid"><span></span>${days}</div><div class="meta" style="margin-top:12px">▬ 完整分期 · ▨ 未分期 · ○ 仅午睡 · 空白 无记录</div>`,
+        `<button class="btn-secondary" onclick="jumpToDateIdx(0);closeSheet()">回到昨晚</button><button class="btn-primary" onclick="closeSheet()">关闭</button>`
+      );
+    }
+
+    function openCompareTargetSheet() {
+      openSheet(
+        '选择对比对象',
+        Object.values(COMPARE_NIGHTS).map(item => `
+          <button class="menu-item" onclick="state.compareTarget='${item.id}';state.compareScrub=null;closeSheet();render()">
+            <div><strong>${item.label}</strong><span>${item.isMissing?'缺失一侧保留未知':item.isAvg28?'基于近 28 天中 24 个有效夜':'同步对照阶段与心率/HRV'}</span></div>
+            <span class="meta">${state.compareTarget===item.id?'✓':''}</span>
+          </button>
+        `).join(''),
+        `<button class="btn-secondary" style="width:100%" onclick="closeSheet()">取消</button>`
+      );
+    }
+
+    function openOptMetricPicker() {
+      openSheet(
+        '选择联动身体指标（P1）',
+        [['resp','呼吸频率'],['spo2','血氧'],['temp','睡眠手腕温度']].map(([k,t]) => `
+          <button class="menu-item" onclick="setLinkedMetric('${k}');closeSheet()">
+            <div><strong>${t}</strong><span>${getNight().optional[k]?.note || '与睡眠阶段共用时间轴'}</span></div>
+            <span class="meta">${state.linkedMetric===k?'✓':'›'}</span>
+          </button>
+        `).join(''),
+        `<button class="btn-secondary" style="width:100%" onclick="closeSheet()">取消</button>`
+      );
+    }
+
+    function openCorrectionSheet() {
+      openSheet(
+        '修正本晚记录（仅本机）',
+        `<div class="recess" style="padding:11px 12px;font-size:12px;color:var(--ink);line-height:1.5">仅保存在 FeelGood 本机，绝不改写苹果健康原始测量，随时可一键撤销。</div>
+         <div class="clean-list" style="margin-top:8px">
+           <div style="padding:12px 0;border-bottom:1px solid var(--hairline)">
+             <strong style="font-size:13.5px;color:var(--ink)">片段改标为清醒（验证样例 F）</strong>
+             <div class="meta" style="margin-top:4px">将 00:20–00:30（10分）核心睡眠改为清醒 · 实睡 60分 → 50分</div>
+           </div>
+           <div style="padding:12px 0;display:flex;gap:6px;flex-wrap:wrap">
+             <button class="pill sm" onclick="showToast('微调入睡/醒来时间')">微调起止</button>
+             <button class="pill sm" onclick="showToast('合并两段中断睡眠')">合并片段</button>
+             <button class="pill sm" onclick="showToast('拆分片段')">拆分</button>
+             <button class="pill sm" onclick="showToast('手动补记整晚（不生成伪分期）')">手动补记</button>
+             <button class="pill sm" onclick="showToast('忽略错误片段')">忽略</button>
+           </div>
+         </div>`,
+        `${state.fCorrected?'<button class="btn-secondary" onclick="undoCorrectionF();closeSheet()">撤销恢复60分</button>':''}<button class="btn-primary" onclick="applyCorrectionF();closeSheet()">保存本机修正</button>`
+      );
+    }
+
+    function openNapManageSheet() {
+      const n = getNight();
+      const naps = n.naps || [];
+      openSheet(
+        '当日午睡管理',
+        `${naps.length ? naps.map(np => `
+          <div class="recess" style="padding:12px;margin-bottom:10px">
+            <div class="row"><strong style="font-size:13.5px;color:var(--ink)">${np.status==='pending'?'待确认午睡':'已确认午睡'} · ${np.dur}分</strong><span class="meta tab-num">${np.start}–${np.end}</span></div>
+            <div class="meta" style="margin-top:4px">${np.note}</div>
+            ${np.status==='pending' ? `<div style="display:flex;gap:6px;margin-top:10px"><button class="pill sm cta" onclick="confirmNap('${np.id}',true);closeSheet()">确认睡着</button><button class="pill sm" onclick="confirmNap('${np.id}',false);closeSheet()">并非睡眠</button></div>` : ''}
+          </div>
+        `).join('') : '<div class="meta" style="margin-bottom:10px">当日暂无午睡记录。</div>'}
+        <div class="meta" style="line-height:1.5">午睡单独计入全天睡眠总时长，不改变夜间主睡眠，也不抵消夜间目标缺口。</div>`,
+        `<button class="btn-secondary" onclick="addManualNap();closeSheet()">+ 手动补记30分</button><button class="btn-primary" onclick="closeSheet()">完成</button>`
+      );
+    }
+
+    function openGoalSheet() {
+      openSheet(
+        '睡眠目标与日程',
+        `<div class="toggle-row" onclick="toggleGoalG();openGoalSheet()"><span>启用睡眠时长目标（8时00分）</span><span class="toggle-pill ${state.gHasGoal?'on':''}"></span></div>
+         <div class="toggle-row" style="cursor:default"><span>工作日（周一至周五）</span><span class="meta tab-num">23:00 – 07:00</span></div>
+         <div class="toggle-row" style="cursor:default"><span>休息日（周六、周日）</span><span class="meta tab-num">23:45 – 08:15</span></div>
+         <div class="meta" style="margin-top:10px;line-height:1.5">目标均为可选；关闭后不判定未达标，并支持按日期配置调休与节假日例外。</div>`,
+        `<button class="btn-primary" onclick="closeSheet();showToast('已更新日程设置')">保存</button>`
+      );
+    }
+
+    function openShareSheet() {
+      const n = getNight(), p = state.sharePrivacy;
+      const scopes = { night:'昨夜', week:'周度', month:'月度', progress:'改善' };
+      openSheet(
+        '分享睡眠报告',
+        `<div style="display:flex;gap:5px;margin-bottom:12px">${Object.entries(scopes).map(([k,v])=>`<button class="pill sm ${state.shareScope===k?'active':''}" onclick="state.shareScope='${k}';openShareSheet()">${v}</button>`).join('')}</div>
+         <div class="poster-card">
+           <div style="font-size:10px;opacity:.55;letter-spacing:.1em">FEELGOOD · ${scopes[state.shareScope]}睡眠 · 示例</div>
+           <div class="num" style="font-size:32px;font-weight:700;margin-top:12px">${n.asleep?fmtDur(n.asleep):'暂无数据'}</div>
+           <div style="font-size:12px;opacity:.68;margin-top:5px">${!p.hideTimes&&n.segments.length?`${fmtClock(n.minT)} – ${fmtClock(n.maxT)}`:'已隐藏具体入睡与起床时刻'}</div>
+           <div style="display:flex;gap:14px;margin-top:14px;font-size:12px;opacity:.82">
+             <span>${n.deltaText}</span>
+             ${!p.hideBiometrics?`<span>心率 ${n.hrAvg??'—'} · HRV ${n.hrvAvg??'—'}</span>`:''}
+             ${!p.hideMood&&state.wakeRecord?`<span>晨起${WAKE_LEVELS.find(w=>w.id===state.wakeRecord.levelId).label}</span>`:''}
+           </div>
+         </div>
+         <div style="margin-top:12px">
+           <div class="toggle-row" onclick="togglePriv('hideTimes')"><span>隐藏具体入睡与起床时刻</span><span class="toggle-pill ${p.hideTimes?'on':''}"></span></div>
+           <div class="toggle-row" onclick="togglePriv('hideBiometrics')"><span>隐藏夜间身体指标</span><span class="toggle-pill ${p.hideBiometrics?'on':''}"></span></div>
+           <div class="toggle-row" onclick="togglePriv('hideMood')"><span>隐藏晨起感受</span><span class="toggle-pill ${p.hideMood?'on':''}"></span></div>
+         </div>`,
+        `<button class="btn-secondary" onclick="closeSheet()">取消</button><button class="btn-primary" onclick="closeSheet();showToast('已按隐私设置导出海报')">导出并分享</button>`
+      );
+    }
+
+    function openModelDetailSheet(kind) {
+      const n = getNight();
+      if (kind === 'score') {
+        const s = n.modelScore;
+        openSheet('睡眠评分依据（示例模型）', `<div class="num" style="font-size:34px;font-weight:700">${s.total} / 100</div><div class="meta" style="margin-top:6px">${s.top}</div><div class="clean-list" style="margin-top:10px"><div class="cl-row" style="cursor:default"><span>睡眠时长（满分 45）</span><strong>${s.dur}</strong></div><div class="cl-row" style="cursor:default"><span>睡眠连续性（满分 30）</span><strong>${s.cont}</strong></div><div class="cl-row" style="cursor:default"><span>作息规律性（满分 25）</span><strong>${s.reg}</strong></div></div><div class="meta" style="margin-top:10px">仅衡量睡眠本身，与身体恢复、晨起感受完全独立。</div>`, `<button class="btn-primary" onclick="closeSheet()">知道了</button>`);
+      } else {
+        const r = n.modelRecovery;
+        openSheet('身体恢复依据（示例模型）', `<div style="font-size:24px;font-weight:700" class="${r.tone}">${r.tier}</div><div class="meta" style="margin-top:8px;line-height:1.5">${r.note}</div><div class="meta" style="margin-top:10px;line-height:1.5">高睡眠分、恢复偏弱、晨起疲惫可同时存在，不混算为综合健康分。</div>`, `<button class="btn-primary" onclick="closeSheet()">知道了</button>`);
+      }
+    }
+
+    function openQuickLogSheet() {
+      openSheet('此刻快记', `<div class="wake-strip">${WAKE_LEVELS.map(lv=>`<button class="wake-opt" onclick="pickWake('${lv.id}');closeSheet()">${faceSVG(lv,19)}<span>${lv.label}</span></button>`).join('')}</div>`, `<button class="btn-primary" onclick="closeSheet()">关闭</button>`);
+    }
+
+    /* =====================================================================
+       POINTER INTERACTIONS
+    ===================================================================== */
+    function bindCharts() {
+      const n = getNight();
+      const bindOne = id => {
+        const svg = document.getElementById(id);
+        if (!svg) return;
+        let drag = false;
+        const pick = cx => {
+          const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+          const x = ((cx - r.left) / r.width) * vb.width;
+          const lpad = parseFloat(svg.dataset.lpad), pw = parseFloat(svg.dataset.pw);
+          const vs = parseFloat(svg.dataset.vstart), ve = parseFloat(svg.dataset.vend);
+          const min = vs + Math.max(0, Math.min(1, (x - lpad) / pw)) * (ve - vs);
+          const hit = n.segments.find(s => min >= s.s && min <= s.e);
+          if (hit) {
+            state.highlightStage = null; state.activeEventId = null;
+            state.selectedTime = { start: hit.s, end: hit.e, stage: hit.stage, label: STAGE_META[hit.stage].label };
+            render();
+          }
+        };
+        svg.addEventListener('pointerdown', e => { drag = true; pick(e.clientX); });
+        svg.addEventListener('pointermove', e => { if (drag) pick(e.clientX); });
+        window.addEventListener('pointerup', () => { drag = false; }, { once: true });
+      };
+      bindOne('stage-svg'); bindOne('bio-svg');
+
+      const cmp = document.getElementById('cmp-svg');
+      if (cmp) {
+        let drag = false;
+        const pickC = cx => {
+          const r = cmp.getBoundingClientRect(), vb = cmp.viewBox.baseVal;
+          const x = ((cx - r.left) / r.width) * vb.width;
+          const lpad = parseFloat(cmp.dataset.lpad), pw = parseFloat(cmp.dataset.pw);
+          const xmin = parseFloat(cmp.dataset.xmin), xmax = parseFloat(cmp.dataset.xmax);
+          state.compareScrub = Math.round(xmin + Math.max(0, Math.min(1, (x - lpad) / pw)) * (xmax - xmin));
+          render();
+        };
+        cmp.addEventListener('pointerdown', e => { drag = true; pickC(e.clientX); });
+        cmp.addEventListener('pointermove', e => { if (drag) pickC(e.clientX); });
+        window.addEventListener('pointerup', () => { drag = false; }, { once: true });
+      }
+    }
+
+    /* =====================================================================
+       CONTROLLERS
+    ===================================================================== */
+    function toggleReviewDrawer(open) {
+      document.getElementById('drawer-scrim').classList.toggle('open', open);
+      document.getElementById('review-drawer').classList.toggle('open', open);
+    }
+    function setPhase(p) {
+      state.phase = p;
+      if (p === 'p0' && ['resp','spo2','temp'].includes(state.linkedMetric)) state.linkedMetric = 'hr';
+      render();
+      showToast(p === 'p0' ? 'P0 首版视图' : 'P1 进阶视图（更多能力见右上 ···）');
+    }
+    function goScreen(s) { state.screen = s; document.getElementById('viewport').scrollTop = 0; render(); }
+    function enterDetailFrom(src) { state.returnTo = src; state.returnDateLabel = null; state.activeDateIdx = 0; goScreen('detail'); }
+    function enterDetailFromTrend(idx, lbl) {
+      state.returnTo = 'trends'; state.returnDateLabel = lbl; state.activeDateIdx = idx; clearLock(true);
+      state.scenarioKey = idx === 3 ? 'H' : 'std';
+      goScreen('detail');
+    }
+    function loadScenario(k) {
+      state.scenarioKey = k; state.activeDateIdx = 0; state.selectedTime = null; state.highlightStage = null; state.activeEventId = null; state.zoom = 1;
+      if (k === 'F' || k === 'G') state.phase = 'p1';
+      if (k === 'E') state.syncStepE = 0;
+      if (k === 'F') state.fCorrected = false;
+      if (k === 'G') state.gHasGoal = true;
+      if (k === 'H') state.hSubmode = 'none';
+      const auto = state.scenarios[k].autoSelectEvent;
+      if (auto) {
+        const ev = state.scenarios[k].events.find(x => x.id === auto);
+        if (ev) { state.activeEventId = ev.id; state.selectedTime = { start: ev.start, end: ev.end, stage: 'awake', label: ev.title }; state.linkedMetric = ev.metric || 'hr'; }
+      }
+      if (!['detail','today','compare'].includes(state.screen)) state.screen = 'detail';
+      render(); showToast(`已切换：${state.scenarios[k].code}`);
+    }
+    function selectEvent(id) {
+      const n = getNight();
+      if (state.activeEventId === id) { clearLock(); return; }
+      const ev = n.events.find(x => x.id === id);
+      if (!ev) return;
+      state.activeEventId = id; state.highlightStage = null;
+      const seg = n.segments.find(s => ev.start >= s.s && ev.start <= s.e);
+      state.selectedTime = { start: ev.start, end: ev.end, stage: seg ? seg.stage : 'core', label: ev.title };
+      if (ev.metric) state.linkedMetric = ev.metric;
+      render();
+      const el = document.getElementById('timeline-card');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function selectSeg(s, e, stage, label) { state.activeEventId = null; state.highlightStage = null; state.selectedTime = { start:s, end:e, stage, label }; render(); }
+    function clearLock(silent = false) { state.selectedTime = null; state.highlightStage = null; state.activeEventId = null; if (!silent) render(); }
+    function toggleHighlightStage(k) { state.selectedTime = null; state.activeEventId = null; state.highlightStage = state.highlightStage === k ? null : k; render(); }
+    function setLinkedMetric(m) { state.linkedMetric = m; render(); }
+    function setZoom(z) { state.zoom = z; render(); }
+    function setPan(v) { state.panRatio = Number(v) / 100; render(); }
+    function authorizeOpt(m) { state.scenarios[state.scenarioKey].optional[m] = { state:'ok', avg:m==='temp'?'+0.1°C':'97%', vs:'接近平时', points:[{t:100,v:14},{t:260,v:13.8},{t:440,v:14.1}] }; render(); showToast(`已授权${metricName(m)}`); }
+
+    function pickWake(id) { if (!state.wakeRecord) state.wakeRecord = { levelId: id, tags: [] }; else state.wakeRecord.levelId = id; state.wakeEditing = true; render(); }
+    function toggleTag(t) { const a = state.wakeRecord.tags, i = a.indexOf(t); i>=0 ? a.splice(i,1) : a.push(t); render(); }
+    function finishWake() { state.wakeEditing = false; state.wakeDismissed = true; render(); showToast('已记下今晨感受'); }
+    function skipWake() { state.wakeDismissed = true; state.wakeEditing = false; render(); }
+
+    function jumpToDateIdx(idx) { state.activeDateIdx = idx; clearLock(true); state.zoom = 1; state.scenarioKey = idx===3 ? 'H' : (state.scenarioKey==='H'?'std':state.scenarioKey); render(); }
+    function pickCal(d) { closeSheet(); jumpToDateIdx(d===14?0:d===13?1:d===10?3:2); }
+
+    function setSyncStepE(i) { state.syncStepE = i; clearLock(true); render(); }
+    function applyCorrectionF() { state.fCorrected = true; render(); showToast('本机修正已保存：实睡 60分 → 50分'); }
+    function undoCorrectionF() { state.fCorrected = false; render(); showToast('已撤销本机修正，恢复原始 60分'); }
+    function toggleGoalG() { state.gHasGoal = !state.gHasGoal; render(); }
+    function setHSubmode(m) { state.hSubmode = m; clearLock(true); render(); }
+    function confirmNap(id, yes) {
+      const naps = state.scenarios[state.scenarioKey].naps, i = naps.findIndex(x => x.id === id);
+      if (i < 0) return;
+      if (yes) { naps[i].status = 'confirmed'; naps[i].note = '已确认睡着 · 计入全天睡眠'; showToast('已确认午睡'); }
+      else { naps.splice(i, 1); showToast('已忽略卧床片段'); }
+      render();
+    }
+    function addManualNap() { state.scenarios[state.scenarioKey].naps.push({ id:'nm'+Date.now(), status:'confirmed', start:'13:15', end:'13:45', dur:30, note:'手动补记午睡 · 计入全天睡眠' }); render(); showToast('已补记 30 分午睡'); }
+    function togglePriv(k) { state.sharePrivacy[k] = !state.sharePrivacy[k]; openShareSheet(); }
+
+    function toggleTheme() { state.theme = state.theme==='dark'?'light':'dark'; render(); }
+    function toggleWidth() { state.width = state.width==='393'?'375':'393'; render(); }
+    function toggleFont() { state.font = state.font==='normal'?'large':'normal'; render(); }
+    function toggleGray() { state.gray = state.gray==='off'?'on':'off'; render(); }
+    function toggleOpaque() { state.opaque = state.opaque==='off'?'on':'off'; render(); }
+    function toggleModel(w) {
+      if (w==='score') state.modelScoreOn = !state.modelScoreOn; else state.modelRecoveryOn = !state.modelRecoveryOn;
+      if (state.modelScoreOn || state.modelRecoveryOn) state.phase = 'p1';
+      render();
+    }
+
+    let toastT = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    render();
+  </script>
+</body>
+</html>
