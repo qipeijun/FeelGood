@@ -1,0 +1,2625 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FeelGood · 极简琉璃设计评审</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      --font-num: ui-rounded, "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* =========================================================
+       ACHROMATIC SMOKED GLASS (DARK - PRIMARY)
+    ========================================================= */
+    [data-theme="dark"] {
+      --stage-bg: #050507;
+      --stage-bar: rgba(22, 23, 28, 0.74);
+      --stage-border: rgba(255, 255, 255, 0.08);
+      --stage-ink: #F5F5F7;
+      --stage-muted: rgba(255, 255, 255, 0.48);
+
+      --phone-bg: #08090D;
+      --glass: rgba(20, 21, 26, 0.62);
+      --glass-strong: rgba(28, 29, 36, 0.82);
+      --glass-recess: rgba(0, 0, 0, 0.32);
+      --glass-pill: rgba(255, 255, 255, 0.065);
+      --glass-pill-active: rgba(255, 255, 255, 0.15);
+      --glass-tabbar: rgba(22, 23, 28, 0.72);
+      --glass-sheet: rgba(18, 19, 24, 0.90);
+
+      --rim-top: rgba(255, 255, 255, 0.18);
+      --rim-mid: rgba(255, 255, 255, 0.075);
+      --rim-bottom: rgba(255, 255, 255, 0.03);
+      --hairline: rgba(255, 255, 255, 0.08);
+      --hairline-strong: rgba(255, 255, 255, 0.14);
+
+      --ink: #FFFFFF;
+      --ink-2: rgba(255, 255, 255, 0.58);
+      --ink-3: rgba(255, 255, 255, 0.34);
+
+      --cta-bg: #FFFFFF;
+      --cta-ink: #090A0E;
+
+      --bar-low: rgba(255, 255, 255, 0.20);
+      --bar-mid: rgba(255, 255, 255, 0.46);
+      --bar-hi: rgba(255, 255, 255, 0.90);
+      --line-main: rgba(255, 255, 255, 0.90);
+      --area-top: rgba(255, 255, 255, 0.13);
+      --area-bot: rgba(255, 255, 255, 0.00);
+
+      --emerald: #22C55E;
+      --emerald-mid: rgba(34, 197, 94, 0.50);
+      --emerald-soft: rgba(34, 197, 94, 0.12);
+      --crimson: #F43F5E;
+      --crimson-soft: rgba(244, 63, 94, 0.13);
+      --amber: #EAB308;
+      --amber-mid: rgba(234, 179, 8, 0.62);
+
+      --shadow-card: 0 18px 42px rgba(0, 0, 0, 0.42);
+      --fade-bottom: rgba(8, 9, 13, 0.94);
+    }
+
+    /* =========================================================
+       ARCHITECTURAL FROSTED GLASS (LIGHT - SYNCHRONIZED)
+    ========================================================= */
+    [data-theme="light"] {
+      --stage-bg: #E6E9EF;
+      --stage-bar: rgba(255, 255, 255, 0.74);
+      --stage-border: rgba(9, 11, 16, 0.08);
+      --stage-ink: #0B0D12;
+      --stage-muted: rgba(9, 11, 16, 0.50);
+
+      --phone-bg: #EBEEF4;
+      --glass: rgba(255, 255, 255, 0.68);
+      --glass-strong: rgba(255, 255, 255, 0.90);
+      --glass-recess: rgba(9, 11, 16, 0.042);
+      --glass-pill: rgba(255, 255, 255, 0.62);
+      --glass-pill-active: #FFFFFF;
+      --glass-tabbar: rgba(255, 255, 255, 0.78);
+      --glass-sheet: rgba(248, 249, 252, 0.93);
+
+      --rim-top: rgba(255, 255, 255, 0.98);
+      --rim-mid: rgba(255, 255, 255, 0.55);
+      --rim-bottom: rgba(9, 11, 16, 0.075);
+      --hairline: rgba(9, 11, 16, 0.075);
+      --hairline-strong: rgba(9, 11, 16, 0.14);
+
+      --ink: #0A0C10;
+      --ink-2: rgba(10, 12, 16, 0.56);
+      --ink-3: rgba(10, 12, 16, 0.34);
+
+      --cta-bg: #0A0C10;
+      --cta-ink: #FFFFFF;
+
+      --bar-low: rgba(10, 12, 16, 0.14);
+      --bar-mid: rgba(10, 12, 16, 0.34);
+      --bar-hi: rgba(10, 12, 16, 0.84);
+      --line-main: rgba(10, 12, 16, 0.84);
+      --area-top: rgba(10, 12, 16, 0.085);
+      --area-bot: rgba(10, 12, 16, 0.00);
+
+      --emerald: #16A34A;
+      --emerald-mid: rgba(22, 163, 74, 0.46);
+      --emerald-soft: rgba(22, 163, 74, 0.10);
+      --crimson: #E11D48;
+      --crimson-soft: rgba(225, 29, 72, 0.09);
+      --amber: #CA8A04;
+      --amber-mid: rgba(202, 138, 4, 0.58);
+
+      --shadow-card: 0 12px 32px rgba(15, 23, 42, 0.06);
+      --fade-bottom: rgba(235, 238, 244, 0.94);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--stage-bg);
+      color: var(--stage-ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px 28px;
+      gap: 18px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.35s ease;
+    }
+
+    /* TOP REVIEW BAR */
+    .review-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 5px 7px;
+      border-radius: 999px;
+      background: var(--stage-bar);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--stage-border);
+      max-width: 100%;
+    }
+    .rb-btn {
+      border: none;
+      background: transparent;
+      color: var(--stage-muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      font-family: inherit;
+    }
+    .rb-btn:hover { color: var(--stage-ink); }
+    .rb-btn.active { background: var(--glass-pill-active); color: var(--stage-ink); }
+    .rb-sep { width: 1px; height: 14px; background: var(--stage-border); margin: 0 2px; }
+
+    /* IPHONE FRAME */
+    .phone-frame {
+      width: 393px;
+      height: 852px;
+      border-radius: 54px;
+      padding: 9px;
+      background: linear-gradient(155deg, rgba(255,255,255,0.18), rgba(255,255,255,0.03) 42%, rgba(0,0,0,0.45));
+      box-shadow: 0 42px 110px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255,255,255,0.10);
+      position: relative;
+      max-width: 100%;
+    }
+    [data-theme="light"] .phone-frame {
+      background: linear-gradient(155deg, #FFFFFF, #CFD5DF 55%, #B4BCC9);
+      box-shadow: 0 32px 84px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(255,255,255,0.85);
+    }
+
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 45px;
+      background: var(--phone-bg);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      isolation: isolate;
+    }
+
+    /* SATIN SILK BACKDROP */
+    .satin-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+    .satin-bg svg { width: 100%; height: 100%; display: block; }
+    [data-theme="light"] .satin-dark { opacity: 0; }
+    [data-theme="dark"] .satin-light { opacity: 0; }
+    .satin-dark, .satin-light { transition: opacity 0.4s ease; }
+
+    /* STATUS BAR */
+    .status-bar {
+      position: relative;
+      z-index: 20;
+      height: 54px;
+      padding: 14px 26px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--ink);
+      font-size: 14.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .island {
+      position: absolute;
+      top: 11px; left: 50%;
+      transform: translateX(-50%);
+      width: 118px; height: 33px;
+      border-radius: 20px;
+      background: #000;
+    }
+    .status-right { display: flex; align-items: center; gap: 6px; }
+    .batt {
+      width: 24px; height: 11.5px;
+      border-radius: 3.5px;
+      border: 1.2px solid currentColor;
+      padding: 1.5px;
+      display: flex; align-items: center;
+      opacity: 0.9;
+    }
+    .batt i { width: 72%; height: 100%; background: currentColor; border-radius: 1.5px; display: block; }
+
+    /* VIEWPORT & VERTICAL RHYTHM (16px exact iOS side inset) */
+    .viewport {
+      position: relative;
+      z-index: 5;
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 16px 118px;
+      scrollbar-width: none;
+    }
+    .viewport::-webkit-scrollbar { display: none; }
+    .bottom-fade {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 106px;
+      background: linear-gradient(to top, var(--fade-bottom) 20%, transparent);
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       CONCENTRIC GLASS PRIMITIVES (24px outer -> 14px inner)
+    ========================================================= */
+    .card {
+      position: relative;
+      border-radius: 24px;
+      background: var(--glass);
+      backdrop-filter: blur(36px) saturate(140%);
+      -webkit-backdrop-filter: blur(36px) saturate(140%);
+      box-shadow: var(--shadow-card);
+      padding: 20px;
+      transition: transform 0.14s ease;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(150deg, var(--rim-top) 0%, var(--rim-mid) 36%, var(--rim-bottom) 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .card.compact { padding: 16px 18px; }
+    .card.tap { cursor: pointer; }
+    .card.tap:active { transform: scale(0.985); }
+
+    .recess {
+      border-radius: 14px;
+      background: var(--glass-recess);
+      border: 1px solid var(--hairline);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--glass-pill);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--rim-mid);
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .pill:hover { color: var(--ink); }
+    .pill.active {
+      background: var(--glass-pill-active);
+      border-color: var(--rim-top);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .orb-btn {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: var(--glass-pill);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--rim-mid);
+      color: var(--ink);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.14s ease;
+    }
+    .orb-btn:active { transform: scale(0.93); }
+    .orb-dot {
+      position: absolute;
+      top: 7px; right: 7px;
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--ink);
+      opacity: 0.85;
+    }
+
+    /* =========================================================
+       SWISS / APPLE TYPOGRAPHIC SCALE & TRACKING
+    ========================================================= */
+    .num {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.038em;
+      line-height: 0.98;
+    }
+    .tab-num { font-variant-numeric: tabular-nums; }
+
+    .header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 4px 4px 18px;
+    }
+    .h1 {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+    .h1-sub {
+      font-size: 13px;
+      color: var(--ink-2);
+      margin-top: 5px;
+      letter-spacing: 0.015em;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      color: var(--ink-2);
+      font-weight: 500;
+      letter-spacing: 0.015em;
+    }
+    .meta {
+      font-size: 11.5px;
+      color: var(--ink-3);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+    .unit {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--ink-2);
+      letter-spacing: 0;
+      margin-left: 4px;
+    }
+    .footnote {
+      font-size: 11.5px;
+      color: var(--ink-3);
+      line-height: 1.5;
+      letter-spacing: 0.01em;
+      margin-top: 10px;
+    }
+
+    .action-link {
+      background: none; border: none;
+      color: var(--ink-2);
+      font-size: 12px; font-weight: 500;
+      cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 0;
+    }
+    .action-link:hover { color: var(--ink); }
+
+    .col { display: flex; flex-direction: column; gap: 14px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .divider { height: 1px; background: var(--hairline); }
+
+    /* =========================================================
+       STRUCTURED DELTA STRIP (CRISP HAIRLINE SEPARATION)
+    ========================================================= */
+    .delta-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.005em;
+      white-space: nowrap;
+    }
+    .delta-strip.bordered {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+      justify-content: space-between;
+    }
+    .delta-strip .d-part { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+    .delta-strip .d-rule { width: 1px; height: 10px; background: var(--hairline-strong); flex-shrink: 0; }
+
+    .d-good { color: var(--emerald); font-weight: 600; }
+    .d-warn { color: var(--crimson); font-weight: 600; }
+    .d-neu  { color: var(--ink); font-weight: 600; }
+
+    /* Structured 2-row comparison inside narrow Bento cards */
+    .bento-deltas {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-top: 11px;
+      margin-top: 12px;
+      border-top: 1px solid var(--hairline);
+      font-size: 11.5px;
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .bento-deltas .bd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* =========================================================
+       EDITORIAL CHART HEADER (FIXED HEIGHT - ZERO JUMP ADR-0002)
+    ========================================================= */
+    .hero-slot {
+      min-height: 62px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .hero-val {
+      font-size: 36px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .hero-verdict {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    /* 4-Col Hairline Stat Footer (Non-wrapping surgical alignment) */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+    }
+    .stat-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .stat-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .st-cell { padding-right: 6px; min-width: 0; }
+    .st-cell + .st-cell { padding-left: 10px; border-left: 1px solid var(--hairline); }
+    .st-cell .k { font-size: 11px; color: var(--ink-3); letter-spacing: 0.01em; }
+    .st-cell .v {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-top: 5px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    /* Today subjective check-in 3-pill quiet row */
+    .feel-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 13px;
+      border-top: 1px solid var(--hairline);
+    }
+    .feel-slot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 12px;
+      background: var(--glass-recess);
+      border: 1px solid var(--hairline);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .feel-slot:hover { border-color: var(--rim-top); }
+    .feel-slot .fk { color: var(--ink-3); }
+    .feel-slot .fv { color: var(--ink); font-weight: 600; }
+    .feel-slot.empty .fv { color: var(--ink-3); font-weight: 500; }
+
+    /* 7-day labeled mini bar chart inside Today Activity card */
+    .week-mini-bars {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      width: 146px;
+      height: 52px;
+      align-items: end;
+    }
+    .wmb-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      height: 100%;
+    }
+    .wmb-bar {
+      width: 100%;
+      max-width: 12px;
+      border-radius: 3.5px;
+      background: var(--bar-low);
+    }
+    .wmb-bar.mid { background: var(--bar-mid); }
+    .wmb-bar.hi { background: var(--bar-hi); }
+    .wmb-bar.ongoing { background: transparent; border: 1.2px dashed var(--ink-2); }
+    .wmb-lbl { font-size: 9px; color: var(--ink-3); line-height: 1; }
+
+    /* =========================================================
+       SHAREABLE EDITORIAL POSTER CARD (WRAPPED / STOCK-TICKER CRAFT)
+    ========================================================= */
+    .poster-frame {
+      position: relative;
+      border-radius: 24px;
+      overflow: hidden;
+      padding: 24px 22px 20px;
+      background: radial-gradient(circle at 18% 12%, #1E2438 0%, #0B0D14 55%, #05060A 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      color: #FFFFFF;
+    }
+    [data-theme="light"] .poster-frame {
+      background: linear-gradient(155deg, #FFFFFF 0%, #EDF1F8 58%, #E1E7F2 100%);
+      border-color: rgba(10, 12, 16, 0.10);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12), inset 0 1px 0 #FFFFFF;
+      color: #0A0C10;
+    }
+    .poster-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.52;
+      font-weight: 600;
+    }
+    .poster-headline {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.28;
+      margin-top: 16px;
+    }
+    .poster-ticker-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .poster-tile {
+      padding: 13px 14px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    [data-theme="light"] .poster-tile {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: rgba(10, 12, 16, 0.07);
+    }
+    .poster-tile .pk { font-size: 11px; opacity: 0.55; }
+    .poster-tile .pv {
+      font-family: var(--font-num);
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      margin-top: 6px;
+      line-height: 1.05;
+    }
+    .poster-tile .pd { font-size: 11px; margin-top: 5px; opacity: 0.72; font-variant-numeric: tabular-nums; }
+    .poster-foot {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+      opacity: 0.50;
+    }
+    [data-theme="light"] .poster-foot { border-top-color: rgba(10, 12, 16, 0.09); }
+
+    .privacy-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      border-radius: 14px;
+      background: var(--glass-recess);
+      border: 1px solid var(--hairline);
+      font-size: 12.5px;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+    .toggle-pill {
+      width: 40px; height: 23px;
+      border-radius: 999px;
+      background: var(--hairline-strong);
+      position: relative;
+      transition: background 0.2s ease;
+    }
+    .toggle-pill::after {
+      content: "";
+      position: absolute;
+      top: 2.5px; left: 2.5px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      transition: transform 0.2s var(--ease);
+    }
+    .toggle-pill.on { background: var(--emerald); }
+    .toggle-pill.on::after { transform: translateX(17px); }
+
+    /* Mini 3-month trajectory inside Monthly Bento */
+    .m3-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 18px;
+    }
+    .m3-bars i {
+      width: 5px;
+      border-radius: 2px;
+      background: var(--bar-mid);
+      display: block;
+    }
+    .m3-bars i.cur { background: var(--ink); }
+
+    /* Clean Monochrome Vertical Bars */
+    .mono-bars { display: flex; align-items: flex-end; gap: 4.5px; height: 52px; }
+    .mono-bar { flex: 1; border-radius: 3.5px; background: var(--bar-low); transition: all 0.25s var(--ease); }
+    .mono-bar.mid { background: var(--bar-mid); }
+    .mono-bar.hi { background: var(--bar-hi); }
+
+    /* Compact Inline Segmented Pill */
+    .mini-seg {
+      display: inline-flex;
+      background: var(--glass-recess);
+      border: 1px solid var(--hairline);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .mini-seg button {
+      border: none; background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px; font-weight: 500;
+      padding: 4.5px 10px; border-radius: 999px;
+      cursor: pointer; font-family: inherit;
+      transition: all 0.16s ease;
+    }
+    .mini-seg button.active { background: var(--glass-pill-active); color: var(--ink); font-weight: 600; }
+
+    .dim-strip { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 1px 0; }
+    .dim-strip::-webkit-scrollbar { display: none; }
+
+    /* Legend */
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      font-size: 11px;
+      color: var(--ink-3);
+      letter-spacing: 0.01em;
+    }
+    .lg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .lg-sq { width: 8px; height: 8px; border-radius: 2.5px; display: inline-block; }
+
+    /* =========================================================
+       BESPOKE MINIMAL VECTOR MOOD CALENDAR (NO WORDLE BLOCKS!)
+    ========================================================= */
+    .mood-cal-head {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-top: 16px;
+      text-align: center;
+      font-size: 10.5px;
+      color: var(--ink-3);
+    }
+    .matrix-7 {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .matrix-12 {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 6px;
+      margin-top: 16px;
+      padding: 6px 2px;
+    }
+    .mx-face {
+      border-radius: 12px;
+      background: var(--glass-recess);
+      border: 1px solid var(--hairline);
+      padding: 6px 2px 5px;
+      min-height: 48px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+    .mx-face.recorded {
+      background: var(--glass-pill);
+      border-color: var(--rim-mid);
+    }
+    .mx-face.m-great {
+      background: var(--emerald-soft);
+      border-color: rgba(34, 197, 94, 0.28);
+    }
+    .mx-face:hover { transform: scale(1.06); }
+    .mx-face.selected {
+      box-shadow: 0 0 0 1.6px var(--ink);
+      transform: scale(1.05);
+    }
+    .mx-face .dnum {
+      font-size: 9.5px;
+      line-height: 1;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .mx-face.empty .dnum {
+      font-size: 11px;
+      color: var(--ink-3);
+      opacity: 0.65;
+    }
+
+    /* Dense Quarter/Year miniature dot matrix (auto-adapts cleanly!) */
+    .mx-dot-cell {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .mx-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--glass-recess);
+      border: 1px solid var(--hairline);
+      transition: transform 0.14s ease;
+    }
+    .mx-dot-cell:hover .mx-dot { transform: scale(1.35); }
+    .mx-dot.m-great { background: var(--emerald); border-color: transparent; }
+    .mx-dot.m-happy { background: var(--ink); border-color: transparent; opacity: 0.85; }
+    .mx-dot.m-calm  { background: var(--bar-mid); border-color: transparent; }
+    .mx-dot.m-low   { background: var(--amber); border-color: transparent; }
+    .mx-dot.m-down  { background: var(--crimson); border-color: transparent; }
+    .mx-dot.selected { box-shadow: 0 0 0 2px var(--ink); transform: scale(1.25); }
+
+    /* Custom face SVG colors */
+    .mood-svg { display: block; flex-shrink: 0; }
+    .mood-svg.m-great { color: var(--emerald); }
+    .mood-svg.m-happy { color: var(--ink); }
+    .mood-svg.m-calm  { color: var(--ink-2); }
+    .mood-svg.m-low   { color: var(--amber); }
+    .mood-svg.m-down  { color: var(--crimson); }
+
+    .opt-tile {
+      padding: 12px 6px; border-radius: 14px;
+      background: var(--glass-recess); border: 1px solid var(--hairline);
+      color: var(--ink-2); font-size: 13px; font-weight: 500;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .opt-tile.selected { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; font-weight: 600; }
+    .opt-tile.selected .mood-svg { color: var(--cta-ink) !important; }
+
+    /* Interactive Vertical Bar Column */
+    .i-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      height: 100%;
+      justify-content: flex-end;
+      cursor: pointer;
+    }
+    .i-bar {
+      width: 100%;
+      max-width: 22px;
+      border-radius: 6px;
+      background: var(--bar-mid);
+      transition: all 0.2s var(--ease);
+    }
+    .i-bar.dimmed { opacity: 0.34; }
+    .i-bar.hi { background: var(--bar-hi); }
+    .i-bar.ongoing { background: transparent; border: 1.5px dashed var(--ink-2); }
+    .i-bar.locked { background: var(--ink); box-shadow: 0 0 0 2px var(--rim-top); }
+
+    /* Insights Week Strip */
+    .wk-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 12px; }
+    .wk-cell {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      padding: 8px 0; border-radius: 14px; cursor: pointer; transition: all 0.16s ease;
+    }
+    .wk-cell .w { font-size: 11px; color: var(--ink-3); }
+    .wk-cell .d { font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .wk-cell .p { width: 3.5px; height: 3.5px; border-radius: 50%; background: transparent; }
+    .wk-cell.has .p { background: var(--ink-2); }
+    .wk-cell.active { background: var(--cta-bg); }
+    .wk-cell.active .w, .wk-cell.active .d { color: var(--cta-ink); }
+    .wk-cell.active .p { background: var(--cta-ink); }
+
+    /* Optical Dual-Track Timeline */
+    .tl { display: flex; flex-direction: column; gap: 11px; }
+    .tl-row { display: grid; grid-template-columns: 40px 14px 1fr; gap: 10px; align-items: start; }
+    .tl-t { font-size: 11.5px; color: var(--ink-3); padding-top: 17px; text-align: right; font-variant-numeric: tabular-nums; line-height: 1; }
+    .tl-axis { display: flex; flex-direction: column; align-items: center; align-self: stretch; padding-top: 18px; position: relative; }
+    .tl-axis::after { content: ""; position: absolute; top: 30px; bottom: -23px; width: 1px; background: var(--hairline); }
+    .tl-row:last-child .tl-axis::after { display: none; }
+    .node-o { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink-2); background: var(--phone-bg); z-index: 1; }
+    .node-s { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); z-index: 1; }
+    .tl-card { padding: 14px 16px; border-radius: 18px; }
+
+    .fold-list { display: none; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+    .fold-list.open { display: flex; }
+    .fold-item {
+      display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2);
+      padding: 8px 11px; border-radius: 11px; background: var(--glass-recess); cursor: pointer;
+    }
+    .fold-item:hover { color: var(--ink); }
+
+    /* Weekly Sleep-Stress Paired Grid with SINGLE UNBROKEN 7H REFERENCE LINE */
+    .pair-table {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .pair-7h-guide {
+      position: absolute;
+      top: 0; bottom: 0;
+      left: calc(34px + 12px + (100% - 34px - 12px - 56px - 10px - 36px - 10px) * 0.78);
+      width: 1px;
+      border-left: 1px dashed var(--hairline-strong);
+      pointer-events: none;
+    }
+    .pair-row {
+      display: grid;
+      grid-template-columns: 34px 1fr 56px 36px;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .pair-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--hairline);
+      overflow: hidden;
+    }
+    .pair-bar { height: 100%; border-radius: 999px; }
+
+    /* Thin Progress Bar */
+    .thin-progress { height: 6px; border-radius: 999px; background: var(--hairline); overflow: hidden; margin-top: 14px; display: flex; gap: 2px; }
+    .thin-progress i { display: block; height: 100%; border-radius: 999px; }
+
+    /* FLOATING DOCK */
+    .dock { position: absolute; left: 16px; right: 16px; bottom: 20px; z-index: 30; display: flex; align-items: center; gap: 10px; }
+    .tab-bar {
+      flex: 1; height: 58px; border-radius: 999px;
+      background: var(--glass-tabbar);
+      backdrop-filter: blur(34px) saturate(160%);
+      -webkit-backdrop-filter: blur(34px) saturate(160%);
+      border: 1px solid var(--rim-mid);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.36), inset 0 1px 0 var(--rim-top);
+      padding: 4px; display: grid; grid-template-columns: repeat(3, 1fr);
+    }
+    .tab-btn {
+      border: none; background: transparent; border-radius: 999px;
+      color: var(--ink-2);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5px;
+      font-size: 10px; font-weight: 500; cursor: pointer; transition: all 0.2s var(--ease); font-family: inherit;
+    }
+    .tab-btn.active { background: var(--glass-pill-active); color: var(--ink); font-weight: 600; }
+
+    .plus-orb {
+      width: 58px; height: 58px; border-radius: 50%;
+      border: 1px solid var(--rim-top);
+      background: var(--glass-tabbar);
+      backdrop-filter: blur(34px) saturate(160%);
+      -webkit-backdrop-filter: blur(34px) saturate(160%);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.36), inset 0 1px 0 var(--rim-top);
+      color: var(--ink);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: transform 0.14s ease;
+    }
+    .plus-orb:active { transform: scale(0.92); }
+
+    /* SHEETS (ADR-0003) */
+    .scrim {
+      position: absolute; inset: 0; z-index: 50;
+      background: rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
+      display: flex; align-items: flex-end;
+    }
+    .scrim.open { opacity: 1; pointer-events: auto; }
+    .sheet {
+      width: 100%; max-height: 76%; border-radius: 30px 30px 0 0;
+      background: var(--glass-sheet);
+      backdrop-filter: blur(42px) saturate(150%);
+      -webkit-backdrop-filter: blur(42px) saturate(150%);
+      border-top: 1px solid var(--rim-top);
+      transform: translateY(100%); transition: transform 0.32s var(--ease);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .scrim.open .sheet { transform: translateY(0); }
+    .grabber { width: 36px; height: 4px; border-radius: 999px; background: var(--ink-3); margin: 10px auto 4px; }
+    .sheet-head { padding: 6px 22px 14px; display: flex; align-items: center; justify-content: space-between; }
+    .sheet-title { font-size: 18px; font-weight: 700; color: var(--ink); }
+    .sheet-body { padding: 0 22px 16px; overflow-y: auto; flex: 1; scrollbar-width: none; }
+    .sheet-dock { padding: 12px 22px 28px; }
+    .btn-primary {
+      width: 100%; height: 50px; border-radius: 15px; border: none;
+      background: var(--cta-bg); color: var(--cta-ink);
+      font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .btn-primary:active { opacity: 0.9; transform: scale(0.985); }
+
+    .opt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+
+    .toast {
+      position: absolute; top: 56px; left: 50%;
+      transform: translate(-50%, -14px); z-index: 70;
+      padding: 8px 16px; border-radius: 999px;
+      background: var(--glass-strong); backdrop-filter: blur(24px);
+      border: 1px solid var(--rim-top); color: var(--ink);
+      font-size: 12px; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: all 0.24s var(--ease);
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .view { display: none; animation: appear 0.2s var(--ease); }
+    .view.active { display: block; }
+    @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .svg-hit { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <!-- TOP REVIEW BAR -->
+  <div class="review-bar">
+    <button class="rb-btn active" id="th-dark" onclick="setTheme('dark')">深色琉璃</button>
+    <button class="rb-btn" id="th-light" onclick="setTheme('light')">浅色琉璃</button>
+    <span class="rb-sep"></span>
+    <button class="rb-btn active" data-sc="today" onclick="jump('today')">今天</button>
+    <button class="rb-btn" data-sc="weight" onclick="jump('weight')">体重</button>
+    <button class="rb-btn" data-sc="mood" onclick="jump('mood')">情绪矩阵</button>
+    <button class="rb-btn" data-sc="stress" onclick="jump('stress')">压力与心脏</button>
+    <button class="rb-btn" data-sc="sleep" onclick="jump('sleep')">睡眠</button>
+    <button class="rb-btn" data-sc="activity" onclick="jump('activity')">活动</button>
+    <button class="rb-btn" data-sc="day" onclick="jump('day')">日报</button>
+    <button class="rb-btn" data-sc="week" onclick="jump('week')">周报</button>
+    <button class="rb-btn" data-sc="month" onclick="jump('month')">月报</button>
+    <button class="rb-btn" data-sc="year" onclick="jump('year')">年度总结</button>
+    <span class="rb-sep"></span>
+    <button class="rb-btn" onclick="openShare('year')">晒状态海报</button>
+    <button class="rb-btn" id="sleepToggleBtn" onclick="toggleTodaySleep()">首页睡眠：有记录</button>
+  </div>
+
+  <!-- IPHONE 16 PRO STAGE -->
+  <div class="phone-frame">
+    <div class="phone-screen">
+      <!-- ARCHITECTURAL SATIN SILK BACKDROP -->
+      <div class="satin-bg">
+        <svg class="satin-dark" viewBox="0 0 393 852" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="sDark1" cx="12%" cy="18%" r="68%">
+              <stop offset="0%" stop-color="#272A3E" stop-opacity="0.72"/>
+              <stop offset="100%" stop-color="#08090D" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="sDark2" cx="92%" cy="76%" r="62%">
+              <stop offset="0%" stop-color="#232538" stop-opacity="0.65"/>
+              <stop offset="100%" stop-color="#08090D" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="fold1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+              <stop offset="48%" stop-color="#D6DCED" stop-opacity="0.22"/>
+              <stop offset="56%" stop-color="#8B92AD" stop-opacity="0.09"/>
+              <stop offset="100%" stop-color="#08090D" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="edgeHi" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+              <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <rect width="393" height="852" fill="#08090D"/>
+          <rect width="393" height="852" fill="url(#sDark1)"/>
+          <rect width="393" height="852" fill="url(#sDark2)"/>
+          <path d="M-90 250 C 50 120, 210 340, 480 150 L 480 280 C 210 470, 50 250, -90 380 Z" fill="url(#fold1)"/>
+          <path d="M-90 250 C 50 120, 210 340, 480 150" fill="none" stroke="url(#edgeHi)" stroke-width="1"/>
+          <path d="M-100 680 C 90 540, 250 720, 490 510 L 490 660 C 250 860, 90 680, -100 820 Z" fill="url(#fold1)" opacity="0.85"/>
+          <path d="M-100 680 C 90 540, 250 720, 490 510" fill="none" stroke="url(#edgeHi)" stroke-width="1" opacity="0.75"/>
+          <ellipse cx="26" cy="430" rx="128" ry="200" fill="none" stroke="rgba(220,226,245,0.12)" stroke-width="1"/>
+        </svg>
+
+        <svg class="satin-light" style="position:absolute;inset:0;" viewBox="0 0 393 852" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="lFold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.1"/>
+              <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#CBD5E1" stop-opacity="0.18"/>
+            </linearGradient>
+          </defs>
+          <rect width="393" height="852" fill="#E8ECF2"/>
+          <path d="M-90 240 C 60 120, 220 340, 480 160 L 480 300 C 220 480, 60 260, -90 380 Z" fill="url(#lFold)"/>
+          <path d="M-100 680 C 90 540, 250 720, 490 510 L 490 660 C 250 860, 90 680, -100 820 Z" fill="url(#lFold)" opacity="0.7"/>
+        </svg>
+      </div>
+
+      <!-- STATUS BAR -->
+      <div class="status-bar">
+        <span>15:46</span>
+        <div class="island"></div>
+        <div class="status-right">
+          <svg width="14" height="10" viewBox="0 0 15 11" fill="currentColor"><rect x="0" y="7" width="2.4" height="4" rx="1"/><rect x="4" y="5" width="2.4" height="6" rx="1"/><rect x="8" y="2.5" width="2.4" height="8.5" rx="1"/><rect x="12" y="0" width="2.4" height="11" rx="1"/></svg>
+          <div class="batt"><i></i></div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast">已保存</div>
+
+      <!-- APP SCROLL VIEWPORT -->
+      <div class="viewport" id="viewport">
+
+        <!-- =================================================
+             TAB 1: 今天 (EDITORIAL TYPOGRAPHY & BREATHING ROOM)
+        ================================================== -->
+        <section class="view active" id="view-today">
+          <div class="header">
+            <div>
+              <div class="h1">今天</div>
+              <div class="h1-sub">12月12日 · 周六</div>
+            </div>
+            <button class="orb-btn" onclick="openSheet('settings')" title="设置">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span class="orb-dot"></span>
+            </button>
+          </div>
+
+          <div class="col" id="todayContainer"></div>
+        </section>
+
+        <!-- =================================================
+             TAB 2: 趋势
+        ================================================== -->
+        <section class="view" id="view-trends">
+          <div class="header" style="padding-bottom:14px;">
+            <div class="h1">趋势</div>
+            <button class="orb-btn" onclick="showToast('已打开日期选择')" title="日历">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </button>
+          </div>
+
+          <div class="col">
+            <div class="dim-strip" id="dimStrip">
+              <button class="pill active" data-d="weight" onclick="setTrendDim('weight')">体重</button>
+              <button class="pill" data-d="mood" onclick="setTrendDim('mood')">情绪</button>
+              <button class="pill" data-d="stress" onclick="setTrendDim('stress')">压力与心脏</button>
+              <button class="pill" data-d="sleep" onclick="setTrendDim('sleep')">睡眠</button>
+              <button class="pill" data-d="activity" onclick="setTrendDim('activity')">活动</button>
+            </div>
+            <div id="trendBody" class="col"></div>
+          </div>
+        </section>
+
+        <!-- =================================================
+             TAB 3: 洞察 (日 · 周 · 月 · 年度 + 一键晒海报)
+        ================================================== -->
+        <section class="view" id="view-insights">
+          <div class="header" style="padding-bottom:14px;">
+            <div class="h1">洞察</div>
+            <button class="orb-btn" onclick="openShare(state.insightPeriod === 'day' ? 'month' : state.insightPeriod)" title="生成分享卡片">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            </button>
+          </div>
+          <div style="margin-bottom:14px;">
+            <div class="mini-seg" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);" id="insightSeg">
+              <button class="active" onclick="setInsightPeriod('day')">日报</button>
+              <button onclick="setInsightPeriod('week')">周报</button>
+              <button onclick="setInsightPeriod('month')">月报</button>
+              <button onclick="setInsightPeriod('year')">年度</button>
+            </div>
+          </div>
+          <div id="insightBody" class="col"></div>
+        </section>
+      </div>
+
+      <div class="bottom-fade"></div>
+
+      <!-- FLOATING DOCK -->
+      <div class="dock">
+        <nav class="tab-bar">
+          <button class="tab-btn active" data-t="today" onclick="switchTab('today')">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+            <span>今天</span>
+          </button>
+          <button class="tab-btn" data-t="trends" onclick="switchTab('trends')">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+            <span>趋势</span>
+          </button>
+          <button class="tab-btn" data-t="insights" onclick="switchTab('insights')">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a6 6 0 0 0-4 10.47V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.53A6 6 0 0 0 12 3z"/><line x1="9" y1="21" x2="15" y2="21"/></svg>
+            <span>洞察</span>
+          </button>
+        </nav>
+        <button class="plus-orb" onclick="openQuick('mood')" title="记此刻">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+
+      <!-- SHEET 1: 极速快记 -->
+      <div class="scrim" id="sheet-quick" onclick="scrimClose(event,'quick')">
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="sheet-head">
+            <div class="sheet-title">记下此刻</div>
+            <button class="orb-btn" style="width:30px;height:30px;" onclick="closeSheet('quick')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="sheet-body col">
+            <div class="mini-seg" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);" id="qSeg">
+              <button class="active" onclick="setQDim('mood')">心情</button>
+              <button onclick="setQDim('stress')">压力</button>
+              <button onclick="setQDim('energy')">精力</button>
+              <button onclick="setQDim('weight')">体重</button>
+            </div>
+            <div id="qBody"></div>
+            <div class="recess" style="padding:12px 14px;">
+              <input id="qNote" type="text" placeholder="写一句此刻的备注（可选）" style="width:100%;background:none;border:none;outline:none;color:var(--ink);font-size:13.5px;font-family:inherit;"/>
+            </div>
+          </div>
+          <div class="sheet-dock">
+            <button class="btn-primary" onclick="saveQuick()">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHEET 2: 心率记录说明 -->
+      <div class="scrim" id="sheet-evidence" onclick="scrimClose(event,'evidence')">
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="sheet-head">
+            <div class="sheet-title">心率记录说明</div>
+            <button class="orb-btn" style="width:30px;height:30px;" onclick="closeSheet('evidence')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="sheet-body col">
+            <div class="recess" style="padding:16px 18px;">
+              <div class="row">
+                <span class="eyebrow">15:36 · 静坐时测得</span>
+                <span class="meta d-good">比平时低 3 次/分</span>
+              </div>
+              <div class="num" style="font-size:32px;font-weight:700;margin-top:10px;">54<span class="unit">次/分</span></div>
+              <p style="font-size:12.5px;line-height:1.65;color:var(--ink-2);margin-top:12px;">
+                这条心率来自你的 Apple Watch。我们正在收集你近几周的日常数据以熟悉个人习惯，所以暂时不直接贴压力标签，避免用别人的标准误判你。
+              </p>
+            </div>
+
+            <div class="recess" style="padding:14px 18px;display:flex;flex-direction:column;gap:11px;font-size:13px;">
+              <div class="row"><span class="eyebrow">记录设备</span><span>培俊的 Apple Watch</span></div>
+              <div class="row"><span class="eyebrow">同期恢复力 (HRV)</span><span class="meta">当时未采到</span></div>
+              <div class="row"><span class="eyebrow">你的主观感受</span><button class="action-link" style="color:var(--ink);" onclick="closeSheet('evidence');openQuick('stress')">记一下此刻压力 ›</button></div>
+            </div>
+
+            <div class="grid-2">
+              <button class="pill" style="padding:11px;border-radius:14px;" onclick="closeSheet('evidence');showToast('正在等待手表测一条新心率…')">现在测一次</button>
+              <button class="pill" style="padding:11px;border-radius:14px;" onclick="closeSheet('evidence');showToast('已标记当时状态')">补充当时状态</button>
+            </div>
+          </div>
+          <div class="sheet-dock">
+            <button class="btn-primary" onclick="closeSheet('evidence')">知道了</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHEET 3: 设置 -->
+      <div class="scrim" id="sheet-settings" onclick="scrimClose(event,'settings')">
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="sheet-head">
+            <div class="sheet-title">设置</div>
+            <button class="orb-btn" style="width:30px;height:30px;" onclick="closeSheet('settings')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="sheet-body col">
+            <div class="recess" style="padding:16px 18px;">
+              <div class="row">
+                <div>
+                  <div style="font-size:14px;font-weight:600;">发现新版本 · v1.4.2</div>
+                  <div class="meta" style="margin-top:4px;">升级检查已从首页移除，收纳在此处</div>
+                </div>
+                <button class="pill active" onclick="closeSheet('settings');showToast('正在查看更新')">更新</button>
+              </div>
+            </div>
+            <div class="recess" style="padding:16px 18px;display:flex;flex-direction:column;gap:13px;">
+              <div class="row">
+                <div>
+                  <div style="font-size:13.5px;font-weight:600;">习惯校准计划（14天）</div>
+                  <div class="meta" style="margin-top:3px;">第 1/14 天 · 帮应用更懂你的个人节奏</div>
+                </div>
+                <span class="eyebrow">进行中</span>
+              </div>
+              <div class="divider"></div>
+              <div class="row">
+                <div>
+                  <div style="font-size:13.5px;font-weight:600;">压力偏高轻提醒</div>
+                  <div class="meta" style="margin-top:3px;">持续偏高时静默提醒做 1 分钟呼吸</div>
+                </div>
+                <span class="meta">观察中</span>
+              </div>
+            </div>
+          </div>
+          <div class="sheet-dock">
+            <button class="btn-primary" onclick="closeSheet('settings')">完成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHEET 4: 状态海报分享 (WRAPPED / PORTFOLIO STYLE + PRIVACY MODE) -->
+      <div class="scrim" id="sheet-share" onclick="scrimClose(event,'share')">
+        <div class="sheet" style="max-height:88%;">
+          <div class="grabber"></div>
+          <div class="sheet-head">
+            <div class="sheet-title">状态分享卡</div>
+            <button class="orb-btn" style="width:30px;height:30px;" onclick="closeSheet('share')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="sheet-body col">
+            <div class="mini-seg" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);" id="shareSeg">
+              <button onclick="setShareScope('week')">本周卡片</button>
+              <button onclick="setShareScope('month')">本月卡片</button>
+              <button class="active" onclick="setShareScope('year')">2026 年度</button>
+            </div>
+
+            <!-- THE SCREENSHOT-WORTHY POSTER -->
+            <div id="sharePosterMount"></div>
+
+            <!-- PRIVACY TOGGLE: Hide exact weight/HR, keep the flex deltas! -->
+            <div class="privacy-row" onclick="toggleSharePrivacy()">
+              <div>
+                <div style="color:var(--ink);font-weight:500;">隐私模式 · 隐藏具体体重数值</div>
+                <div class="meta" style="margin-top:2px;">只展示变化幅度（如 ↓ 2.9 kg），晒朋友圈更自在</div>
+              </div>
+              <div class="toggle-pill on" id="privacyToggle"></div>
+            </div>
+          </div>
+          <div class="sheet-dock">
+            <button class="btn-primary" onclick="closeSheet('share');showToast('已保存高清海报到相册')">保存高清海报</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      theme: 'dark',
+      tab: 'today',
+      todayHasSleep: true,
+      trendDim: 'weight',
+      trendPeriod: 'week',
+      lockedWt: null,
+      lockedMood: null,
+      lockedIntraday: null,
+      lockedHrv: null,
+      lockedSleep: null,
+      lockedAct: null,
+      stressSub: 'hrv',
+      insightPeriod: 'day',
+      shareScope: 'year',
+      sharePrivate: true,
+      selectedDay: 12,
+      foldedOpen: false,
+      qDim: 'mood',
+      qVal: '平静'
+    };
+
+    const wtData = [
+      { day: '12月7日', avg: 78.7, raw: 78.8, x: 42,  y: 36, ry: 28 },
+      { day: '12月8日', avg: 78.6, raw: 78.5, x: 108, y: 44, ry: 52 },
+      { day: '12月9日', avg: 78.5, raw: 78.4, x: 174, y: 52, ry: 60 },
+      { day: '12月10日',avg: 78.5, raw: 77.9, x: 240, y: 55, ry: 98 },
+      { day: '12月11日',avg: 78.4, raw: null, x: 290, y: 64, ry: null }
+    ];
+
+    const intradayHR = [
+      { time: '00:41', bpm: 82, x: 14,  y: 18, note: '刚活动完，心率偏快' },
+      { time: '04:15', bpm: 64, x: 64,  y: 44, note: '夜间平稳' },
+      { time: '09:20', bpm: 71, x: 120, y: 34, note: '上午通勤' },
+      { time: '12:30', bpm: 75, x: 162, y: 28, note: '午间活动' },
+      { time: '14:20', bpm: 62, x: 192, y: 47, note: '静坐办公 · 记了心情平静' },
+      { time: '15:36', bpm: 54, x: 218, y: 59, note: '静坐测得，比平时低 3 次/分' }
+    ];
+
+    const hrvDays = [
+      { day: '12月7日', hrv: 42, rhr: 58, x: 20,  hy: 52, ry: 58, verdict: '在平时范围内' },
+      { day: '12月8日', hrv: 47, rhr: 57, x: 74,  hy: 28, ry: 55, verdict: '高于平时 · 恢复不错' },
+      { day: '12月9日', hrv: 38, rhr: 59, x: 128, hy: 66, ry: 62, verdict: '在平时范围内' },
+      { day: '12月10日',hrv: 44, rhr: 56, x: 182, hy: 44, ry: 52, verdict: '状态较平稳' },
+      { day: '12月11日',hrv: 30, rhr: 62, x: 234, hy: 96, ry: 72, verdict: '低于平时 · 当天可能较累' },
+      { day: '12月12日',hrv: 47.7,rhr: 57,x: 286, hy: 22, ry: 54, verdict: '高于平时 · 恢复不错' }
+    ];
+
+    const sleepDays = [
+      { d:'一', date:'12月7日', h:72, dur:'6小时10分', span:'00:40 – 06:50', note:'略短于 7 小时' },
+      { d:'二', date:'12月8日', h:82, dur:'7小时05分', span:'23:45 – 06:50', note:'达到 7 小时' },
+      { d:'三', date:'12月9日', h:74, dur:'6小时20分', span:'00:30 – 06:50', note:'略短于 7 小时' },
+      { d:'四', date:'12月10日',h:0,  dur:null,        span:null,            note:'当晚未戴表' },
+      { d:'五', date:'12月11日',h:90, dur:'7小时30分', span:'23:20 – 06:50', note:'本周睡得最足' },
+      { d:'六', date:'12月12日',h:0,  dur:null,        span:null,            note:'当晚未戴表' },
+      { d:'日', date:'12月13日',h:85, dur:'7小时15分', span:'23:35 – 06:50', note:'达到 7 小时' }
+    ];
+
+    const actDays = [
+      { d:'一', date:'12月7日', steps:3210, h:48, vs:'低于本月日均 25%' },
+      { d:'二', date:'12月8日', steps:5840, h:84, vs:'高于本月日均 36%' },
+      { d:'三', date:'12月9日', steps:4120, h:60, vs:'接近本月日均' },
+      { d:'四', date:'12月10日',steps:6490, h:94, vs:'本周最高 · 高于日均 52%' },
+      { d:'五', date:'12月11日',steps:2980, h:44, vs:'低于本月日均 30%' },
+      { d:'六', date:'12月12日',steps:1061, h:22, vs:'今天进行中（截至 15:46）', ongoing:true },
+      { d:'日', date:'12月13日',steps:null, h:0,  vs:'尚未到来' }
+    ];
+
+    /* 28 days aligned Monday -> Sunday for crisp 7-column calendar matrix */
+    const moodCalDays = [
+      { n:'16', d:'11月16日', cls:'m-great', lbl:'很好', note:'周末睡到自然醒' },
+      { n:'17', d:'11月17日', cls:'m-happy', lbl:'愉悦', note:'跑步 5 公里' },
+      { n:'18', d:'11月18日', cls:'m-calm',  lbl:'平静', note:'' },
+      { n:'19', d:'11月19日', cls:'',        lbl:'未记录', note:'' },
+      { n:'20', d:'11月20日', cls:'m-low',   lbl:'欠佳', note:'加班有点累' },
+      { n:'21', d:'11月21日', cls:'m-calm',  lbl:'平静', note:'' },
+      { n:'22', d:'11月22日', cls:'m-happy', lbl:'愉悦', note:'和朋友聚餐' },
+
+      { n:'23', d:'11月23日', cls:'m-happy', lbl:'愉悦', note:'阳光很好' },
+      { n:'24', d:'11月24日', cls:'m-calm',  lbl:'平静', note:'' },
+      { n:'25', d:'11月25日', cls:'',        lbl:'未记录', note:'' },
+      { n:'26', d:'11月26日', cls:'m-great', lbl:'很好', note:'项目顺利上线' },
+      { n:'27', d:'11月27日', cls:'m-happy', lbl:'愉悦', note:'' },
+      { n:'28', d:'11月28日', cls:'m-calm',  lbl:'平静', note:'' },
+      { n:'29', d:'11月29日', cls:'',        lbl:'未记录', note:'' },
+
+      { n:'30', d:'11月30日', cls:'m-calm',  lbl:'平静', note:'' },
+      { n:'1',  d:'12月1日',  cls:'m-happy', lbl:'愉悦', note:'' },
+      { n:'2',  d:'12月2日',  cls:'m-low',   lbl:'欠佳', note:'睡得偏晚' },
+      { n:'3',  d:'12月3日',  cls:'m-calm',  lbl:'平静', note:'' },
+      { n:'4',  d:'12月4日',  cls:'m-happy', lbl:'愉悦', note:'' },
+      { n:'5',  d:'12月5日',  cls:'m-great', lbl:'很好', note:'周末远足' },
+      { n:'6',  d:'12月6日',  cls:'m-happy', lbl:'愉悦', note:'' },
+
+      { n:'7',  d:'12月7日',  cls:'',        lbl:'未记录', note:'' },
+      { n:'8',  d:'12月8日',  cls:'',        lbl:'未记录', note:'' },
+      { n:'9',  d:'12月9日',  cls:'',        lbl:'未记录', note:'' },
+      { n:'10', d:'12月10日', cls:'',        lbl:'未记录', note:'' },
+      { n:'11', d:'12月11日', cls:'m-happy', lbl:'愉悦', note:'下午效率很高' },
+      { n:'12', d:'12月12日', cls:'m-calm',  lbl:'平静', note:'今天全天平稳' },
+      { n:'13', d:'12月13日', cls:'',        lbl:'未到来', note:'' }
+    ];
+
+    const periodMeta = {
+      weight: {
+        week:    { val:'77.9', avg:'78.4', hi:'78.8', lo:'77.9', cov:'4/7天',  verdict:'小幅回落', momK:'较上周', momV:'↓ 0.5 kg', momCls:'d-good', yoyK:'较今年均', yoyV:'↓ 2.4 kg', yoyCls:'d-good' },
+        month:   { val:'78.4', avg:'78.4', hi:'79.6', lo:'77.9', cov:'14/31天',verdict:'稳步下降', momK:'较上月', momV:'↓ 1.2 kg', momCls:'d-good', yoyK:'较今年均', yoyV:'↓ 2.1 kg', yoyCls:'d-good' },
+        quarter: { val:'79.1', avg:'79.1', hi:'81.2', lo:'77.9', cov:'46/90天',verdict:'持续回落', momK:'较上季', momV:'↓ 1.8 kg', momCls:'d-good', yoyK:'较年初',   yoyV:'↓ 3.2 kg', yoyCls:'d-good' },
+        year:    { val:'80.3', avg:'80.3', hi:'83.1', lo:'77.9', cov:'168天',  verdict:'趋势向下', momK:'较去年', momV:'↓ 2.9 kg', momCls:'d-good', yoyK:'较年初',   yoyV:'↓ 3.2 kg', yoyCls:'d-good' }
+      },
+      mood: {
+        week:    { cov:'2/7天',   headline:'状态平稳偏愉悦', momK:'好心情较上周', momV:'↑ 1天', momCls:'d-good', yoyK:'较今年均', yoyV:'持平', yoyCls:'d-neu' },
+        month:   { cov:'20/28天', headline:'以愉悦和平静为主', momK:'好心情较上月', momV:'↑ 11%', momCls:'d-good', yoyK:'较今年均', yoyV:'↑ 6%', yoyCls:'d-good' },
+        quarter: { cov:'54/90天', headline:'情绪整体稳定向上', momK:'好心情较上季', momV:'↑ 8%',  momCls:'d-good', yoyK:'较今年均', yoyV:'↑ 4%', yoyCls:'d-good' },
+        year:    { cov:'196天',   headline:'正向心情明显增多', momK:'好心情较去年', momV:'↑ 14%', momCls:'d-good', yoyK:'下半年',   yoyV:'↑ 9%', yoyCls:'d-good' }
+      },
+      activity: {
+        week:    { val:'4,328', hi:'6,490', lo:'2,980', cov:'5完整日', verdict:'小幅回落', momK:'较上周', momV:'↓ 6%',  momCls:'d-warn', yoyK:'较今年均', yoyV:'↓ 3%', yoyCls:'d-neu' },
+        month:   { val:'4,280', hi:'9,840', lo:'1,920', cov:'23完整日',verdict:'稳中有升', momK:'较上月', momV:'↑ 8%',  momCls:'d-good', yoyK:'较今年均', yoyV:'↓ 4%', yoyCls:'d-neu' },
+        quarter: { val:'4,610', hi:'12,400',lo:'1,580', cov:'78完整日',verdict:'保持活跃', momK:'较上季', momV:'↑ 5%',  momCls:'d-good', yoyK:'较今年均', yoyV:'↑ 3%', yoyCls:'d-good' },
+        year:    { val:'4,460', hi:'15,210',lo:'1,210', cov:'312天',   verdict:'高于去年', momK:'较去年', momV:'↑ 12%', momCls:'d-good', yoyK:'较年初',   yoyV:'↑ 6%', yoyCls:'d-good' }
+      },
+      sleep: {
+        week:    { h:'6', m:'52', avg:'6时52分', hi:'7时30分', lo:'6时10分', cov:'5/7夜',  verdict:'接近 7 小时', momK:'较上周', momV:'↑ 18分', momCls:'d-good', yoyK:'较今年均', yoyV:'↑ 9分',  yoyCls:'d-good' },
+        month:   { h:'6', m:'48', avg:'6时48分', hi:'8时05分', lo:'5时42分', cov:'19/31夜',verdict:'稳步变长',    momK:'较上月', momV:'↑ 14分', momCls:'d-good', yoyK:'较今年均', yoyV:'↑ 5分',  yoyCls:'d-good' },
+        quarter: { h:'6', m:'41', avg:'6时41分', hi:'8时20分', lo:'5时20分', cov:'64/90夜',verdict:'略有缩短',    momK:'较上季', momV:'↓ 6分',  momCls:'d-warn', yoyK:'较今年均', yoyV:'↓ 2分',  yoyCls:'d-neu' },
+        year:    { h:'6', m:'43', avg:'6时43分', hi:'8时40分', lo:'5时10分', cov:'248夜',  verdict:'好于去年',    momK:'较去年', momV:'↑ 11分', momCls:'d-good', yoyK:'下半年',   yoyV:'↑ 8分',  yoyCls:'d-good' }
+      }
+    };
+
+    function setTheme(t) {
+      state.theme = t;
+      document.documentElement.setAttribute('data-theme', t);
+      document.getElementById('th-dark').classList.toggle('active', t === 'dark');
+      document.getElementById('th-light').classList.toggle('active', t === 'light');
+    }
+
+    function switchTab(t) {
+      state.tab = t;
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + t).classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+      document.getElementById('viewport').scrollTop = 0;
+      if (t === 'trends') renderTrends();
+      if (t === 'insights') renderInsights();
+    }
+
+    function jump(sc) {
+      document.querySelectorAll('[data-sc]').forEach(b => b.classList.toggle('active', b.dataset.sc === sc));
+      if (sc === 'today') return switchTab('today');
+      if (['weight','mood','stress','sleep','activity'].includes(sc)) {
+        state.trendDim = sc;
+        state.trendPeriod = sc === 'mood' ? 'month' : 'week';
+        clearLocks();
+        switchTab('trends');
+        syncDims();
+      } else {
+        state.insightPeriod = sc;
+        switchTab('insights');
+        syncInsSeg();
+      }
+    }
+
+    function clearLocks() {
+      state.lockedWt = state.lockedMood = state.lockedIntraday = state.lockedHrv = state.lockedSleep = state.lockedAct = null;
+    }
+
+    function setTrendDim(d) { state.trendDim = d; clearLocks(); syncDims(); renderTrends(); }
+    function setTrendPeriod(p) { state.trendPeriod = p; clearLocks(); renderTrends(); }
+    function syncDims() {
+      document.querySelectorAll('#dimStrip .pill').forEach(b => b.classList.toggle('active', b.dataset.d === state.trendDim));
+    }
+
+    function periodSwitcherHTML() {
+      const items = [['week','周'],['month','月'],['quarter','季'],['year','年']];
+      return `<div class="mini-seg">${items.map(([k,l]) => `<button class="${state.trendPeriod===k?'active':''}" onclick="setTrendPeriod('${k}')">${l}</button>`).join('')}</div>`;
+    }
+
+    function deltaStripHTML(m) {
+      return `
+        <div class="delta-strip">
+          <span class="d-part">${m.momK} <span class="${m.momCls}">${m.momV}</span></span>
+          <span class="d-rule"></span>
+          <span class="d-part">${m.yoyK} <span class="${m.yoyCls}">${m.yoyV}</span></span>
+        </div>
+      `;
+    }
+
+    /* =========================================================
+       BESPOKE MINIMAL LINE-FACE VECTOR GLYPHS (1:1 SWIFTUI SHAPE)
+    ========================================================= */
+    function moodGlyphSVG(cls, size = 21) {
+      if (!cls) return '';
+      const paths = {
+        'm-great': `
+          <circle cx="12" cy="12" r="8.6"/>
+          <path d="M8.2 10.6 Q9.4 9.1 10.6 10.6"/>
+          <path d="M13.4 10.6 Q14.6 9.1 15.8 10.6"/>
+          <path d="M8.5 14.1 Q12 17.6 15.5 14.1"/>
+          <path d="M19.8 2.6 L19.8 5.8 M18.2 4.2 L21.4 4.2" stroke-width="1.5"/>
+        `,
+        'm-happy': `
+          <circle cx="12" cy="12" r="8.6"/>
+          <circle cx="9.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"/>
+          <circle cx="14.8" cy="10.2" r="0.9" fill="currentColor" stroke="none"/>
+          <path d="M8.8 14.1 Q12 16.8 15.2 14.1"/>
+        `,
+        'm-calm': `
+          <circle cx="12" cy="12" r="8.6"/>
+          <path d="M8.4 10.4 L10.3 10.4"/>
+          <path d="M13.7 10.4 L15.6 10.4"/>
+          <path d="M9.4 14.9 L14.6 14.9"/>
+        `,
+        'm-low': `
+          <circle cx="12" cy="12" r="8.6"/>
+          <circle cx="9.2" cy="10.4" r="0.85" fill="currentColor" stroke="none"/>
+          <circle cx="14.8" cy="10.4" r="0.85" fill="currentColor" stroke="none"/>
+          <path d="M9.2 15.6 Q12 13.9 14.8 15.3"/>
+        `,
+        'm-down': `
+          <circle cx="12" cy="12" r="8.6"/>
+          <path d="M8.2 10.1 Q9.4 11.4 10.6 10.1"/>
+          <path d="M13.4 10.1 Q14.6 11.4 15.8 10.1"/>
+          <path d="M8.8 16.0 Q12 13.3 15.2 16.0"/>
+        `
+      };
+      return `<svg class="mood-svg ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${paths[cls] || ''}</svg>`;
+    }
+
+    const moodLabelToCls = { '很好':'m-great', '愉悦':'m-happy', '平静':'m-calm', '欠佳':'m-low', '低落':'m-down' };
+
+    function renderTrends() {
+      const el = document.getElementById('trendBody');
+      const d = state.trendDim;
+      const p = state.trendPeriod;
+
+      if (d === 'weight') {
+        const lk = state.lockedWt !== null ? wtData[state.lockedWt] : null;
+        const m = periodMeta.weight[p];
+        el.innerHTML = `
+          <div class="card">
+            <div class="row">
+              <span class="eyebrow">体重变化</span>
+              ${periodSwitcherHTML()}
+            </div>
+
+            <div class="hero-slot">
+              <div class="num hero-val">
+                ${lk ? (lk.raw ?? lk.avg).toFixed(1) : m.val}<span class="unit">kg</span>
+              </div>
+              <div class="hero-verdict">
+                ${lk
+                  ? `<button class="pill active" style="padding:5px 12px;font-size:12px;" onclick="switchTab('insights');setInsightPeriod('day')">看当日 ›</button>`
+                  : `<span class="d-good" style="font-size:12.5px;">${m.verdict}</span><button class="action-link" onclick="openQuick('weight')">+ 补记</button>`
+                }
+              </div>
+            </div>
+
+            ${lk
+              ? `<div class="delta-strip"><span class="d-part">${lk.day} 单次称重</span><span class="d-rule"></span><span class="d-part">7日平滑趋势 <span class="d-neu">${lk.avg} kg</span></span></div>`
+              : deltaStripHTML(m)
+            }
+
+            <svg viewBox="0 0 324 138" style="width:100%;height:138px;margin-top:16px;overflow:visible;">
+              <defs>
+                <linearGradient id="wtArea" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="var(--area-top)"/>
+                  <stop offset="100%" stop-color="var(--area-bot)"/>
+                </linearGradient>
+              </defs>
+              <!-- Stock-chart style reference baseline (Last month average) -->
+              <line x1="0" y1="22" x2="290" y2="22" stroke="var(--hairline-strong)" stroke-dasharray="3 3"/>
+              <text x="2" y="16" font-size="9.5" fill="var(--ink-3)">上月均线 79.0</text>
+              <line x1="0" y1="60" x2="290" y2="60" stroke="var(--hairline)"/>
+              <line x1="0" y1="98" x2="290" y2="98" stroke="var(--hairline)"/>
+              <text x="298" y="25" font-size="10" fill="var(--ink-3)" class="tab-num">79.0</text>
+              <text x="298" y="63" font-size="10" fill="var(--ink-3)" class="tab-num">78.5</text>
+              <text x="298" y="101" font-size="10" fill="var(--ink-3)" class="tab-num">78.0</text>
+
+              <path d="M18 38 C 62 30, 120 44, 174 52 C 224 58, 258 55, 290 64 L 290 112 L 18 112 Z" fill="url(#wtArea)"/>
+              <path d="M18 38 C 62 30, 120 44, 174 52 C 224 58, 258 55, 290 64" fill="none" stroke="var(--line-main)" stroke-width="2" stroke-linecap="round"/>
+
+              ${wtData.map((pt, i) => {
+                if (pt.ry === null) return '';
+                const sel = state.lockedWt === i;
+                return `
+                  ${sel ? `<line x1="${pt.x}" y1="16" x2="${pt.x}" y2="112" stroke="var(--ink-3)" stroke-dasharray="2 3"/>` : ''}
+                  <circle class="svg-hit" cx="${pt.x}" cy="${pt.ry}" r="14" fill="transparent" onclick="state.lockedWt=state.lockedWt===${i}?null:${i};renderTrends()"/>
+                  <circle cx="${pt.x}" cy="${pt.ry}" r="${sel ? 5 : 3.5}" fill="${sel ? 'var(--ink)' : 'var(--phone-bg)'}" stroke="var(--ink)" stroke-width="1.8" style="pointer-events:none;"/>
+                `;
+              }).join('')}
+
+              <text x="28" y="130" font-size="10" fill="var(--ink-3)">12月7日</text>
+              <text x="150" y="130" font-size="10" fill="var(--ink-3)">12月9日</text>
+              <text x="254" y="130" font-size="10" fill="var(--ink-3)">12月11日</text>
+            </svg>
+
+            <div class="legend-row">
+              <span class="lg-item"><span style="width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink);display:inline-block;"></span>单次称重（轻点查看）</span>
+              <span class="lg-item"><span style="width:12px;height:1.8px;background:var(--line-main);display:inline-block;border-radius:2px;"></span>7日平滑趋势</span>
+            </div>
+
+            <div class="stat-grid">
+              <div class="st-cell"><div class="k">均值</div><div class="v">${m.avg}</div></div>
+              <div class="st-cell"><div class="k">最高</div><div class="v">${m.hi}</div></div>
+              <div class="st-cell"><div class="k">最低</div><div class="v">${m.lo}</div></div>
+              <div class="st-cell"><div class="k">记录</div><div class="v">${m.cov}</div></div>
+            </div>
+          </div>
+
+          <div class="card compact">
+            <div class="row">
+              <div>
+                <span class="eyebrow">体脂率</span>
+                <div class="num" style="font-size:24px;font-weight:700;margin-top:6px;">25.8<span class="unit">%</span></div>
+              </div>
+              <div style="text-align:right;">
+                <div class="meta tab-num">较上月 <span class="d-good">↓ 0.4%</span></div>
+                <div class="meta" style="margin-top:4px;">12月8日测量 · Keep</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card compact">
+            <div class="row" style="margin-bottom:8px;">
+              <span class="eyebrow">近期感受记录</span>
+              <span class="meta">仅显示有记录日</span>
+            </div>
+            <div class="row" style="padding:11px 0;border-bottom:1px solid var(--hairline);cursor:pointer;" onclick="switchTab('insights');setInsightPeriod('day')">
+              <div>
+                <div style="font-size:14px;font-weight:600;">12月12日 周六</div>
+                <div class="meta" style="margin-top:3px;">全天心情平静</div>
+              </div>
+              <span class="meta">›</span>
+            </div>
+            <div class="row" style="padding:11px 0 2px;cursor:pointer;" onclick="state.selectedDay=11;switchTab('insights');setInsightPeriod('day')">
+              <div>
+                <div style="font-size:14px;font-weight:600;">12月11日 周五</div>
+                <div class="meta" style="margin-top:3px;">自觉压力一般 · 心情愉悦</div>
+              </div>
+              <span class="meta">›</span>
+            </div>
+          </div>
+        `;
+      } else if (d === 'mood') {
+        const isWeek = p === 'week';
+        const isDense = p === 'quarter' || p === 'year';
+        const m = periodMeta.mood[p];
+        const lk = state.lockedMood !== null ? moodCalDays[state.lockedMood] : null;
+        const wkSlice = moodCalDays.slice(-7);
+        const denseCells = [...moodCalDays, ...moodCalDays].slice(0, 48);
+
+        el.innerHTML = `
+          <div class="card">
+            <div class="row">
+              <span class="eyebrow">情绪记录</span>
+              ${periodSwitcherHTML()}
+            </div>
+
+            <div class="hero-slot" style="min-height:50px;">
+              <div>
+                <div style="font-size:21px;font-weight:700;letter-spacing:-0.025em;color:var(--ink);">
+                  ${lk ? `${lk.d} · ${lk.lbl}` : m.headline}
+                </div>
+                <div class="meta" style="margin-top:5px;">
+                  ${lk ? (lk.note || (lk.cls ? '轻点其他日期格可切换查看' : '当天未记录心情')) : '轻点日期格可查看当天心情与备注'}
+                </div>
+              </div>
+              ${lk && lk.cls ? `<button class="pill active" style="padding:5px 12px;font-size:12px;" onclick="switchTab('insights');setInsightPeriod('day')">看当日 ›</button>` : ''}
+            </div>
+
+            ${deltaStripHTML(m)}
+
+            ${isWeek ? `
+              <div class="mood-cal-head"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+              <div class="matrix-7">
+                ${wkSlice.map((x, idx) => {
+                  const realIdx = moodCalDays.length - 7 + idx;
+                  return `
+                    <div class="mx-face ${x.cls ? 'recorded ' + x.cls : 'empty'} ${state.lockedMood===realIdx?'selected':''}" onclick="state.lockedMood=state.lockedMood===${realIdx}?null:${realIdx};renderTrends()">
+                      ${x.cls ? moodGlyphSVG(x.cls, 21) : ''}
+                      <span class="dnum">${x.n}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : isDense ? `
+              <!-- Compact miniature dot matrix for Quarter / Year density -->
+              <div class="matrix-12">
+                ${denseCells.map((x, idx) => `
+                  <div class="mx-dot-cell" onclick="state.lockedMood=${idx%28};renderTrends()">
+                    <span class="mx-dot ${x.cls} ${state.lockedMood===(idx%28)?'selected':''}"></span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="row" style="margin-top:8px;"><span class="meta">10月</span><span class="meta">11月</span><span class="meta">12月</span></div>
+            ` : `
+              <!-- Calendar-aligned 7-column bespoke minimal vector line-face calendar -->
+              <div class="mood-cal-head"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+              <div class="matrix-7">
+                ${moodCalDays.map((x, i) => `
+                  <div class="mx-face ${x.cls ? 'recorded ' + x.cls : 'empty'} ${state.lockedMood===i?'selected':''}" onclick="state.lockedMood=state.lockedMood===${i}?null:${i};renderTrends()">
+                    ${x.cls ? moodGlyphSVG(x.cls, 20) : ''}
+                    <span class="dnum">${x.n}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+
+            <!-- Ultra-clean micro-glyph legend -->
+            <div class="legend-row" style="gap:11px;">
+              <span class="lg-item">${moodGlyphSVG('m-great', 14)}很好</span>
+              <span class="lg-item">${moodGlyphSVG('m-happy', 14)}愉悦</span>
+              <span class="lg-item">${moodGlyphSVG('m-calm', 14)}平静</span>
+              <span class="lg-item">${moodGlyphSVG('m-low', 14)}欠佳</span>
+              <span class="lg-item">${moodGlyphSVG('m-down', 14)}低落</span>
+            </div>
+
+            <div class="stat-grid cols-3">
+              <div class="st-cell"><div class="k">愉悦 / 很好</div><div class="v">12 天</div></div>
+              <div class="st-cell"><div class="k">平静</div><div class="v">6 天</div></div>
+              <div class="st-cell"><div class="k">记录</div><div class="v">${m.cov}</div></div>
+            </div>
+          </div>
+
+          <div class="card compact">
+            <div class="row">
+              <span class="eyebrow">情绪占比</span>
+              <span class="meta">好心情较上月 <span class="d-good">↑ 11%</span></span>
+            </div>
+            <div class="thin-progress">
+              <i style="width:60%;background:var(--emerald);"></i>
+              <i style="width:30%;background:var(--bar-mid);"></i>
+              <i style="width:10%;background:var(--amber-mid);"></i>
+            </div>
+            <div class="row" style="margin-top:11px;font-size:12px;color:var(--ink-2);">
+              <span>愉悦/很好 60%</span>
+              <span>平静 30%</span>
+              <span>欠佳 10%</span>
+            </div>
+          </div>
+        `;
+      } else if (d === 'stress') {
+        const isHrv = state.stressSub === 'hrv';
+        const lkIn = state.lockedIntraday !== null ? intradayHR[state.lockedIntraday] : null;
+        const lkH = state.lockedHrv !== null ? hrvDays[state.lockedHrv] : null;
+
+        el.innerHTML = `
+          <!-- CARD 1: INTRADAY HEART RATE (CLEAN 2-ZONE HEADER) -->
+          <div class="card">
+            <div class="row">
+              <span class="eyebrow">今日心率波动 · 12月12日</span>
+              <button class="action-link" onclick="openSheet('evidence')">说明 ›</button>
+            </div>
+
+            <div class="hero-slot" style="min-height:54px;">
+              <div class="num hero-val" style="font-size:32px;">
+                ${lkIn ? lkIn.bpm : '54–82'}<span class="unit">次/分</span>
+              </div>
+              <div class="hero-verdict">
+                <span class="d-good" style="font-size:12.5px;">${lkIn ? lkIn.time : '整体较平稳'}</span>
+                <span class="meta">${lkIn ? '点按其他时段' : '最低比平时 ↓ 3'}</span>
+              </div>
+            </div>
+
+            <div class="delta-strip">
+              ${lkIn
+                ? `<span class="d-part">${lkIn.note}</span>`
+                : `<span class="d-part">最低 <span class="d-good">54</span>（15:36）</span><span class="d-rule"></span><span class="d-part">最高 <span class="d-neu">82</span>（00:41）</span>`
+              }
+            </div>
+
+            <svg viewBox="0 0 324 96" style="width:100%;height:96px;margin-top:16px;overflow:visible;">
+              <defs>
+                <linearGradient id="hrArea" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="var(--area-top)"/>
+                  <stop offset="100%" stop-color="var(--area-bot)"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="18" x2="294" y2="18" stroke="var(--hairline)" stroke-dasharray="2 3"/>
+              <line x1="0" y1="58" x2="294" y2="58" stroke="var(--hairline)" stroke-dasharray="2 3"/>
+              <text x="300" y="21" font-size="9.5" fill="var(--ink-3)" class="tab-num">80</text>
+              <text x="300" y="61" font-size="9.5" fill="var(--ink-3)" class="tab-num">55</text>
+
+              <path d="M14 18 C 36 30, 50 42, 64 44 C 88 46, 102 36, 120 34 C 140 32, 150 28, 162 28 C 176 30, 182 44, 192 47 C 204 51, 210 58, 218 59 L 218 74 L 14 74 Z" fill="url(#hrArea)"/>
+              <path d="M14 18 C 36 30, 50 42, 64 44 C 88 46, 102 36, 120 34 C 140 32, 150 28, 162 28 C 176 30, 182 44, 192 47 C 204 51, 210 58, 218 59" fill="none" stroke="var(--line-main)" stroke-width="2" stroke-linecap="round"/>
+
+              ${intradayHR.map((pt, i) => {
+                const sel = state.lockedIntraday === i;
+                const isLatest = i === intradayHR.length - 1;
+                return `
+                  ${sel ? `<line x1="${pt.x}" y1="10" x2="${pt.x}" y2="74" stroke="var(--ink-3)" stroke-dasharray="2 3"/>` : ''}
+                  <circle class="svg-hit" cx="${pt.x}" cy="${pt.y}" r="14" fill="transparent" onclick="state.lockedIntraday=state.lockedIntraday===${i}?null:${i};renderTrends()"/>
+                  <circle cx="${pt.x}" cy="${pt.y}" r="${sel ? 5 : (isLatest || i===0 ? 3.5 : 2.6)}" fill="${isLatest ? 'var(--emerald)' : (sel ? 'var(--ink)' : 'var(--phone-bg)')}" stroke="${isLatest ? 'var(--emerald)' : 'var(--ink)'}" stroke-width="1.8" style="pointer-events:none;"/>
+                `;
+              }).join('')}
+
+              <text x="20" y="14" font-size="9.5" fill="var(--ink-2)" class="tab-num">82</text>
+              <text x="226" y="62" font-size="9.5" fill="var(--emerald)" font-weight="600" class="tab-num">54</text>
+
+              <text x="0" y="90" font-size="9.5" fill="var(--ink-3)">00:00</text>
+              <text x="72" y="90" font-size="9.5" fill="var(--ink-3)">06:00</text>
+              <text x="144" y="90" font-size="9.5" fill="var(--ink-3)">12:00</text>
+              <text x="216" y="90" font-size="9.5" fill="var(--ink-3)">18:00</text>
+              <text x="276" y="90" font-size="9.5" fill="var(--ink-3)">24:00</text>
+            </svg>
+            <div class="footnote">轻点圆点查看当时心率 · 后台 56 次测量已自动收纳</div>
+          </div>
+
+          <!-- CARD 2: HRV / RESTING HR (ZERO DUPLICATE VERDICT, SURGICAL GRID) -->
+          <div class="card">
+            <div class="row">
+              <div class="mini-seg">
+                <button class="${isHrv?'active':''}" onclick="state.stressSub='hrv';state.lockedHrv=null;renderTrends()">恢复力 · HRV</button>
+                <button class="${!isHrv?'active':''}" onclick="state.stressSub='rhr';state.lockedHrv=null;renderTrends()">静息心率</button>
+              </div>
+              <span class="meta tab-num">${isHrv ? '平时 36–45' : '平时 54–62'}</span>
+            </div>
+
+            <div class="hero-slot">
+              <div class="num hero-val">
+                ${lkH ? (isHrv ? lkH.hrv : lkH.rhr) : (isHrv ? '47.7' : '57')}<span class="unit">${isHrv ? 'ms' : '次/分'}</span>
+              </div>
+              <div class="hero-verdict">
+                ${lkH
+                  ? `<button class="pill active" style="padding:5px 12px;font-size:12px;" onclick="switchTab('insights');setInsightPeriod('day')">看当日 ›</button>`
+                  : `<span class="d-good" style="font-size:12.5px;">${isHrv ? '高于平时 · 恢复不错' : '处于平时 · 状态平稳'}</span>`
+                }
+              </div>
+            </div>
+
+            ${lkH
+              ? `<div class="delta-strip"><span class="d-part">${lkH.day}</span><span class="d-rule"></span><span class="d-part">${lkH.verdict}</span></div>`
+              : `<div class="delta-strip"><span class="d-part">较上月 <span class="d-good">${isHrv ? '↑ 3 ms' : '↓ 2 次/分'}</span></span><span class="d-rule"></span><span class="d-part">较今年均 <span class="d-good">${isHrv ? '↑ 2 ms' : '↓ 1 次/分'}</span></span></div>`
+            }
+
+            <svg viewBox="0 0 324 134" style="width:100%;height:134px;margin-top:16px;overflow:visible;">
+              <rect x="0" y="34" width="290" height="38" rx="7" fill="${isHrv ? 'var(--emerald-soft)' : 'var(--glass-recess)'}"/>
+              <text x="8" y="48" font-size="9.5" fill="var(--ink-3)">你的平时范围</text>
+
+              <path d="${isHrv
+                ? 'M20 52 C 44 36, 56 28, 74 28 C 96 28, 110 66, 128 66 C 148 66, 162 44, 182 44 C 204 44, 214 96, 234 96 C 254 96, 270 36, 286 22'
+                : 'M20 58 C 46 56, 58 55, 74 55 C 96 55, 110 62, 128 62 C 148 62, 162 52, 182 52 C 204 52, 214 72, 234 72 C 254 72, 270 58, 286 54'
+              }" fill="none" stroke="${isHrv ? 'var(--emerald)' : 'var(--line-main)'}" stroke-width="2.2" stroke-linecap="round"/>
+
+              ${hrvDays.map((pt, i) => {
+                const y = isHrv ? pt.hy : pt.ry;
+                const sel = state.lockedHrv === i;
+                const isDip = isHrv && i === 4;
+                const col = isDip ? 'var(--amber)' : (isHrv ? 'var(--emerald)' : 'var(--ink)');
+                return `
+                  ${sel ? `<line x1="${pt.x}" y1="14" x2="${pt.x}" y2="110" stroke="var(--ink-3)" stroke-dasharray="2 3"/>` : ''}
+                  <circle class="svg-hit" cx="${pt.x}" cy="${y}" r="14" fill="transparent" onclick="state.lockedHrv=state.lockedHrv===${i}?null:${i};renderTrends()"/>
+                  <circle cx="${pt.x}" cy="${y}" r="${sel ? 5 : 3.4}" fill="${sel || isDip || i===5 ? col : 'var(--phone-bg)'}" stroke="${col}" stroke-width="1.8" style="pointer-events:none;"/>
+                `;
+              }).join('')}
+
+              ${isHrv ? `<text x="198" y="112" font-size="9.5" fill="var(--ink-2)">11日偏低 (30)</text>` : ''}
+
+              <text x="296" y="24" font-size="10" fill="var(--ink-3)" class="tab-num">${isHrv?'50':'68'}</text>
+              <text x="296" y="56" font-size="10" fill="var(--ink-3)" class="tab-num">${isHrv?'40':'58'}</text>
+              <text x="296" y="96" font-size="10" fill="var(--ink-3)" class="tab-num">${isHrv?'30':'50'}</text>
+
+              <text x="10" y="130" font-size="9.5" fill="var(--ink-3)">12月7日</text>
+              <text x="124" y="130" font-size="9.5" fill="var(--ink-3)">12月9日</text>
+              <text x="246" y="130" font-size="9.5" fill="var(--ink-3)">12月12日</text>
+            </svg>
+
+            <div class="footnote">
+              ${isHrv ? 'HRV 反映身体恢复力，数值越高通常代表越放松 · 轻点圆点查看当日' : '静坐时的基础心跳，数值越稳越低通常代表越轻松 · 轻点圆点查看当日'}
+            </div>
+
+            <div class="stat-grid">
+              <div class="st-cell"><div class="k">本周均</div><div class="v">${isHrv?'41':'58'}</div></div>
+              <div class="st-cell"><div class="k">最高</div><div class="v">${isHrv?'48':'62'}</div></div>
+              <div class="st-cell"><div class="k">最低</div><div class="v">${isHrv?'30':'56'}</div></div>
+              <div class="st-cell"><div class="k">记录</div><div class="v">6/7天</div></div>
+            </div>
+          </div>
+        `;
+      } else if (d === 'activity') {
+        const m = periodMeta.activity[p];
+        const lk = state.lockedAct !== null ? actDays[state.lockedAct] : null;
+        el.innerHTML = `
+          <div class="card">
+            <div class="row">
+              <span class="eyebrow">每日步数</span>
+              ${periodSwitcherHTML()}
+            </div>
+
+            <div class="hero-slot">
+              <div class="num hero-val">
+                ${lk ? (lk.steps !== null ? lk.steps.toLocaleString() : '—') : m.val}<span class="unit">${lk ? (lk.steps !== null ? '步' : '') : '步/日'}</span>
+              </div>
+              <div class="hero-verdict">
+                ${lk && lk.steps !== null
+                  ? `<button class="pill active" style="padding:5px 12px;font-size:12px;" onclick="switchTab('insights');setInsightPeriod('day')">看当日 ›</button>`
+                  : `<span class="meta">${m.verdict}</span>`
+                }
+              </div>
+            </div>
+
+            ${lk
+              ? `<div class="delta-strip"><span class="d-part">${lk.date}</span><span class="d-rule"></span><span class="d-part">${lk.vs}</span></div>`
+              : deltaStripHTML(m)
+            }
+
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:10px;height:136px;align-items:end;margin-top:20px;">
+              ${actDays.map((b,i) => {
+                const locked = state.lockedAct === i;
+                const hasLock = state.lockedAct !== null;
+                return `
+                  <div class="i-bar-wrap" onclick="state.lockedAct=state.lockedAct===${i}?null:${i};renderTrends()">
+                    ${b.h > 0
+                      ? `<div class="i-bar ${b.ongoing?'ongoing':(i===3?'hi':'')} ${locked?'locked':''} ${hasLock&&!locked?'dimmed':''}" style="height:${b.h}%;"></div>`
+                      : `<div style="width:10px;height:1.5px;background:var(--ink-3);margin-bottom:4px;"></div>`
+                    }
+                    <span class="meta" style="${locked?'color:var(--ink);font-weight:700;':''}">${b.d}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="legend-row">
+              <span class="lg-item"><i class="lg-sq" style="background:var(--bar-mid);"></i>已完成日（按完整日计均值）</span>
+              <span class="lg-item"><i class="lg-sq" style="border:1.5px dashed var(--ink-2);"></i>今天进行中</span>
+            </div>
+
+            <div class="stat-grid">
+              <div class="st-cell"><div class="k">今日至今</div><div class="v">1,061</div></div>
+              <div class="st-cell"><div class="k">最高</div><div class="v">${m.hi}</div></div>
+              <div class="st-cell"><div class="k">最低</div><div class="v">${m.lo}</div></div>
+              <div class="st-cell"><div class="k">统计</div><div class="v">${m.cov}</div></div>
+            </div>
+          </div>
+        `;
+      } else {
+        const m = periodMeta.sleep[p];
+        const lk = state.lockedSleep !== null ? sleepDays[state.lockedSleep] : null;
+        el.innerHTML = `
+          <div class="card">
+            <div class="row">
+              <span class="eyebrow">夜间睡眠</span>
+              ${periodSwitcherHTML()}
+            </div>
+
+            <div class="hero-slot">
+              <div class="num hero-val" style="font-size:33px;">
+                ${lk
+                  ? (lk.dur ? lk.dur.replace('小时','<span class="unit" style="margin:0 4px;">小时</span>').replace('分','<span class="unit">分</span>') : '未戴表')
+                  : `${m.h}<span class="unit" style="margin:0 4px;">小时</span>${m.m}<span class="unit">分</span>`
+                }
+              </div>
+              <div class="hero-verdict">
+                ${lk && lk.dur
+                  ? `<button class="pill active" style="padding:5px 12px;font-size:12px;" onclick="switchTab('insights');setInsightPeriod('day')">看当日 ›</button>`
+                  : `<span class="meta">${m.verdict}</span>`
+                }
+              </div>
+            </div>
+
+            ${lk
+              ? `<div class="delta-strip"><span class="d-part">${lk.date}</span><span class="d-rule"></span><span class="d-part">${lk.span ? lk.span + ' · ' : ''}${lk.note}</span></div>`
+              : deltaStripHTML(m)
+            }
+
+            <div style="position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:10px;height:136px;align-items:end;margin-top:20px;padding-right:24px;">
+              <div style="position:absolute;left:0;right:26px;bottom:78%;border-top:1px dashed var(--hairline-strong);pointer-events:none;"></div>
+              <span style="position:absolute;right:0;bottom:74%;font-size:10px;color:var(--ink-3);" class="tab-num">7h</span>
+
+              ${sleepDays.map((b,i) => {
+                const locked = state.lockedSleep === i;
+                const hasLock = state.lockedSleep !== null;
+                return `
+                  <div class="i-bar-wrap" onclick="state.lockedSleep=state.lockedSleep===${i}?null:${i};renderTrends()">
+                    ${b.h > 0
+                      ? `<div class="i-bar ${b.h>=80?'hi':''} ${locked?'locked':''} ${hasLock&&!locked?'dimmed':''}" style="height:${b.h}%;"></div>`
+                      : `<div style="width:10px;height:1.5px;background:var(--ink-3);margin-bottom:4px;"></div>`
+                    }
+                    <span class="meta" style="${locked?'color:var(--ink);font-weight:700;':''}">${b.d}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="legend-row">
+              <span class="lg-item">虚线为 7 小时参考 · — 表示当晚未戴表 · 点按柱体看入睡时间</span>
+            </div>
+
+            <div class="stat-grid">
+              <div class="st-cell"><div class="k">平均</div><div class="v">${m.avg}</div></div>
+              <div class="st-cell"><div class="k">最长</div><div class="v">${m.hi}</div></div>
+              <div class="st-cell"><div class="k">最短</div><div class="v">${m.lo}</div></div>
+              <div class="st-cell"><div class="k">记录</div><div class="v">${m.cov}</div></div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function setInsightPeriod(p) { state.insightPeriod = p; syncInsSeg(); renderInsights(); }
+    function syncInsSeg() {
+      const ps = ['day','week','month','year'];
+      document.querySelectorAll('#insightSeg button').forEach((b,i) => b.classList.toggle('active', ps[i] === state.insightPeriod));
+    }
+
+    function renderInsights() {
+      const el = document.getElementById('insightBody');
+      const p = state.insightPeriod;
+
+      if (p === 'day') {
+        const days = [{w:'一',d:7},{w:'二',d:8},{w:'三',d:9},{w:'四',d:10},{w:'五',d:11,h:1},{w:'六',d:12,h:1},{w:'日',d:13}];
+        el.innerHTML = `
+          <div class="card compact">
+            <div class="row">
+              <span style="font-size:15px;font-weight:600;letter-spacing:-0.01em;">2026年12月${state.selectedDay}日</span>
+              <span class="meta">12月7日 – 13日</span>
+            </div>
+            <div class="wk-row">
+              ${days.map(x => `
+                <div class="wk-cell ${x.d===state.selectedDay?'active':''} ${x.h?'has':''}" onclick="state.selectedDay=${x.d};renderInsights()">
+                  <span class="w">${x.w}</span>
+                  <span class="d">${x.d}</span>
+                  <span class="p"></span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="card compact">
+            <div class="stat-grid cols-3" style="margin-top:0;padding-top:0;border-top:none;">
+              <div class="st-cell"><div class="k">步数</div><div class="v">1,061</div><div class="meta tab-num" style="margin-top:3px;">截至 15:46</div></div>
+              <div class="st-cell"><div class="k">静息心率</div><div class="v">57</div><div class="meta tab-num" style="margin-top:3px;">较上月 <span class="d-good">↓ 2</span></div></div>
+              <div class="st-cell"><div class="k">今日心情</div><div class="v">平静</div><div class="meta" style="margin-top:3px;">14:20</div></div>
+            </div>
+          </div>
+
+          <div class="tl">
+            <div class="tl-row">
+              <div class="tl-t">14:20</div>
+              <div class="tl-axis"><div class="node-s"></div></div>
+              <div class="card tl-card">
+                <div class="row">
+                  <span style="font-size:14.5px;font-weight:600;">全天心情 · 平静</span>
+                  <button class="action-link" onclick="showToast('编辑 / 删除')">•••</button>
+                </div>
+                <div class="meta" style="margin-top:5px;">你自己记下 · iPhone</div>
+              </div>
+            </div>
+
+            <div class="tl-row">
+              <div class="tl-t">00:41</div>
+              <div class="tl-axis"><div class="node-o" style="border-style:dashed;"></div></div>
+              <div class="card tl-card tap" onclick="state.foldedOpen=!state.foldedOpen;renderInsights()">
+                <div class="row">
+                  <div>
+                    <div style="font-size:14px;font-weight:600;">今日后台心率记录 · 56 次</div>
+                    <div class="meta" style="margin-top:4px;">54–82 次/分 · 整体较平稳</div>
+                  </div>
+                  <span class="meta">${state.foldedOpen ? '收起' : '展开'}</span>
+                </div>
+                <div class="fold-list ${state.foldedOpen ? 'open' : ''}" onclick="event.stopPropagation()">
+                  <div class="fold-item" onclick="openSheet('evidence')"><span class="tab-num">15:36 · 54 次/分 · 静坐记录</span><span>说明 ›</span></div>
+                  <div class="fold-item" onclick="openSheet('evidence')"><span class="tab-num">01:28 · 69 次/分 · 手表稍后同步</span><span>说明 ›</span></div>
+                  <div class="fold-item" onclick="openSheet('evidence')"><span class="tab-num">00:59 · 74 次/分 · 手表稍后同步</span><span>说明 ›</span></div>
+                  <div class="fold-item" onclick="openSheet('evidence')"><span class="tab-num">00:41 · 82 次/分 · 刚活动完，不计压力</span><span>说明 ›</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tl-row">
+              <div class="tl-t">00:40</div>
+              <div class="tl-axis"><div class="node-o"></div></div>
+              <div class="card tl-card">
+                <div style="font-size:14.5px;font-weight:600;">静息心率 · 57 次/分</div>
+                <div class="meta" style="margin-top:5px;">培俊的 Apple Watch · 处于平时范围</div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (p === 'week') {
+        const rows = [
+          { d:'周一', w:66, dur:'6时10分', s:'偏高', hi:true },
+          { d:'周三', w:70, dur:'6时20分', s:'偏高', hi:true },
+          { d:'周五', w:90, dur:'7时30分', s:'一般', hi:false },
+          { d:'周日', w:84, dur:'7时15分', s:'较低', hi:false }
+        ];
+        el.innerHTML = `
+          <div class="card">
+            <div class="row">
+              <span class="eyebrow">12月7日 – 13日 · 本周回顾</span>
+              <span class="meta d-good">3 项好于上周</span>
+            </div>
+            <div style="font-size:21px;font-weight:700;line-height:1.35;margin-top:12px;letter-spacing:-0.025em;">
+              本周睡得更足，高压天数比上周少 1 天
+            </div>
+            <div class="meta" style="margin-top:6px;">规律发现：睡得少于 6.5 小时的两天，你都记了压力偏高</div>
+
+            <!-- Weekly Scorecard: Clear Better vs Worse vs Last Week -->
+            <div class="stat-grid">
+              <div class="st-cell"><div class="k">睡眠</div><div class="v d-good">↑ 18分</div></div>
+              <div class="st-cell"><div class="k">恢复力</div><div class="v d-good">↑ 4 ms</div></div>
+              <div class="st-cell"><div class="k">高压天</div><div class="v d-good">↓ 1天</div></div>
+              <div class="st-cell"><div class="k">步数</div><div class="v d-warn">↓ 6%</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="margin-bottom:16px;">
+              <span class="eyebrow">睡眠与压力对照</span>
+              <span class="meta">虚线为 7 小时</span>
+            </div>
+            <!-- True CSS Grid with SINGLE UNBROKEN vertical 7h hairline -->
+            <div class="pair-table">
+              <div class="pair-7h-guide"></div>
+              ${rows.map(r => `
+                <div class="pair-row" onclick="setInsightPeriod('day')">
+                  <span style="font-size:13px;font-weight:500;">${r.d}</span>
+                  <div class="pair-track"><div class="pair-bar" style="width:${r.w}%;background:${r.hi?'var(--bar-mid)':'var(--bar-hi)'};"></div></div>
+                  <span class="meta tab-num" style="text-align:right;">${r.dur}</span>
+                  <span style="font-size:12px;font-weight:600;text-align:right;color:${r.hi?'var(--crimson)':'var(--ink-2)'};">${r.s}</span>
+                </div>
+              `).join('')}
+            </div>
+            <div class="stat-grid cols-2">
+              <div class="st-cell"><div class="k">睡得少于 6.5 小时</div><div class="v d-warn">2 天均感偏高</div></div>
+              <div class="st-cell"><div class="k">睡够 7 小时以上</div><div class="v">均未感偏高</div></div>
+            </div>
+          </div>
+
+          <div class="card compact">
+            <div class="row" style="padding:4px 0 12px;border-bottom:1px solid var(--hairline);cursor:pointer;" onclick="openSheet('evidence')">
+              <span style="font-size:14px;font-weight:500;">压力专题回顾</span>
+              <span class="meta">›</span>
+            </div>
+            <div class="row" style="padding:12px 0 2px;cursor:pointer;" onclick="openSheet('settings')">
+              <span style="font-size:14px;font-weight:500;">习惯校准计划 · 第 1/14 天</span>
+              <span class="meta">›</span>
+            </div>
+          </div>
+        `;
+      } else if (p === 'month') {
+        el.innerHTML = `
+          <div class="card">
+            <div class="row">
+              <span class="eyebrow">2026年12月 · 月度回顾</span>
+              <button class="action-link" style="color:var(--ink);" onclick="openShare('month')">生成海报 ›</button>
+            </div>
+            <div style="font-size:21px;font-weight:700;line-height:1.38;margin-top:12px;letter-spacing:-0.025em;">
+              睡眠、恢复力和活动量均比上月更好，体重延续回落
+            </div>
+            <div class="delta-strip bordered">
+              <span class="d-part">较上月变好 <span class="d-good">3 项</span></span>
+              <span class="d-rule"></span>
+              <span class="d-part">好心情占比 <span class="d-good">↑ 11%</span></span>
+              <span class="d-rule"></span>
+              <span class="d-part">已记录 <span class="d-neu">24天</span></span>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card compact">
+              <div class="row">
+                <span class="eyebrow">夜间睡眠</span>
+                <div class="m3-bars" title="近3月趋势"><i style="height:55%;"></i><i style="height:70%;"></i><i class="cur" style="height:92%;"></i></div>
+              </div>
+              <div class="num" style="font-size:26px;font-weight:700;margin-top:14px;">6<span class="unit" style="margin:0 2px;">时</span>52<span class="unit">分</span></div>
+              <div class="bento-deltas">
+                <div class="bd-row"><span>较上月</span><span class="d-good">↑ 14分</span></div>
+                <div class="bd-row"><span>较今年</span><span class="d-good">↑ 9分</span></div>
+              </div>
+            </div>
+            <div class="card compact">
+              <div class="row">
+                <span class="eyebrow">恢复力 (HRV)</span>
+                <div class="m3-bars" title="近3月趋势"><i style="height:52%;"></i><i style="height:68%;"></i><i class="cur" style="height:90%;"></i></div>
+              </div>
+              <div class="num" style="font-size:28px;font-weight:700;margin-top:12px;">41<span class="unit">ms</span></div>
+              <div class="bento-deltas">
+                <div class="bd-row"><span>较上月</span><span class="d-good">↑ 3 ms</span></div>
+                <div class="bd-row"><span>较今年</span><span class="d-good">↑ 2 ms</span></div>
+              </div>
+            </div>
+            <div class="card compact">
+              <div class="row">
+                <span class="eyebrow">日均步数</span>
+                <div class="m3-bars" title="近3月趋势"><i style="height:78%;"></i><i style="height:62%;"></i><i class="cur" style="height:82%;"></i></div>
+              </div>
+              <div class="num" style="font-size:28px;font-weight:700;margin-top:12px;">4,280</div>
+              <div class="bento-deltas">
+                <div class="bd-row"><span>较上月</span><span class="d-good">↑ 8%</span></div>
+                <div class="bd-row"><span>较今年</span><span class="d-neu">↓ 4%</span></div>
+              </div>
+            </div>
+            <div class="card compact">
+              <div class="row">
+                <span class="eyebrow">体重均值</span>
+                <div class="m3-bars" title="近3月趋势"><i style="height:92%;"></i><i style="height:76%;"></i><i class="cur" style="height:58%;"></i></div>
+              </div>
+              <div class="num" style="font-size:28px;font-weight:700;margin-top:12px;">78.4<span class="unit">kg</span></div>
+              <div class="bento-deltas">
+                <div class="bd-row"><span>较上月</span><span class="d-neu">↓ 1.2 kg</span></div>
+                <div class="bd-row"><span>较今年</span><span class="d-neu">↓ 2.1 kg</span></div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        /* YEARLY SUMMARY VIEW ("ANNUAL WRAPPED / PORTFOLIO PERFORMANCE") */
+        el.innerHTML = `
+          <div class="card" style="padding:22px 20px 20px;">
+            <div class="row">
+              <span class="eyebrow">2026 年度至今 · 已记录 312 天</span>
+              <button class="pill active" style="padding:5px 12px;font-size:11.5px;" onclick="openShare('year')">生成年度海报</button>
+            </div>
+            <div style="font-size:25px;font-weight:700;line-height:1.3;margin-top:14px;letter-spacing:-0.03em;">
+              这一年，你的身体比去年更从容了
+            </div>
+            <div class="meta" style="margin-top:6px;">全年 12 个月状态曲线 · 较去年同期全面回暖</div>
+
+            <!-- Stock-chart style full-year trajectory SVG -->
+            <svg viewBox="0 0 324 102" style="width:100%;height:102px;margin-top:16px;overflow:visible;">
+              <defs>
+                <linearGradient id="yrGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="var(--emerald-soft)"/>
+                  <stop offset="100%" stop-color="var(--area-bot)"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="68" x2="324" y2="68" stroke="var(--hairline-strong)" stroke-dasharray="3 3"/>
+              <text x="0" y="62" font-size="9.5" fill="var(--ink-3)">去年基准</text>
+              <path d="M0 74 C 36 72, 62 66, 92 60 C 128 54, 152 62, 186 46 C 224 30, 268 26, 318 16 L 318 86 L 0 86 Z" fill="url(#yrGrad)"/>
+              <path d="M0 74 C 36 72, 62 66, 92 60 C 128 54, 152 62, 186 46 C 224 30, 268 26, 318 16" fill="none" stroke="var(--emerald)" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="318" cy="16" r="4.2" fill="var(--emerald)"/>
+              <text x="0" y="100" font-size="9.5" fill="var(--ink-3)">1月</text>
+              <text x="100" y="100" font-size="9.5" fill="var(--ink-3)">5月</text>
+              <text x="200" y="100" font-size="9.5" fill="var(--ink-3)">9月</text>
+              <text x="296" y="100" font-size="9.5" fill="var(--ink-3)">12月</text>
+            </svg>
+
+            <div class="stat-grid">
+              <div class="st-cell"><div class="k">好心情</div><div class="v d-good">↑ 14%</div></div>
+              <div class="st-cell"><div class="k">体重</div><div class="v">↓ 2.9kg</div></div>
+              <div class="st-cell"><div class="k">步数</div><div class="v d-good">↑ 12%</div></div>
+              <div class="st-cell"><div class="k">睡眠</div><div class="v d-good">↑ 11分</div></div>
+            </div>
+          </div>
+
+          <div class="card compact">
+            <div class="eyebrow" style="margin-bottom:10px;">2026 你的三个高光时刻</div>
+            <div class="row" style="padding:10px 0;border-bottom:1px solid var(--hairline);">
+              <div>
+                <div style="font-size:13.5px;font-weight:600;">睡得最稳的一个月 · 12 月</div>
+                <div class="meta" style="margin-top:2px;">平均每夜 6小时52分，超过全年均值 9 分钟</div>
+              </div>
+            </div>
+            <div class="row" style="padding:10px 0;border-bottom:1px solid var(--hairline);">
+              <div>
+                <div style="font-size:13.5px;font-weight:600;">最活跃单日 · 10 月 18 日</div>
+                <div class="meta" style="margin-top:2px;">走了 15,210 步，当天心情记为「很好」</div>
+              </div>
+            </div>
+            <div class="row" style="padding:10px 0 2px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:600;">最清晰的一条个人规律</div>
+                <div class="meta" style="margin-top:2px;">睡够 7 小时的次日，压力偏高比例低了 68%</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function openShare(scope) {
+      state.shareScope = ['week','month','year'].includes(scope) ? scope : 'year';
+      renderSharePoster();
+      openSheet('share');
+    }
+    function setShareScope(sc) { state.shareScope = sc; renderSharePoster(); }
+    function toggleSharePrivacy() {
+      state.sharePrivate = !state.sharePrivate;
+      document.getElementById('privacyToggle').classList.toggle('on', state.sharePrivate);
+      renderSharePoster();
+    }
+    function renderSharePoster() {
+      const scs = ['week','month','year'];
+      document.querySelectorAll('#shareSeg button').forEach((b,i) => b.classList.toggle('active', scs[i] === state.shareScope));
+      const p = state.sharePrivate;
+      const cfg = {
+        week: {
+          tag: 'WEEKLY SNAPSHOT · 2026 W50',
+          days: '本周 6 天记录',
+          head: '睡得更足的一周，高压天数比上周少 1 天',
+          t1: { k:'夜间睡眠', v:'↑ 18分', d:'平均 6小时52分' },
+          t2: { k:'恢复力 (HRV)', v:'↑ 4 ms', d:'高于个人平时' },
+          t3: { k:'体重变化', v:'↓ 0.5 kg', d: p ? '较上周回落' : '当前 77.9 kg' },
+          t4: { k:'高压天数', v:'↓ 1 天', d:'睡够7h均未偏高' }
+        },
+        month: {
+          tag: 'MONTHLY SNAPSHOT · 2026.12',
+          days: '本月 24 天记录',
+          head: '12 月状态稳步向上，3 项核心指标好于上月',
+          t1: { k:'好心情占比', v:'↑ 11%', d:'愉悦与平静占 90%' },
+          t2: { k:'夜间睡眠', v:'↑ 14分', d:'较今年均 ↑ 9分' },
+          t3: { k:'体重变化', v:'↓ 1.2 kg', d: p ? '较今年 ↓ 2.1 kg' : '均值 78.4 kg' },
+          t4: { k:'日均步数', v:'↑ 8%', d:'本月日均 4,280 步' }
+        },
+        year: {
+          tag: 'ANNUAL REVIEW · 2026',
+          days: '312 个记录日',
+          head: '2026 这一年，我的身体比去年更从容了',
+          t1: { k:'好心情占比', v:'↑ 14%', d:'下半年持续攀升' },
+          t2: { k:'体重变化', v:'↓ 2.9 kg', d: p ? '全年稳步回落' : '80.8 → 77.9 kg' },
+          t3: { k:'日均步数', v:'↑ 12%', d:'全年累计 139 万步' },
+          t4: { k:'夜间睡眠', v:'↑ 11分', d:'睡够7h压力降 68%' }
+        }
+      }[state.shareScope];
+
+      document.getElementById('sharePosterMount').innerHTML = `
+        <div class="poster-frame">
+          <div class="poster-kicker">
+            <span>${cfg.tag}</span>
+            <span>${cfg.days}</span>
+          </div>
+          <div class="poster-headline">${cfg.head}</div>
+
+          <!-- Signature visual centerpiece: ascending curve or bespoke mood strip -->
+          ${state.shareScope === 'month' ? `
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:16px;">
+              ${moodCalDays.slice(14, 21).map(x => `
+                <div style="padding:7px 2px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;align-items:center;gap:4px;">
+                  ${moodGlyphSVG(x.cls || 'm-calm', 18)}
+                  <span style="font-size:9px;opacity:0.45;" class="tab-num">${x.n}</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <svg viewBox="0 0 300 44" style="width:100%;height:44px;margin-top:16px;overflow:visible;">
+              <line x1="0" y1="34" x2="300" y2="34" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="2 3"/>
+              <path d="M2 36 C 54 34, 96 28, 148 24 C 202 20, 248 12, 296 6" fill="none" stroke="var(--emerald)" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="296" cy="6" r="3.8" fill="var(--emerald)"/>
+            </svg>
+          `}
+
+          <div class="poster-ticker-grid">
+            ${[cfg.t1, cfg.t2, cfg.t3, cfg.t4].map(t => `
+              <div class="poster-tile">
+                <div class="pk">${t.k}</div>
+                <div class="pv">${t.v}</div>
+                <div class="pd">${t.d}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="poster-foot">
+            <span>FEELGOOD · 好状态</span>
+            <span>真实记录 · 无虚构评分</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function openSheet(n) { document.getElementById('sheet-' + n).classList.add('open'); }
+    function closeSheet(n) { document.getElementById('sheet-' + n).classList.remove('open'); }
+    function scrimClose(e, n) { if (e.target.id === 'sheet-' + n) closeSheet(n); }
+
+    function openQuick(dim) { state.qDim = dim; renderQuick(); openSheet('quick'); }
+    function setQDim(dim) { state.qDim = dim; renderQuick(); }
+    function renderQuick() {
+      const ds = ['mood','stress','energy','weight'];
+      document.querySelectorAll('#qSeg button').forEach((b,i) => b.classList.toggle('active', ds[i] === state.qDim));
+      const box = document.getElementById('qBody');
+      if (state.qDim === 'weight') {
+        box.innerHTML = `
+          <div class="recess" style="padding:18px;text-align:center;">
+            <div class="meta">手工补记一条体重（不会覆盖 Keep 记录）</div>
+            <div style="margin-top:12px;display:flex;align-items:baseline;justify-content:center;gap:6px;">
+              <input id="qWt" class="num" type="number" step="0.1" value="77.9" style="width:100px;text-align:center;font-size:34px;font-weight:700;background:none;border:none;border-bottom:1px solid var(--ink-2);color:var(--ink);outline:none;"/>
+              <span class="eyebrow">kg</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+      const opts = {
+        mood: ['低落','欠佳','平静','愉悦','很好'],
+        stress: ['较低','一般','偏高'],
+        energy: ['疲惫','一般','充沛']
+      }[state.qDim];
+      if (!opts.includes(state.qVal)) state.qVal = opts[Math.floor(opts.length / 2)];
+      const isMood = state.qDim === 'mood';
+      box.innerHTML = `<div class="opt-grid" style="${isMood?'grid-template-columns:repeat(5,1fr);gap:6px;':''}">${opts.map(o => `
+        <div class="opt-tile ${state.qVal===o?'selected':''}" onclick="state.qVal='${o}';renderQuick()">
+          ${isMood ? moodGlyphSVG(moodLabelToCls[o], 22) : ''}
+          <span style="font-size:${isMood?'11.5px':'13.5px'};">${o}</span>
+        </div>
+      `).join('')}</div>`;
+    }
+    function saveQuick() {
+      closeSheet('quick');
+      if (state.qDim === 'weight') showToast('已补记体重 ' + (document.getElementById('qWt')?.value || '77.9') + ' kg');
+      else showToast('已记录 · ' + state.qVal);
+    }
+
+    let tm;
+    function showToast(m) {
+      const el = document.getElementById('toast');
+      el.textContent = m;
+      el.classList.add('show');
+      clearTimeout(tm);
+      tm = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    function toggleTodaySleep() {
+      state.todayHasSleep = !state.todayHasSleep;
+      document.getElementById('sleepToggleBtn').textContent = state.todayHasSleep ? '首页睡眠：有记录' : '首页睡眠：未戴表';
+      renderToday();
+      if (state.tab !== 'today') switchTab('today');
+    }
+
+    function renderToday() {
+      const box = document.getElementById('todayContainer');
+
+      /* CARD 1: "OH, THIS IS MY RECENT STATE!" CROSS-DIMENSION SUMMARY + 3-FEELING CHECK-IN */
+      const heroHTML = `
+        <div class="card" style="padding:20px 20px 18px;">
+          <div class="row">
+            <span class="eyebrow">近期状态 · 较上月</span>
+            <button class="action-link" onclick="switchTab('insights');setInsightPeriod('day')">时间线 ›</button>
+          </div>
+          <div style="font-size:24px;font-weight:700;letter-spacing:-0.03em;line-height:1.25;margin-top:12px;color:var(--ink);">
+            ${state.todayHasSleep ? '整体比上月更稳，昨晚睡得够' : '近期恢复与步数均好于上月'}
+          </div>
+          <!-- Concrete directional proof (zero fake health score) -->
+          <div class="delta-strip" style="margin-top:10px;justify-content:space-between;">
+            <span class="d-part">睡眠 <span class="d-good">↑ 18分</span></span>
+            <span class="d-rule"></span>
+            <span class="d-part">恢复力 <span class="d-good">↑ 3 ms</span></span>
+            <span class="d-rule"></span>
+            <span class="d-part">步数 <span class="d-good">↑ 8%</span></span>
+          </div>
+          <!-- Today's 3 subjective dimensions at 1-tap reach -->
+          <div class="feel-row">
+            <div class="feel-slot" onclick="openQuick('mood')"><span class="fk">心情</span><span class="fv">平静</span></div>
+            <div class="feel-slot empty" onclick="openQuick('stress')"><span class="fk">压力</span><span class="fv">+ 记</span></div>
+            <div class="feel-slot empty" onclick="openQuick('energy')"><span class="fk">精力</span><span class="fv">+ 记</span></div>
+          </div>
+        </div>
+      `;
+
+      /* CARD: SLEEP (UNIFIED CHINESE FORMAT + PROPORTIONS; PROMOTED ABOVE STEPS WHEN WORN!) */
+      const sleepHTML = state.todayHasSleep ? `
+        <div class="card tap" onclick="switchTab('trends');setTrendDim('sleep')">
+          <div class="row">
+            <span class="eyebrow">昨夜睡眠</span>
+            <span class="meta tab-num">23:35 – 06:50</span>
+          </div>
+          <div class="row" style="align-items:flex-end;margin-top:12px;">
+            <div class="num" style="font-size:32px;font-weight:700;">
+              7<span class="unit" style="margin:0 3px;">小时</span>15<span class="unit">分</span>
+            </div>
+            <div style="width:136px;">
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--ink-3);margin-bottom:5px;white-space:nowrap;">
+                <span>深睡 25%</span><span>快速眼动 20%</span>
+              </div>
+              <div class="thin-progress" style="margin-top:0;height:6px;">
+                <i style="width:25%;background:var(--ink);"></i>
+                <i style="width:55%;background:var(--bar-mid);"></i>
+                <i style="width:20%;background:var(--emerald);"></i>
+              </div>
+            </div>
+          </div>
+          <div class="delta-strip bordered">
+            <span class="d-part">本周均 <span class="d-neu">6时52分</span></span>
+            <span class="d-rule"></span>
+            <span class="d-part">较上周 <span class="d-good">↑ 18分</span></span>
+            <span class="d-rule"></span>
+            <span class="d-part">较今年 <span class="d-good">↑ 9分</span></span>
+          </div>
+        </div>
+      ` : `
+        <div class="card tap" onclick="switchTab('trends');setTrendDim('sleep')">
+          <div class="row">
+            <span class="eyebrow">昨夜睡眠</span>
+            <span class="meta">未戴表</span>
+          </div>
+          <div class="row" style="align-items:flex-end;margin-top:12px;">
+            <div>
+              <div style="font-size:21px;font-weight:600;color:var(--ink-2);letter-spacing:-0.02em;">昨夜未佩戴</div>
+              <div class="meta" style="margin-top:4px;">不影响白天心率与状态记录</div>
+            </div>
+            <div class="week-mini-bars" style="width:118px;height:40px;">
+              ${[{l:'一',h:72,c:'mid'},{l:'二',h:84,c:'hi'},{l:'三',h:74,c:'mid'},{l:'四',h:0},{l:'五',h:92,c:'hi'},{l:'六',h:0},{l:'日',h:86,c:'hi'}].map(x => `
+                <div class="wmb-col">
+                  ${x.h ? `<div class="wmb-bar ${x.c}" style="height:${x.h}%;"></div>` : `<div style="width:7px;height:1.5px;background:var(--ink-3);margin-bottom:2px;"></div>`}
+                  <span class="wmb-lbl">${x.l}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="delta-strip bordered">
+            <span class="d-part">本周均 <span class="d-neu">6时52分</span></span>
+            <span class="d-rule"></span>
+            <span class="d-part">较上周 <span class="d-good">↑ 18分</span></span>
+            <span class="d-rule"></span>
+            <span class="d-part">较今年 <span class="d-good">↑ 9分</span></span>
+          </div>
+        </div>
+      `;
+
+      /* CARD: 2-COL SYMMETRICAL BENTO (BODY LOAD + WEIGHT WITH FRESHNESS & NEUTRAL COLOR) */
+      const bentoHTML = `
+        <div class="grid-2">
+          <!-- Body State: Heart Rate + Recovery (HRV) -->
+          <div class="card compact tap" style="display:flex;flex-direction:column;justify-content:space-between;min-height:186px;" onclick="openSheet('evidence')">
+            <div>
+              <div class="row">
+                <span class="eyebrow">身体状态</span>
+                <span class="meta tab-num">15:36</span>
+              </div>
+              <div class="num" style="font-size:34px;font-weight:700;margin-top:14px;">
+                54<span class="unit">次/分</span>
+              </div>
+              <div class="bento-deltas">
+                <div class="bd-row"><span>比平时</span><span class="d-good">↓ 3 次/分</span></div>
+                <div class="bd-row"><span>恢复力</span><span class="d-good">47.7 ms</span></div>
+              </div>
+            </div>
+            <div class="row" style="margin-top:14px;">
+              <button class="pill" style="padding:4.5px 11px;font-size:11.5px;" onclick="event.stopPropagation();showToast('已开始 1 分钟呼吸引导')">1分钟呼吸</button>
+              <span class="meta">说明 ›</span>
+            </div>
+          </div>
+
+          <!-- Weight (Explicit freshness "2天前 · Keep" + Neutral objective direction) -->
+          <div class="card compact tap" style="display:flex;flex-direction:column;justify-content:space-between;min-height:186px;" onclick="switchTab('trends');setTrendDim('weight')">
+            <div>
+              <div class="row">
+                <span class="eyebrow">体重</span>
+                <span class="meta">2天前 · Keep</span>
+              </div>
+              <div class="num" style="font-size:34px;font-weight:700;margin-top:14px;">
+                77.9<span class="unit">kg</span>
+              </div>
+              <div class="bento-deltas">
+                <div class="bd-row"><span>较上月</span><span class="d-neu">↓ 1.2 kg</span></div>
+                <div class="bd-row"><span>较今年</span><span class="d-neu">↓ 2.4 kg</span></div>
+              </div>
+            </div>
+            <svg viewBox="0 0 130 22" style="width:100%;height:22px;margin-top:14px;overflow:visible;">
+              <path d="M2 7 C 32 4, 56 12, 82 15 C 102 17, 114 18, 126 21" fill="none" stroke="var(--line-main)" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="126" cy="21" r="2.8" fill="var(--ink)"/>
+            </svg>
+          </div>
+        </div>
+      `;
+
+      /* CARD: ACTIVITY WITH EXPLICIT 7-DAY WEEKDAY LABELS */
+      const actHTML = `
+        <div class="card tap" onclick="switchTab('trends');setTrendDim('activity')">
+          <div class="row">
+            <span class="eyebrow">今日步数 · 近 7 日</span>
+            <span class="meta tab-num">截至 15:46</span>
+          </div>
+          <div class="row" style="align-items:flex-end;margin-top:12px;">
+            <div class="num" style="font-size:34px;font-weight:700;">
+              1,061<span class="unit">步</span>
+            </div>
+            <div class="week-mini-bars">
+              ${[{l:'一',h:48,c:'mid'},{l:'二',h:84,c:'hi'},{l:'三',h:60,c:'mid'},{l:'四',h:94,c:'hi'},{l:'五',h:44,c:''},{l:'六',h:24,c:'ongoing'},{l:'日',h:0}].map(x => `
+                <div class="wmb-col">
+                  ${x.h ? `<div class="wmb-bar ${x.c}" style="height:${x.h}%;"></div>` : `<div style="width:7px;height:1.5px;background:var(--ink-3);margin-bottom:2px;"></div>`}
+                  <span class="wmb-lbl">${x.l}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="delta-strip bordered">
+            <span class="d-part">本月日均 <span class="d-neu">4,280</span></span>
+            <span class="d-rule"></span>
+            <span class="d-part">较上月 <span class="d-good">↑ 8%</span></span>
+            <span class="d-rule"></span>
+            <span class="d-part">较今年 <span class="d-neu">↓ 4%</span></span>
+          </div>
+        </div>
+      `;
+
+      const footerHTML = `
+        <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0;font-size:11.5px;color:var(--ink-3);letter-spacing:0.01em;">
+          <span style="cursor:pointer;" onclick="openSheet('settings')">习惯校准 1/14 天</span>
+          <span>·</span>
+          <span style="cursor:pointer;color:var(--ink-2);" onclick="switchTab('insights');setInsightPeriod('week')">看本周回顾 ›</span>
+        </div>
+      `;
+
+      /* Dynamic priority: Sleep sits right under Hero when last night has data; drops below Steps when not worn! */
+      box.innerHTML = state.todayHasSleep
+        ? heroHTML + sleepHTML + bentoHTML + actHTML + footerHTML
+        : heroHTML + bentoHTML + actHTML + sleepHTML + footerHTML;
+    }
+
+    renderToday();
+    renderTrends();
+    renderInsights();
+  </script>
+</body>
+</html>
